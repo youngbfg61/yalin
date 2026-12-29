@@ -44,7 +44,7 @@ jobs:
         if: inputs.surum
         run: |
           . ./ayarlar.conf
-          id=$(gh run list -w iso.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          id=$(gh run list -w iso.yml -b main -s success -L 1 --json databaseId -q '.[0].databaseId')
           sudo mkdir -p /mnt/iso; sudo chown "$USER" /mnt/iso
           gh run download "$id" -n iso -D /mnt/iso
           cd /mnt/iso

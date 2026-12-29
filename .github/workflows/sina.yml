@@ -14,6 +14,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+        with:
+          # ISO hangi daldan üretildiyse sınama da oradan
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Araçlar
         run: |
           sudo apt-get update -qq
@@ -22,8 +25,9 @@ jobs:
       - name: Son ISO'yu al
         env:
           GH_TOKEN: ${{ github.token }}
+          URETIM: ${{ github.event.workflow_run.id }}
         run: |
-          id=$(gh run list -w iso.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          id=${URETIM:-$(gh run list -w iso.yml -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId -q '.[0].databaseId')}
           sudo mkdir -p /mnt/iso; sudo chown "$USER" /mnt/iso
           gh run download "$id" -n iso -D /mnt/iso
           cd /mnt/iso && sha256sum -c ./*.sha256
