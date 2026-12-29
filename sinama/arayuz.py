@@ -42,6 +42,8 @@ def tek(yol, *arg):
 
         def sira(w):
             y = w.get_label() or "" if isinstance(w, Gtk.Button) else ""
+            if y in ("Kur", "Install") and w.get_toplevel().get_title() in ("Yazılım Merkezi", "Software Center"):
+                return -1  # Başka düğme sayfadan çıkarmadan
             return (4 if y in ("Vazgeç", "Cancel", "Kapat", "Close", "Bitti", "Done", "Dene", "Try") else 3 if y in ("Kur", "Install")
                     else 2 if isinstance(w, Gtk.Stack) else 1 if isinstance(w, Gtk.RadioButton) or y.endswith("…") else 0)
         hepsi.sort(key=sira)

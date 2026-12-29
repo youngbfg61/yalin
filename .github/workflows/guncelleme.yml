@@ -2,6 +2,10 @@ name: Güncellemeyi sına
 # Yayındaki ISO'yu kurar (disk saklanır), sonra güncellemeyi ve kurulu sistemi onun üstünde dener. ISO üretmez.
 on:
   workflow_dispatch:
+    inputs:
+      senaryo:
+        description: "Tek senaryo: olc, guncelle ya da merkez (boş: hepsi)"
+        type: string
   push:
     branches: [main, 'surum-*']
     paths: ['ayarlar.conf', 'sistem/**', 'sinama/makine.py', 'sinama/taban.py', 'sinama/senaryo.py', '.github/workflows/guncelleme.yml']
@@ -42,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: [olc, guncelle, merkez]
+        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["olc","guncelle","merkez"]') }}
     steps:
       - uses: actions/checkout@v5
       - run: sudo mkdir -p /mnt/taban; sudo chown "$USER" /mnt/taban

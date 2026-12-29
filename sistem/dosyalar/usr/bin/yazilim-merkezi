@@ -321,7 +321,7 @@ class Merkez(Gtk.ApplicationWindow):
 
     # --- Açılış: eldeki listeyle hemen aç, tazesini arkada hazırla
     def baslat(self):
-        self.hedef = None
+        self.hedef, self.taze, self.flat_yok = None, False, False
         if katalog.guncel(DIL) or os.path.exists(katalog.DOSYA):
             try:
                 self.kat.ac()
@@ -358,6 +358,13 @@ class Merkez(Gtk.ApplicationWindow):
             def tazele():
                 return self.uret() if self.flat.liste_tazele() else False
             arkada(tazele, lambda d, h: self.uretildi(d, h, True))
+            return
+        self.taze = True
+        if hata and self.kat.b and self.flat.F and not self.kat.sor("flat!='' limit 1"):
+            self.flat_yok = True
+            self.kesfet_doldur()
+        if self.hedef and self.kat.b:
+            self.goster_ilk()
         elif self.yigin.get_visible_child_name() == "bekle":
             self.don.stop()
             self.bekle_yazi.set_text(_("Uygulama listesi alınamadı. İnternet bağlantını kontrol edip yeniden aç."))
@@ -389,7 +396,14 @@ class Merkez(Gtk.ApplicationWindow):
             u = self.kat.bir(deger)
             if u:
                 self.ayrinti(u)
+            elif not self.taze:  # Flathub listesi inince yeniden bakılır
+                self.hedef = (tur, deger)
+                self.bekle_yazi.set_text(_("Flathub listesi indiriliyor…"))
+                self.don.start()
+                self.yigin.set_visible_child_name("bekle")
             else:
+                if self.yigin.get_visible_child_name() == "bekle":
+                    self.don.stop()
                 self.git("kesfet")
                 self.arama.set_text(deger.split(".")[-1])
         elif tur == "ara":
@@ -503,6 +517,8 @@ class Merkez(Gtk.ApplicationWindow):
             d.connect("clicked", lambda *_x, ad=ad, kod=kod: self.liste(ad, self.kat.kategori(kod)))
             a.add(d)
         k.add(a)
+        if self.flat_yok:
+            k.add(yazi(_("Flathub listesi alınamadı, şimdilik yalnız Debian uygulamaları görünüyor. İnternet gelince yeniden aç."), wrap=True, soluk=True))
         for ad, kodlar in VITRIN:
             l = [u for u in (self.kat.bir(x) for x in kodlar) if u]
             if l:

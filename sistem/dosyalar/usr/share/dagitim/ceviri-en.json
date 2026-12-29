@@ -329,5 +329,7 @@
  "Bilgileri kopyala": "Copy details",
  "Kopyalandı": "Copied",
  "Donanım ayrıntıları": "Hardware details",
- "Lisans: GPL-3.0": "License: GPL-3.0"
+ "Lisans: GPL-3.0": "License: GPL-3.0",
+ "Flathub listesi indiriliyor…": "Downloading the Flathub list…",
+ "Flathub listesi alınamadı, şimdilik yalnız Debian uygulamaları görünüyor. İnternet gelince yeniden aç.": "Couldn't get the Flathub list, only Debian apps are shown for now. Reopen when you're online."
 }
