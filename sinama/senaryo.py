@@ -23,24 +23,44 @@ def giris(m, bekle=60):
 
 
 def olc(taban):
-    """1.2'nin 2 GB'taki hali: neyin yer yediğini gör."""
+    """Yeni sürüm 2 GB'ta nasıl: boşta, her günkü işte ve zorlanınca."""
+    m = Makine(taban, 2048)
+    m.hazir_bekle()
+    m.calistir("until curl -sSf -o /tmp/y.deb http://10.0.2.2:8000/$(curl -s http://10.0.2.2:8000/Packages | sed -n 's/^Filename: //p'); do sleep 2; done; "
+               "apt-get -qq -o DPkg::Lock::Timeout=300 update; DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold /tmp/y.deb 2>&1 | tail -4", sure=900)
+    m.kapat()
     m = Makine(taban, 2048)
     giris(m, 120)
-    m.resim("o1-masaustu")
     m.bas("alt+f4")
     time.sleep(3)
+    m.resim("o1-masaustu")
     m.calistir(OLC)
-    m.calistir("systemd-analyze; systemd-analyze blame | head -20")
-    m.calistir("ls /etc/xdg/autostart; cat /etc/xdg/autostart/org.gnome.Software.desktop")
+    m.calistir("sysctl vm.swappiness vm.page-cluster; ls /etc/xdg/autostart; systemctl --failed --no-legend")
+    kontrol("Boşta 600 MB altı", int(oku(m, "free -m | awk '/^Mem/{print $3}'")) < 600)
     m.calistir("(firefox https://tr.wikipedia.org/wiki/T%C3%BCrkiye https://www.debian.org >/dev/null 2>&1 &) ; sleep 45", "genc", 90)
-    m.resim("o2-firefox")
-    m.calistir(OLC)
     m.calistir("(libreoffice --writer >/dev/null 2>&1 &) ; sleep 40", "genc", 90)
-    m.resim("o3-writer")
-    m.calistir("free -m; cat /proc/pressure/memory; journalctl -b --no-pager | grep -iE 'earlyoom|oom|killed' | tail")
-    # Yeni yazı tipi için depodaki adaylar
-    m.calistir("apt-get update >/dev/null 2>&1; apt-cache search --names-only '^fonts-' | sort | grep -iE "
-               "'inter|plex|figtree|manrope|rubik|lexend|atkinson|adwaita|cantarell|lato|nunito|jost|outfit|jetbrains|cascadia|fira|source-|sora|urban|work|public|dm-|hack|recursive|roboto|open-sans|ubuntu|red-hat|mona|geist'", sure=120)
+    m.resim("o2-writer")
+    m.calistir("free -m; swapon --show; cat /proc/pressure/memory")
+    kontrol("Firefox ve Writer açık", not m.calistir("pgrep soffice.bin && pgrep firefox | head -1")[0])
+    m.calistir("(gtk-launch org.gnome.Software >/dev/null 2>&1 &) ; sleep 60", "genc", 90)
+    m.resim("o3-merkez")
+    m.calistir("free -m; ps -eo pss,args --sort=-pss | cut -c1-100 | grep -iE 'software|packagekit' | head -5")
+    m.bas("alt+f4")
+    time.sleep(20)
+    m.calistir("echo KAPANINCA; ps -eo pss,etimes,args --sort=-pss | cut -c1-100 | grep -iE 'software|packagekit' | head -5")
+    # Zorla: 12 ağır sekme daha
+    m.calistir("for s in https://www.ntv.com.tr https://www.trthaber.com https://www.hurriyet.com.tr https://www.sahibinden.com https://www.trendyol.com "
+               "https://www.youtube.com https://github.com https://www.hepsiburada.com https://www.bbc.com/turkce https://www.openstreetmap.org "
+               "https://en.wikipedia.org/wiki/Istanbul https://www.reddit.com; do firefox --new-tab $s >/dev/null 2>&1; sleep 7; done; sleep 20", "genc", 300)
+    m.resim("o4-zor")
+    m.calistir("free -m; swapon --show; cat /proc/pressure/memory; uptime; journalctl -b --no-pager | grep -iE 'earlyoom.*sending|out of memory|killed process' | tail")
+    kontrol("Zorlanınca Firefox ayakta", not m.calistir("pgrep -x firefox-esr | head -1 | grep .")[0])
+    kontrol("Zorlanınca Writer ayakta", not m.calistir("pgrep soffice.bin")[0])
+    kontrol("Zorlanınca masaüstü ayakta", not m.calistir("pgrep xfce4-panel && pgrep xfwm4 && pgrep xfdesktop")[0])
+    b = time.time()
+    m.calistir("timeout 30 thunar >/dev/null 2>&1 & sleep 5", "genc")
+    m.resim("o5-dosyalar")
+    print("yanıt süresi", round(time.time() - b, 1))
     m.kapat()
 
 
@@ -58,9 +78,9 @@ def guncelle(taban):
     m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; "
                "python3 -c \"import urllib.request as u;open('/usr/share/keyrings/dagitim.gpg','wb').write(u.urlopen('http://10.0.2.2:8000/anahtar.gpg').read())\"")
     m.calistir("apt-get -o DPkg::Lock::Timeout=300 update; apt-get -s --with-new-pkgs upgrade | grep ^Inst | cut -c1-110", sure=400)
-    m.calistir("(BEKLE=0 guncelleme-yoneticisi --arka-plan >/dev/null 2>&1 &); sleep 12", "genc")
+    m.calistir("(BEKLE=0 guncelleme-yoneticisi --arka-plan >/dev/null 2>&1 &); sleep 30", "genc")
     m.resim("g1-bildirim")
-    m.calistir("pkill -f arka-plan; (guncelleme-yoneticisi >/dev/null 2>&1 &); sleep 15", "genc")
+    m.calistir("pkill -f '[a]rka-plan'; (guncelleme-yoneticisi >/dev/null 2>&1 &); sleep 15", "genc")
     m.resim("g2-yonetici")
     m.bas("shift+tab", "spc")
     time.sleep(6)
@@ -70,12 +90,14 @@ def guncelle(taban):
         time.sleep(30)
         if i in (1, 5, 12, 24):
             m.resim(f"g4-kuruluyor{i:02}")
-        if m.calistir("pgrep -f guncelle-yardimci", sessiz=True)[0] and i > 1:
+        if m.calistir("pgrep -f '[g]uncelle-yardimci'", sessiz=True)[0] and i > 1:
             break
     time.sleep(8)
     m.resim("g5-bitti")
     m.calistir("timeshift --list; tail -5 /var/log/apt/history.log | cut -c1-600")
     kontrol("Paket yeni sürümde", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == surum)
+    if not SONUC[-1]:
+        sys.exit("Güncelleme kurulmadı, gerisi anlamsız")
     kontrol("Yarım kalan paket yok", oku(m, "dpkg --audit") == "")
     m.kapat()
 
@@ -101,17 +123,21 @@ def guncelle(taban):
     kontrol("Kullanıcının duvar kağıdına dokunulmadı", "deniz.png" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
     m.calistir("(gorunum --duvar >/dev/null 2>&1 &); sleep 10", "genc")
     m.resim("g8-gorunum")
-    m.calistir("pkill -f bin/gorunum; (xfce4-terminal >/dev/null 2>&1 &); sleep 6", "genc")
+    m.calistir("pkill -f '[b]in/gorunum'; (xfce4-terminal >/dev/null 2>&1 &); sleep 6", "genc")
     m.resim("g9-ucbirim")
     m.calistir(OLC)
 
     # Geri dönüş: Timeshift kendi yeniden başlatır
-    nokta = oku(m, "ls /timeshift/snapshots | tail -1")
-    if kontrol("Geri dönüş noktası var", nokta):
+    nokta = oku(m, "ls /timeshift/snapshots 2>/dev/null | tail -1")
+    if kontrol("Geri dönüş noktası var", nokta.startswith("20")):
         m.calistir(f"systemd-run --unit=geri timeshift --restore --scripted --yes --snapshot '{nokta}' --target-device /dev/vda2 --grub-device /dev/vda")
         time.sleep(200)
         m.resim("r1-donuyor")
-        time.sleep(60)
+        for i in range(12):  # Bitince kendi yeniden başlatır, giriş ekranı gelir
+            time.sleep(30)
+            if i % 3 == 2:
+                m.resim(f"r1-donuyor{i:02}")
+        m.a = None
         m.kapat()
         m = Makine(taban, 2048)
         giris(m, 60)

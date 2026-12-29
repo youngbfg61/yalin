@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth
+Exec=/usr/lib/dagitim/simge bluetooth
+OnlyShowIn=XFCE;
+NoDisplay=true

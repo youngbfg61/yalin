@@ -132,7 +132,11 @@ class Makine:
         return self.calistir("until systemctl is-active -q lightdm; do sleep 1; done; uptime -p", sure=240)
 
     def kapat(self):
-        self.qmp("system_powerdown")
+        # Güç düğmesi oturumda soru sorar, o yüzden önce içeriden kapat
+        if self.a:
+            self.calistir("systemd-run --on-active=2 systemctl poweroff", sessiz=True)
+        else:
+            self.qmp("system_powerdown")
         try:
             self.s.wait(90)
         except subprocess.TimeoutExpired:

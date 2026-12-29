@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Yazıcı işleri
+Exec=/usr/lib/dagitim/simge yazici
+OnlyShowIn=XFCE;
+NoDisplay=true

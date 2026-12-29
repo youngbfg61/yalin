@@ -1,0 +1,18 @@
+#!/bin/sh
+# Girişte açılan küçük simgeler, sadece işe yarayacaksa. Yoksa boşuna bellek tutarlar.
+# Kapatmışsa (Ayarlar > Oturum ve Başlangıç) kullanıcının eski tercihi geçerlidir.
+kapali() { grep -qix 'Hidden=true' "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$1" 2>/dev/null; }
+case "${1:-}" in
+    bluetooth)
+        kapali blueman.desktop && exit 0
+        # Bluetooth yoksa gerek yok. Sonradan takılırsa Ayarlar > Bluetooth açınca kendisi başlar
+        for i in 1 2 3 4 5; do
+            if [ -n "$(ls /sys/class/bluetooth 2>/dev/null)" ]; then exec blueman-applet; fi
+            sleep 4
+        done ;;
+    yazici)
+        kapali print-applet.desktop && exit 0
+        # 3 GB altında sadece tanımlı yazıcı varsa. Yazdırmak için bu simge gerekmez, sadece işleri gösterir
+        kb=$(awk '/^MemTotal/{print $2}' /proc/meminfo)
+        if [ "$kb" -gt 3000000 ] || LC_ALL=C lpstat -v 2>/dev/null | grep -q '^device'; then exec system-config-printer-applet; fi ;;
+esac
