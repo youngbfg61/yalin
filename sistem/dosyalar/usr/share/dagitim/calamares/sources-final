@@ -9,6 +9,11 @@ rm -rf "$CHROOT/usr/lib/dagitim/grub" "$CHROOT/usr/lib/live/config/1190-dagitim"
 if grep -qi windows "$CHROOT/boot/grub/grub.cfg" 2>/dev/null; then
     if [ -s "$CHROOT/etc/adjtime" ]; then sed -i 's/^UTC$/LOCAL/' "$CHROOT/etc/adjtime"; else printf '0.0 0 0.0\n0\nLOCAL\n' > "$CHROOT/etc/adjtime"; fi
 fi
+# İki sistem varsa açılış menüsünde seçmeye vakit kalsın
+if grep -qi windows "$CHROOT/boot/grub/grub.cfg" 2>/dev/null; then
+    printf '# Bu bilgisayarda Windows da var\nGRUB_TIMEOUT=10\n' > "$CHROOT/etc/default/grub.d/zz-windows.cfg"
+    sed -i 's/^\( *set timeout=\)4$/\110/' "$CHROOT/boot/grub/grub.cfg"
+fi
 # UEFI: sihirbaz diske imzasız GRUB koyar, Secure Boot açık bilgisayar bunu reddeder.
 # İmzalı zinciri (shim > GRUB) yerleştir. BOOT klasörü, bilgisayar kaydı unutsa da açılsın diye.
 if [ -d /sys/firmware/efi ]; then

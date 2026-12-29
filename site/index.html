@@ -170,19 +170,20 @@ $("sec").addEventListener("click", e => { const b = e.target.closest("button"); 
 uygula();
 $("liste").innerHTML = [
  ["İnternet ve ofis","Firefox, LibreOffice Writer, Calc ve Impress. Türkçe arayüz ve yazım denetimi."],
- ["Uygulama kurma","Yazılım merkezinden ara ve kur ya da indirdiğin .deb dosyasına çift tıkla."],
+ ["Uygulama kurma","Yazılım merkezinde Spotify, Discord, Steam gibi binlerce uygulama var. Ara ve kur ya da indirdiğin .deb dosyasına çift tıkla."],
+ ["Windows uygulamaları",".exe dosyasına çift tıkla. Birçok program ve oyun Wine ile çalışır, hepsi değil."],
  ["Görünüm","Beş renk, koyu mod, on özgün duvar kağıdı ve dört menü stili. Panel, yazı ve pencere ayarları aynı uygulamada."],
  ["Bağlantı","Kablolu ağ, Wi-Fi, Bluetooth. Yazıcı ve tarayıcı desteği, yaygın sürücülerle."],
  ["Ekran kartları","AMD ve Intel hazır çalışır. NVIDIA sürücüsü isteğe bağlı kurulur, Thunderbolt kartlar için izin penceresi vardır."],
  ["Televizyon ve ikinci ekran","HDMI takınca seçim penceresi açılır. Miracast destekleyen televizyona Win+K ile kablosuz yansıtılır."],
  ["Dil ve klavye","Kurulumda dil, konum ve klavye seçilir. Birden çok klavye düzeni panelden değiştirilir."],
  ["Tek yerden ayar","Ekran, ses, bağlantı, yazıcı, diskler, güvenlik duvarı ve güncelleme Ayarlar'da toplanır."],
- ["Sağlamlık","Bellek dolunca donmayı önleyen koruma, yarım kalan güncellemeyi onarma ve Timeshift ile geri dönüş."]
+ ["Sağlamlık","Bellek dolunca donmayı önleyen koruma, yarım kalan güncellemeyi onarma ve güncellemeden önce alınan geri dönüş noktası."]
 ].map(([a,b]) => `<div><h3>${a}</h3><p>${b}</p></div>`).join("");
 $("sss").innerHTML = [
- ["Windows'umu siler mi?","Sadece \"Diski sil\" seçersen. Diskte yer varsa sihirbaz Windows'un yanına kurma seçeneği de sunar. İki durumda da önce yedek al."],
+ ["Windows'umu siler mi?","Sadece \"Diski sil\" seçersen. Diskte yer varsa sihirbaz Windows'un yanına kurma seçeneği de sunar. İki sistem açılış menüsünde görünür. Her durumda önce yedek al."],
  ["Ücretli mi?","Hayır. İçindeki açık kaynak yazılımlar kendi lisanslarıyla gelir."],
- ["Windows programlarım çalışır mı?","Doğrudan çalışmaz. Çoğunun Linux sürümü ya da yazılım merkezinde benzeri vardır."],
+ ["Windows programlarım çalışır mı?","Birçoğu çalışır: .exe dosyasına çift tıkla, gereken Wine tek tıkla kurulur. Hile korumalı oyunlar, yeni Office ve Adobe sürümleri çoğunlukla çalışmaz."],
  ["Secure Boot'u kapatmam gerekir mi?","Hayır. Yalnızca NVIDIA'nın kendi sürücüsünü kuracaksan kapatman gerekir."],
  ["Canlı oturumda yaptıklarım kaybolur mu?","Evet, bilgisayarı kapatınca silinir. Kaydetmek istediklerini başka bir belleğe ya da internete at."],
  ["Pardus ya da Ubuntu'dan farkı ne?","Onlar büyük ekiplerin genel amaçlı sistemleri. Yalın küçük bir projedir: az uygulama, tek bir görünüm dili ve Debian'ın depoları."]

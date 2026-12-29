@@ -4,16 +4,17 @@ Debian 13 üzerine kurulu, sade masaüstü dağıtımı. JeOS mantığı: öneri
 
 ## İndir
 
-### [⬇️ Yalın 1.0 ISO'sunu indir](https://github.com/youngbfg61/yalin/releases/download/deneme-1/yalin-1.0-amd64.iso)
+### [⬇️ Yalın'ı indir](https://youngbfg61.github.io/yalin)
 
-1,5 GB, 64-bit Intel ve AMD bilgisayarlar için. Bütün sürümler ve notlar: [indirme sayfası](https://github.com/youngbfg61/yalin/releases)
+64-bit Intel ve AMD bilgisayarlar için tek ISO. Bütün sürümler ve notlar: [sürümler sayfası](https://github.com/youngbfg61/yalin/releases)
 
-Bu bir deneme sürümüdür ve yeni Yalın sürümlerini kendiliğinden göremez, 1.1'den itibaren görülecek. ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekiler silinir), bilgisayarı USB'den aç ve önce **Dene** ile bak. **Kur** seçeneğinde "Diski sil" dersen o diskteki her şey silinir.
+ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekiler silinir), bilgisayarı USB'den aç ve önce **Dene** ile bak. **Kur** seçeneğinde "Diski sil" dersen o diskteki her şey silinir.
 
 ## İçindekiler
 
 - **Masaüstü:** Xfce, Yalın temaları (5 renk, açık ve koyu), 10 özgün duvar kağıdı
-- **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), yazılım merkezi, terminal
+- **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), yazılım merkezi (Debian ve Flathub), uçbirim
+- **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
 - **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Paket Kurucu (`.deb`)
 - **Ayarlar:** Xfce Ayarlar tek merkezdir. Ekran, ses, bağlantılar, Bluetooth, yazıcı, klavye, sahip bilgisi, donanım bilgisi, GParted, güvenlik duvarı ve gece ışığı oradan açılır
 - **Dil:** kurulumda ve Ayarlar'da dil, konum ve klavye seçimi. Yalın'ın kendi araçları Türkçe ve İngilizcedir, diğer dillerde İngilizce görünür
@@ -127,6 +128,8 @@ VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 - Bilgisayarın BIOS/UEFI listesinde sistem "debian" adıyla görünür. Debian'ın imzalı açılış yükleyicisi bu adı arar, değiştirmek açılışı bozar. Yalın'ın kendi menüsünde ad doğru görünür.
 - NVIDIA'nın kapalı sürücüsü ISO'da yoktur, "Güç ve Ekran Kartı" uygulamasından kurulur. Secure Boot açıkken çalışmaz. Çok yeni NVIDIA kartları Debian 13 deposundaki sürücüyle çalışmayabilir.
 - Kurulum sırasında konumu bulmak için KDE'nin geoip.kde.org hizmetine bir kez bağlanılır. İnternet yoksa İstanbul seçilir.
-- Timeshift kendiliğinden yedek almaz. İlk açılışta bir kez ayarlamak gerekir. Kişisel dosyaların yedeği yerine geçmez.
+- Güncelleme Yöneticisi kurmadan önce geri dönüş noktası alır (kapatılabilir) ve son ikisini saklar. Kişisel dosyaları kapsamaz, yedek yerine geçmez. Kendiliğinden gelen güvenlik güncellemelerinde alınmaz.
+- **Windows'un yanına kurmadan önce** önemli dosyalarını yedekle. Windows'ta Hızlı Başlatma'yı kapatıp bilgisayarı tamamen kapat. BitLocker açıksa kurtarma anahtarını sakla ve korumayı kapat, yoksa bölüm küçültülemez. Bu yol sanal makinede Windows'a benzeyen bir diskle denendi, gerçek Windows ile henüz denenmedi.
+- Hile koruması olan oyunlar, yeni Microsoft Office ve Adobe sürümleri ile sürücü kuran Windows programları çoğunlukla çalışmaz.
 - Sadece 64-bit Intel/AMD bilgisayarlar içindir.
 - Dağıtmadan önce Debian'ın marka kurallarına ve paket lisanslarına bak. Bu sistem resmi bir Debian ürünü değildir.

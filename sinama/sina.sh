@@ -74,10 +74,11 @@ if [ "$TUR" = cift ]; then
     if [ -n "$K" ]; then
         mount -o ro,noload "$K" "$M"; grep -i "menuentry.*windows" "$M/boot/grub/grub.cfg"; cat "$M/etc/adjtime"
         kontrol "Menüde Windows var" 'grep -qi "menuentry.*windows" "$M/boot/grub/grub.cfg"'
+        kontrol "Menü 10 saniye bekliyor" 'grep -q "set timeout=10" "$M/boot/grub/grub.cfg"'
         kontrol "Donanım saati yerel" 'grep -qx LOCAL "$M/etc/adjtime"'; umount "$M"
     fi
     losetup -d "$L"
-    ac disk; sleep 6; g 20-menu; t down; sleep 1; g 20b-menu; t end; sleep 1; g 20c-windows; t ret; sleep 8; g 21-windows; kapat 1
+    ac disk; sleep 7; t down; sleep 1; g 20-menu; t down; sleep 1; g 20b-windows; t ret; sleep 8; g 21-windows; kapat 1
     ac disk; sleep 70; g 22-giris; giris; kapat 15
     exit $HATA
 fi
@@ -93,7 +94,7 @@ ac disk; sleep 60; g 12-giris; giris
 t ctrl-alt-t; sleep 4; y "sudo whoami"; t ret; sleep 2; y deneme1; t ret; sleep 2; y "systemctl --failed"; t ret; sleep 2; y "df -h /"; t ret; sleep 2
 y "flatpak remotes"; t ret; sleep 4; g 14-sudo
 t meta_l-apostrophe; sleep 6; g 15-ayarlar; t alt-f4; sleep 2; t meta_l-k; sleep 9; g 16-yansit; t alt-f4; sleep 2
-t meta_l-l; sleep 6; g 16b-kilit; y deneme1; t ret; sleep 5
+t meta_l-l; sleep 6; t shift; sleep 3; t shift; sleep 2; g 16b-kilit; y deneme1; t ret; sleep 5
 y "xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false"; t ret; sleep 1; y "xset s off -dpms"; t ret; sleep 1
 echo "== Güncelleme ve geri dönüş noktası"
 Y="sudo /usr/lib/dagitim/guncelle-yardimci"
