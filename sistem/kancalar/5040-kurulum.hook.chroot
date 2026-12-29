@@ -109,6 +109,8 @@ sed -i -e '/^\(Name\|Comment\|GenericName\)\[/d' -e 's/^Name=.*/Name=Install __A
 sed -i 's/Name=Install Debian/Name=__AD__ sistemini kur/' /usr/bin/add-calamares-desktop-icon
 # Masaüstü klasörünün adı dile göre değişir, simge her dilde güvenilir sayılsın
 sed -i 's#~/Desktop/#"$DESKTOP"/#g' /usr/bin/add-calamares-desktop-icon
+# Debian 13'teki betikte yazım hatası var: "$(...): do" -> "$(...); do"
+sed -i 's#): do$#); do#' /usr/bin/add-calamares-desktop-icon
 sh -n /usr/bin/add-calamares-desktop-icon
 
 # USB oturumu parola sormadan açılsın. live-config açılışta çalıştırır, kurulan sistemde çalışmaz
