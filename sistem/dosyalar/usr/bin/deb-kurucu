@@ -72,7 +72,7 @@ class Pencere(Gtk.Window):
         kutu.pack_start(self.cubuk, False, False, 0)
         kutu.pack_start(self.uyari, False, False, 0)
         kutu.pack_start(self.dugme, False, False, 0)
-        self.connect("delete-event", lambda *_: self.mesgul)
+        self.connect("delete-event", lambda *_x: self.mesgul)
         self.connect("destroy", Gtk.main_quit)
         threading.Thread(target=lambda: GLib.idle_add(self.goster, oku(dosya)), daemon=True).start()
 
@@ -109,7 +109,7 @@ class Pencere(Gtk.Window):
         elif s.strip():
             self.yaz(s)
 
-    def kur(self, *_):
+    def kur(self, *_x):
         self.mesgul = True
         self.dugme.set_sensitive(False)
         self.cubuk.show()

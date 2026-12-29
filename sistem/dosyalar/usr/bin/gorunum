@@ -161,8 +161,8 @@ def arayuz():
             self.kod, self.koyu = kod, koyu
             self.connect("draw", self.ciz)
 
-        def ciz(self, _, cr):
-            _, acik, koyu_v, panel, _ = AILELER[self.kod]
+        def ciz(self, _w, cr):
+            _ad, acik, koyu_v, panel, _son = AILELER[self.kod]
             v = koyu_v if self.koyu else acik
             g, h = self.get_allocated_width(), self.get_allocated_height()
             yuvarlak(cr, 0, 0, g, h, 8)
@@ -265,11 +265,11 @@ def arayuz():
                 duvar_uygula(f"{DUVAR}/{self.kod}{'-koyu' if koyu else ''}.png")
                 self.duvar_isaretle()
 
-        def tema_secildi(self, _, c):
+        def tema_secildi(self, _w, c):
             self.kod = c.kod
             self.uygula()
 
-        def koyu_degisti(self, *_):
+        def koyu_degisti(self, *_x):
             if self.dolduruyor:
                 return
             self.kart_doldur()
@@ -286,13 +286,13 @@ def arayuz():
             for i, ad in ((5, _("Ekranı doldur")), (4, _("Ekrana sığdır")), (1, _("Ortala")), (2, _("Döşe")), (3, _("Esnet"))):
                 self.bicim.append(str(i), ad)
             self.bicim.set_active_id(str(secili_duvar()[1]))
-            self.bicim.connect("changed", lambda *_: None if self.dolduruyor else duvar_uygula(secili_duvar()[0], int(self.bicim.get_active_id())))
+            self.bicim.connect("changed", lambda *_x: None if self.dolduruyor else duvar_uygula(secili_duvar()[0], int(self.bicim.get_active_id())))
             satir.pack_end(self.bicim, False, False, 0)
             kutu.pack_start(satir, False, False, 0)
             self.duvarlar = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=4,
                                         min_children_per_line=2, homogeneous=True, column_spacing=6, row_spacing=6,
                                         activate_on_single_click=True, valign=Gtk.Align.START)
-            self.duvarlar.connect("child-activated", lambda _, c: duvar_uygula(c.yol, int(self.bicim.get_active_id())))
+            self.duvarlar.connect("child-activated", lambda _w, c: duvar_uygula(c.yol, int(self.bicim.get_active_id())))
             for kod in AILELER:
                 for ek in ("", "-koyu"):
                     self.duvar_karti(f"{DUVAR}/{kod}{ek}.png", f"{VERI}/onizleme/{kod}{ek}.png")
@@ -321,7 +321,7 @@ def arayuz():
                 if c.yol == simdi:
                     self.duvarlar.select_child(c)
 
-        def resim_ekle(self, *_):
+        def resim_ekle(self, *_x):
             d = Gtk.FileChooserDialog(title=_("Resim seç"), transient_for=self, action=Gtk.FileChooserAction.OPEN)
             d.add_button(_("Vazgeç"), Gtk.ResponseType.CANCEL)
             d.add_button(_("Ekle"), Gtk.ResponseType.OK)
@@ -470,7 +470,7 @@ def arayuz():
             def anahtar(yazi, kanal, oz, sonra=None):
                 w = Gtk.Switch(active=oku(kanal, oz))
 
-                def degisti(*_):
+                def degisti(*_x):
                     ayarla(kanal, oz, w.get_active())
                     if sonra:
                         sonra(w.get_active())
@@ -482,14 +482,14 @@ def arayuz():
                 for kod, ad in secenekler:
                     w.append(str(kod), ad)
                 w.set_active_id(str(simdi))
-                w.connect("changed", lambda *_: uygula(w.get_active_id()))
+                w.connect("changed", lambda *_x: uygula(w.get_active_id()))
                 satir(yazi, w)
 
             baslik(_("Yazı ve boyut"))
             secim(_("Ekrandaki her şeyin boyutu"), [(96, "%100"), (108, "%112"), (120, "%125"), (144, "%150"), (168, "%175"), (192, "%200")],
                   oku("xsettings", "/Xft/DPI"), lambda v: ayarla("xsettings", "/Xft/DPI", int(v)))
             f = Gtk.FontButton(font=oku("xsettings", "/Gtk/FontName"))
-            f.connect("font-set", lambda *_: ayarla("xsettings", "/Gtk/FontName", f.get_font()))
+            f.connect("font-set", lambda *_x: ayarla("xsettings", "/Gtk/FontName", f.get_font()))
             satir(_("Yazı tipi"), f)
 
             baslik("Panel")
@@ -499,7 +499,7 @@ def arayuz():
             p = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 28, 64, 2)
             p.set_size_request(200, -1)
             p.set_value(oku("xfce4-panel", "/panels/panel-1/size"))
-            p.connect("value-changed", lambda *_: ayarla("xfce4-panel", "/panels/panel-1/size", int(p.get_value())))
+            p.connect("value-changed", lambda *_x: ayarla("xfce4-panel", "/panels/panel-1/size", int(p.get_value())))
             satir(_("Kalınlığı"), p)
             secim(_("Kendiliğinden gizlensin"), [(0, _("Hiçbir zaman")), (1, _("Pencere üstüne gelince")), (2, _("Her zaman"))],
                   oku("xfce4-panel", "/panels/panel-1/autohide-behavior"),
@@ -509,7 +509,7 @@ def arayuz():
                 duzen = komut("xfconf-query", "-c", "xfce4-panel", "-p", f"{saat}/digital-layout").stdout.strip()
                 w = Gtk.Switch(active=duzen in ("0", "1"))
 
-                def tarih(*_):
+                def tarih(*_x):
                     yaz("xfce4-panel", f"{saat}/digital-date-format", "string", "%d.%m.%Y")
                     yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 1 if w.get_active() else 3)
                 w.connect("notify::active", tarih)
@@ -530,7 +530,7 @@ def arayuz():
                     lambda a: komut("gsettings", "set", "org.gnome.desktop.interface", "enable-animations", str(a).lower()))
             c = Gtk.SpinButton.new_with_range(1, 8, 1)
             c.set_value(oku("xfwm4", "/general/workspace_count"))
-            c.connect("value-changed", lambda *_: ayarla("xfwm4", "/general/workspace_count", c.get_value_as_int()))
+            c.connect("value-changed", lambda *_x: ayarla("xfwm4", "/general/workspace_count", c.get_value_as_int()))
             satir(_("Çalışma alanı sayısı"), c)
 
             baslik(_("Masaüstü"))
@@ -546,7 +546,7 @@ def arayuz():
             K.show_all()
             self.dolduruyor = False
 
-        def sifirla(self, *_):
+        def sifirla(self, *_x):
             d = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.QUESTION, text=_("Görünüm varsayılana dönsün mü?"),
                                   secondary_text=_("Tema, duvar kağıdı ve ince ayarlar ilk haline gelir. Eklediğin resimler silinmez."))
             d.add_button(_("Vazgeç"), Gtk.ResponseType.CANCEL)

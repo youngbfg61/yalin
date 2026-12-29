@@ -146,8 +146,8 @@ def arayuz():
             self.d_denetle = Gtk.Button(label=_("Denetle"))
             self.d_kur = Gtk.Button(label=_("Güncellemeleri kur"))
             self.d_kur.get_style_context().add_class("suggested-action")
-            self.d_denetle.connect("clicked", lambda *_: self.denetle())
-            self.d_kur.connect("clicked", lambda *_: self.kur())
+            self.d_denetle.connect("clicked", lambda *_x: self.denetle())
+            self.d_kur.connect("clicked", lambda *_x: self.kur())
             dugmeler.add(self.d_denetle)
             dugmeler.add(self.d_kur)
             kutu.pack_start(dugmeler, False, False, 0)
@@ -159,7 +159,7 @@ def arayuz():
             self.baslik.set_text(baslik)
             self.aciklama.set_text(aciklama)
 
-        def kapat(self, *_):
+        def kapat(self, *_x):
             if self.mesgul:
                 self.aciklama.set_text(_("İşlem sürüyor. Bitince pencereyi kapatabilirsin."))
             return self.mesgul

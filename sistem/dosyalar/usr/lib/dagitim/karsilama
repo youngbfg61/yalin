@@ -52,9 +52,9 @@ a.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
 b.set_attributes(a)
 s = Gtk.Box(spacing=16, homogeneous=True)
 s.add(kart("video-display", _("Dene"), _("Bilgisayarına hiçbir şey kurmadan kullan. Kapatınca yaptıkların silinir."),
-           lambda *_: p.destroy(), False))
+           lambda *_x: p.destroy(), False))
 s.add(kart("drive-harddisk", _("Kur"), _("Sistemi diske kur. Diskine dokunmadan önce sana sorar."),
-           lambda *_: kur(p), True))
+           lambda *_x: kur(p), True))
 
 # Dil ve klavye: değişince masaüstü o dilde yeniden açılır
 with open("/etc/default/locale", encoding="utf-8") as f:

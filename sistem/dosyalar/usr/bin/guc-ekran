@@ -129,7 +129,7 @@ def izle():
                                            "/org/freedesktop/UPower", "org.freedesktop.UPower", None)
     onceki = {"mod": "balanced", "pilde": False}
 
-    def bak(*_):
+    def bak(*_x):
         d = vekil.get_cached_property("OnBattery")
         pilde = bool(d and d.unpack())
         if pilde == onceki["pilde"]:
@@ -163,7 +163,7 @@ def arayuz():
             self.kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=20)
             kaydir.add(self.kutu)
             self.add(kaydir)
-            self.connect("delete-event", lambda *_: self.mesgul)
+            self.connect("delete-event", lambda *_x: self.mesgul)
             self.guc()
             self.ekran()
             self.baglanti()
@@ -215,7 +215,7 @@ def arayuz():
             p = pil()
             if p:
                 w = Gtk.Switch(active=otomatik())
-                w.connect("notify::active", lambda *_: otomatik(w.get_active()))
+                w.connect("notify::active", lambda *_x: otomatik(w.get_active()))
                 self.satir(_("Fiş çekilince tasarrufa geç"), _("Fişi takınca önceki moda döner."), w)
                 self.satir(_("Pil %{0}").format(p[0]) + (f", {p[1]}" if p[1] else ""),
                            _("Pil sağlığı: ilk kapasitesinin %{0} kadarı").format(p[2]) if p[2] else "")
@@ -279,7 +279,7 @@ def arayuz():
                     kod = 1
                 GLib.idle_add(bitti, kod)
 
-            def basla(*_):
+            def basla(*_x):
                 self.mesgul = True
                 d.set_sensitive(False)
                 self.nd.show()
@@ -302,12 +302,12 @@ def arayuz():
                 s.pack_start(ikon, False, False, 0)
                 s.pack_start(Gtk.Label(label=u.get_display_name(), xalign=0, ellipsize=Pango.EllipsizeMode.END), True, True, 0)
                 w = Gtk.Switch(active=ISARET in oku(u.get_filename()), valign=Gtk.Align.CENTER)
-                w.connect("notify::active", lambda b, _, x: guclu_ac(x, b.get_active()), u)
+                w.connect("notify::active", lambda b, _p, x: guclu_ac(x, b.get_active()), u)
                 s.pack_end(w, False, False, 0)
                 r.add(s)
                 lb.add(r)
             lb.set_filter_func(lambda r: ara.get_text().lower() in r.ad)
-            ara.connect("search-changed", lambda *_: lb.invalidate_filter())
+            ara.connect("search-changed", lambda *_x: lb.invalidate_filter())
             k = Gtk.ScrolledWindow(height_request=200, shadow_type=Gtk.ShadowType.IN, margin_start=8)
             k.add(lb)
             self.kutu.pack_start(k, True, True, 0)
