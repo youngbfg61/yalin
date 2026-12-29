@@ -78,9 +78,16 @@ def guncelle(taban):
     m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; "
                "python3 -c \"import urllib.request as u;open('/usr/share/keyrings/dagitim.gpg','wb').write(u.urlopen('http://10.0.2.2:8000/anahtar.gpg').read())\"")
     m.calistir("apt-get -o DPkg::Lock::Timeout=300 update; apt-get -s --with-new-pkgs upgrade | grep ^Inst | cut -c1-110", sure=400)
-    m.calistir("(BEKLE=0 guncelleme-yoneticisi --arka-plan >/dev/null 2>&1 &); sleep 30", "genc")
+    m.calistir("(BEKLE=0 guncelleme-yoneticisi --arka-plan >/dev/null 2>&1 &); sleep 4", "genc")
     m.resim("g1-bildirim")
-    m.calistir("pkill -f '[a]rka-plan'; (guncelleme-yoneticisi >/dev/null 2>&1 &); sleep 15", "genc")
+    time.sleep(3)
+    m.resim("g1b-bildirim")
+    time.sleep(20)
+    # Oturumun içinden aç: dışarıdan açılan programa parola penceresi gelmez
+    m.bas("ctrl+alt+t")
+    time.sleep(6)
+    m.yaz("setsid guncelleme-yoneticisi\n")
+    time.sleep(15)
     m.resim("g2-yonetici")
     m.bas("shift+tab", "spc")
     time.sleep(6)

@@ -47,7 +47,7 @@ def tam_surum(b):
 def bildir(baslik, metin, dugme):
     """Bildirim gösterir, düğmeye basıldıysa True döner."""
     s = subprocess.run(
-        ["notify-send", "-a", _("Güncelleme Yöneticisi"), "-i", "system-software-update",
+        ["notify-send", "-a", _("Güncelleme Yöneticisi"), "-i", "system-software-update", "-t", "45000",
          "-A", f"ac={dugme}", baslik, metin], capture_output=True, text=True)
     return s.stdout.strip() == "ac"
 

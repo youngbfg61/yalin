@@ -129,6 +129,7 @@ class Makine:
 
     def hazir_bekle(self):
         """Araç yanıt verene kadar bekler (sistem açıldı)."""
+        time.sleep(30)  # Araç kapıyı açmadan yollanan komut kaybolur
         return self.calistir("until systemctl is-active -q lightdm; do sleep 1; done; uptime -p", sure=240)
 
     def kapat(self):
