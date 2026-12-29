@@ -19,3 +19,7 @@ shim-signed
 fdisk
 gdisk
 ntfs-3g
+# Sihirbazın kurulum sırasında gösterdiği tanıtım sayfaları (Qt 6)
+qml6-module-qtquick?
+qml6-module-qtquick-window?
+qml6-module-qtqml-workerscript?

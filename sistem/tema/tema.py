@@ -99,6 +99,9 @@ tooltip * {{ color: #f2f4f3; }}
 .xfce4-panel button:not(.titlebutton):checked, .xfce4-panel button:not(.titlebutton):active {{ background-color: alpha(#ffffff, .16); }}
 .xfce4-panel .tasklist button:not(.titlebutton):checked {{ box-shadow: inset 0 -3px {karistir(v, "#ffffff", .35)}; }}
 XfdesktopIconView.view {{ background: transparent; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,.85); }}
+/* Xfce 4.20: simge yazısı ayrı bir hücredir, temanın beyaz zeminini almasın */
+XfdesktopIconView.view.cell, XfdesktopIconView.view.label {{ background: transparent; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,.85); }}
+XfdesktopIconView.view.cell:selected, XfdesktopIconView.view.label:selected {{ background: alpha({v}, .85); }}
 XfdesktopIconView.view:active {{ background: alpha({v}, .7); }}
 #XfceNotifyWindow {{ background-color: {panel}; border-radius: 10px; border: none; }}
 #XfceNotifyWindow label {{ color: #f2f4f3; }}
