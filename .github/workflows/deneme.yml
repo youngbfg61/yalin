@@ -1,8 +1,7 @@
 name: Deneme sürümü yayınla
-# "deneme-1" gibi bir etiket gönderilince son üretilen ISO'yu Releases sayfasına koyar. Orada süresi dolmaz.
+# Elle çalıştırılır: son üretilen ISO'yu Releases sayfasına koyar. Orada süresi dolmaz.
 on:
-  push:
-    tags: ["deneme-*"]
+  workflow_dispatch:
 permissions:
   contents: write
   actions: read
@@ -23,4 +22,4 @@ jobs:
       - name: Yayınla
         run: |
           . ./ayarlar.conf
-          gh release create "$GITHUB_REF_NAME" /mnt/iso/* --prerelease --title "$AD $SURUM deneme sürümü (${GITHUB_REF_NAME#deneme-})" --notes-file .github/deneme-notu.md
+          gh release create "deneme-$GITHUB_RUN_NUMBER" --target "$GITHUB_SHA" /mnt/iso/* --prerelease --title "$AD $SURUM deneme sürümü ($GITHUB_RUN_NUMBER)" --notes-file .github/deneme-notu.md
