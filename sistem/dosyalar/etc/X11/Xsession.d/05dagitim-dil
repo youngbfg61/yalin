@@ -1,0 +1,12 @@
+# Oturum açılırken okunur (çalıştırılmaz). Kullanıcı ayrı bir dil seçmediyse
+# kurulumda seçilen sistem dili geçerli olsun: bazı giriş ekranları bunu aktarmıyor.
+if [ -r /etc/default/locale ] && ! grep -qs '^Language=.' "$HOME/.dmrc"; then
+    unset LANGUAGE LC_ALL
+    . /etc/default/locale
+    export LANG
+    for d in $(sed -n 's/^\(LC_[A-Z]*\|LANGUAGE\)=.*/\1/p' /etc/default/locale); do export "$d"; done
+    unset d
+    if command -v dbus-update-activation-environment >/dev/null; then
+        dbus-update-activation-environment --systemd LANG 2>/dev/null || true
+    fi
+fi

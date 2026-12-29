@@ -1,0 +1,33 @@
+---
+componentName: dagitim
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 1080px,660px
+windowPlacement: center
+strings:
+    productName:         "__AD__"
+    shortProductName:    "__AD__"
+    version:             "__SURUM__"
+    shortVersion:        "__SURUM__"
+    versionedName:       "__AD__ __SURUM__"
+    shortVersionedName:  "__AD__ __SURUM__"
+    # Debian'ın imzalı GRUB'u EFI/debian klasörünü arar. Bunu değiştirme, açılış bozulur.
+    bootloaderEntryName: Debian
+    productUrl:          "__SITE__"
+    supportUrl:          "__SITE__"
+    knownIssuesUrl:      "__SITE__"
+    releaseNotesUrl:     "__SITE__"
+sidebar: widget
+navigation: widget
+images:
+    productLogo:    "logo.png"
+    productIcon:    "logo.png"
+    productWelcome: "logo.png"
+slideshow: "show.qml"
+style:
+    SidebarBackground:        "#12312c"
+    SidebarText:              "#ffffff"
+    SidebarTextCurrent:       "#ffffff"
+    SidebarBackgroundCurrent: "#1f6f62"
+slideshowAPI: 2

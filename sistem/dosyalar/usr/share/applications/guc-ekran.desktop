@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Power and Graphics
+Name[tr]=Güç ve Ekran Kartı
+Comment=Power mode, NVIDIA driver and external graphics
+Comment[tr]=Güç modu, NVIDIA sürücüsü ve harici ekran kartı
+Exec=guc-ekran
+Icon=preferences-system-power
+Keywords=pil;güç;performans;ekran kartı;nvidia;amd;egpu;thunderbolt;battery;gpu;
+Categories=Settings;HardwareSettings;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
+StartupNotify=true

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Name[tr]=Uçbirim
+Comment=Command line (sudo works here)
+Comment[tr]=Komut satırı (sudo komutları burada çalışır)
+Exec=xfce4-terminal
+TryExec=xfce4-terminal
+Icon=org.xfce.terminal
+Keywords=terminal;shell;cmd;command;console;komut;konsol;sudo;
+Categories=GTK;System;TerminalEmulator;
+StartupNotify=true

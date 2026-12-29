@@ -1,0 +1,17 @@
+#!/bin/sh
+# Ekranı kablosuz televizyona yansıtma penceresi (gnome-network-displays).
+# 0.96 sürümü açılışta ses sunucusuna bağlanırken bazen çöküyor (134: abort, 139: segfault).
+# Böyle olursa yeniden açılır. Basit çizim, 3B sürücüsü olmayan makinelerde de pencerenin açılmasını sağlar.
+export GSK_RENDERER=cairo
+n=0
+while [ $n -lt 6 ]; do
+    t=$(date +%s)
+    "${YANSITMA:-gnome-network-displays}"
+    kod=$?
+    case $kod in 134|139) ;; *) exit $kod ;; esac
+    [ $(($(date +%s) - t)) -lt 20 ] || exit $kod
+    n=$((n + 1))
+    sleep 0.5
+done
+notify-send -i video-display "Ekran yansıtma açılamadı" "Screen mirroring could not start" 2>/dev/null
+exit 1

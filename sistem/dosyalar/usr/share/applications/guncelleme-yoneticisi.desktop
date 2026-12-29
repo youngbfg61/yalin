@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Update Manager
+Name[tr]=Güncelleme Yöneticisi
+Comment=Check for and install system updates
+Comment[tr]=Sistem güncellemelerini denetle ve kur
+Exec=guncelleme-yoneticisi
+Icon=system-software-update
+Categories=System;Settings;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+StartupNotify=true

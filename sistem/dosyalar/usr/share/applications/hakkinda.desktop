@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=About This Computer
+Name[tr]=Bilgisayar Hakkında
+Comment=System, processor, memory, disk and graphics information
+Comment[tr]=Sistem, işlemci, bellek, disk ve ekran kartı bilgisi
+Exec=sh -c "command -v hardinfo2 >/dev/null && exec hardinfo2; exec hardinfo"
+Icon=computer
+Keywords=about;system;hardware;hakkında;donanım;sistem;
+Categories=Settings;System;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

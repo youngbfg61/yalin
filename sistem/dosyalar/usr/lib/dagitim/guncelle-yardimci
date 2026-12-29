@@ -1,0 +1,102 @@
+#!/bin/sh
+# Yetkili kısım. Sadece pkexec üzerinden, sabit komutlarla çalışır.
+set -eu
+export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
+case "${1:-}" in
+    denetle)
+        exec apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 \
+            -o APT::Update::Error-Mode=any update ;;
+    yukle)
+        # Önceki kurulum yarıda kaldıysa (elektrik kesintisi gibi) önce onu tamamla
+        dpkg --force-confdef --force-confold --configure -a
+        apt-get -y -o DPkg::Lock::Timeout=120 -f install
+        exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 \
+            -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+            --with-new-pkgs upgrade ;;
+    deb)
+        # Dosyayı root'un klasörüne kopyala ki kurulum sırasında değiştirilemesin
+        case "${2:-}" in /*.deb) ;; *) echo "Tam yolu verilmiş bir .deb gerekli" >&2; exit 2 ;; esac
+        [ -f "$2" ] || { echo "Dosya bulunamadı" >&2; exit 2; }
+        gecici=$(mktemp -d /var/tmp/deb-kurucu.XXXXXX)
+        trap 'rm -f "$gecici/paket.deb"; rmdir "$gecici"' EXIT
+        chmod 755 "$gecici"
+        install -m 644 "$2" "$gecici/paket.deb"
+        apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 --no-remove \
+            -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+            install "$gecici/paket.deb" ;;
+    nvidia)
+        # NVIDIA'nın sürücüsü Debian'ın non-free deposunda. Depo sadece istenirse açılır
+        K=/usr/share/keyrings/debian-archive-keyring
+        [ -e "$K.pgp" ] && K=$K.pgp || K=$K.gpg
+        cat > /etc/apt/sources.list.d/nvidia-non-free.sources <<S
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: __TEMEL__ __TEMEL__-updates
+Components: non-free
+Signed-By: $K
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: __TEMEL__-security
+Components: non-free
+Signed-By: $K
+S
+        A="-y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1"
+        # shellcheck disable=SC2086
+        apt-get $A update
+        # shellcheck disable=SC2086
+        apt-get $A install nvidia-detect
+        # Karta uyan paketi nvidia-detect söyler
+        PAKET=$(nvidia-detect | sed -n 's/^ *\(nvidia-[a-z0-9-]*driver\) *$/\1/p' | head -1)
+        [ -n "$PAKET" ] || { echo "Uygun sürücü bulunamadı"; exit 3; }
+        echo "Kurulacak sürücü: $PAKET"
+        # shellcheck disable=SC2086
+        exec apt-get $A install linux-headers-amd64 "$PAKET" ;;
+    dil)
+        # dil KOD (örn. de_DE): yerel ayarı üret, varsayılan yap, çevirileri indir. 3 = bazı çeviriler inmedi
+        case "${2:-}" in [a-z][a-z]_[A-Z][A-Z]|[a-z][a-z][a-z]_[A-Z][A-Z]) ;; *) echo "Geçersiz dil" >&2; exit 2 ;; esac
+        SATIR=$(grep -m1 -xE "$2(\.UTF-8)? UTF-8" /usr/share/i18n/SUPPORTED) || { echo "Bu dil sistemde yok" >&2; exit 2; }
+        YEREL=${SATIR%% *}
+        grep -qxF "$SATIR" /etc/locale.gen || echo "$SATIR" >> /etc/locale.gen
+        locale-gen
+        update-locale "LANG=$YEREL"
+        [ -d /run/live/medium ] && exit 0
+        KISA=${2%%_*}
+        TAM=$(echo "$2" | tr 'A-Z_' 'a-z-')
+        P=
+        for k in "$KISA" "$TAM" "$KISA-$KISA"; do
+            P="$P libreoffice-l10n-$k firefox-esr-l10n-$k hunspell-$k hunspell-$k-$(echo "${2##*_}" | tr A-Z a-z)"
+        done
+        case $KISA in
+            zh) P="$P fonts-noto-cjk ibus ibus-gtk3 ibus-libpinyin im-config" ;;
+            ja) P="$P fonts-noto-cjk ibus ibus-gtk3 ibus-mozc im-config" ;;
+            ko) P="$P fonts-noto-cjk ibus ibus-gtk3 ibus-hangul im-config" ;;
+        esac
+        apt-get -o DPkg::Lock::Timeout=120 -o APT::Update::Error-Mode=any update || exit 3
+        VAR=
+        for p in $P; do
+            if apt-cache show "$p" >/dev/null 2>&1; then VAR="$VAR $p"; fi
+        done
+        [ -n "$VAR" ] || exit 0
+        # shellcheck disable=SC2086
+        apt-get -y -o DPkg::Lock::Timeout=120 --no-remove install $VAR || exit 3 ;;
+    klavye)
+        # klavye DÜZEN[,DÜZEN...]: giriş ekranı ve uçbirim dahil sistem düzeni
+        echo "${2:-}" | grep -qxE '[a-z]{2,8}(,[a-z]{2,8}){0,3}' || { echo "Geçersiz düzen" >&2; exit 2; }
+        SEC=; case $2 in *,*) SEC=grp:alt_shift_toggle ;; esac
+        printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS="%s"\nBACKSPACE="guess"\n' "$2" "$SEC" > /etc/default/keyboard
+        udevadm trigger --subsystem-match=input --action=change || true ;;
+    saat-dilimi)
+        echo "${2:-}" | grep -qxE '[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2}' && [ -f "/usr/share/zoneinfo/$2" ] ||
+            { echo "Geçersiz saat dilimi" >&2; exit 2; }
+        ln -sf "/usr/share/zoneinfo/$2" /etc/localtime
+        echo "$2" > /etc/timezone
+        systemctl try-restart systemd-timedated.service 2>/dev/null || true ;;
+    canli-dil)
+        # Sadece USB oturumunda: dili ve klavyeyi değiştirip masaüstünü yeniden aç
+        [ -d /run/live/medium ] || exit 2
+        "$0" klavye "${3:-us}"
+        "$0" dil "${2:-}"
+        systemctl restart lightdm.service ;;
+    *) echo "Kullanım: $0 denetle|yukle|nvidia|deb DOSYA" >&2; exit 2 ;;
+esac

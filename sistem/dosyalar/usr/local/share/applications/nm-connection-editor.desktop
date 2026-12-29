@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Connections
+Name[tr]=Bağlantılar
+Comment=Wi-Fi, wired, VPN and mobile connections
+Comment[tr]=Wi-Fi, kablo, VPN ve mobil bağlantılar
+Exec=nm-connection-editor
+TryExec=nm-connection-editor
+Icon=preferences-system-network
+Keywords=network;wifi;ağ;internet;kablo;bağlantı;
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
+StartupNotify=true

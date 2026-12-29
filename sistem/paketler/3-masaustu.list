@@ -1,0 +1,47 @@
+# Xfce'nin yalnızca gereken parçaları
+xserver-xorg-core
+xserver-xorg-input-libinput
+xserver-xorg-video-vesa?
+x11-xserver-utils
+xinit
+libgl1-mesa-dri
+lightdm
+lightdm-gtk-greeter
+xfce4-session
+xfce4-panel
+xfce4-settings
+xfce4-whiskermenu-plugin
+xfce4-notifyd
+xfce4-power-manager
+xfce4-pulseaudio-plugin
+xfwm4
+xfdesktop4
+xfconf
+thunar
+thunar-volman
+gvfs
+gvfs-backends
+udisks2
+upower
+xdg-user-dirs
+xdg-utils
+libglib2.0-bin
+libnotify-bin
+lxpolkit|mate-polkit|policykit-1-gnome
+pipewire-audio
+wireplumber
+pavucontrol
+elementary-xfce-icon-theme
+adwaita-icon-theme
+librsvg2-common
+fonts-dejavu-core
+fonts-liberation
+fonts-noto-color-emoji
+# Klavye kısayollarının açtığı araçlar (Alt+F2, Print Screen)
+xfce4-appfinder
+exo-utils
+xfce4-screenshooter
+# Giriş ekranında kullanıcı bilgisi, takılmayan ses, erişilebilirlik
+accountsservice
+rtkit
+at-spi2-core

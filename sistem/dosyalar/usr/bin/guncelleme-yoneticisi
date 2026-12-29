@@ -1,0 +1,293 @@
+#!/usr/bin/python3
+"""Güncelleme Yöneticisi: APT için sade bir arayüz."""
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+from ceviri import _  # noqa: E402
+
+YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
+VERI = "/usr/share/dagitim"
+INST = re.compile(r"^Inst (\S+) (?:\[([^\]]+)\] )?\((\S+) ([^\[\)]*)")
+
+
+def bekleyenler():
+    """apt'nin kuracağı paketler: (ad, eski sürüm, yeni sürüm, güvenlik mi)."""
+    cikti = subprocess.run(
+        ["apt-get", "-s", "-o", "Debug::NoLocking=1", "--with-new-pkgs", "upgrade"],
+        capture_output=True, text=True, env={**os.environ, "LC_ALL": "C.UTF-8"})
+    if cikti.returncode:
+        raise RuntimeError(cikti.stderr.strip() or _("apt-get çalışmadı"))
+    liste = []
+    for satir in cikti.stdout.splitlines():
+        m = INST.match(satir)
+        if m:
+            liste.append((m[1], m[2] or "", m[3], "security" in m[4].lower()))
+    return sorted(liste, key=lambda p: (not p[3], p[0]))
+
+
+def surum():
+    """Dağıtımın adı, sürümü ve paket adı."""
+    with open(f"{VERI}/surum", encoding="utf-8") as f:
+        return dict(re.findall(r'^(\w+)="(.*)"$', f.read(), re.M))
+
+
+def bildir(baslik, metin, dugme):
+    """Bildirim gösterir, düğmeye basıldıysa True döner."""
+    s = subprocess.run(
+        ["notify-send", "-a", _("Güncelleme Yöneticisi"), "-i", "system-software-update",
+         "-A", f"ac={dugme}", baslik, metin], capture_output=True, text=True)
+    return s.stdout.strip() == "ac"
+
+
+def yenilik_bildir():
+    """Yeni sürüme geçildiyse bir kez haber verir."""
+    b = surum()
+    ayar = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    isaret = os.path.join(ayar, "dagitim-surum")
+    try:
+        with open(isaret, encoding="utf-8") as f:
+            onceki = f.read().strip()
+    except OSError:
+        onceki = None
+    if onceki == b["SURUM"]:
+        return
+    os.makedirs(ayar, exist_ok=True)
+    with open(isaret, "w", encoding="utf-8") as f:
+        f.write(b["SURUM"])
+    if onceki and bildir(_("{0} {1} kuruldu").format(b['AD'], b['SURUM']), _("Yeni sürümde neler değişti?"), _("Yenilikler")):
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--yenilikler"])
+
+
+def yenilikler():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+    b = surum()
+    with open(f"{VERI}/yenilikler.txt", encoding="utf-8") as f:
+        metin = f.read().strip()
+    d = Gtk.MessageDialog(message_type=Gtk.MessageType.INFO, buttons=Gtk.ButtonsType.NONE,
+                          title=_("Yenilikler"), text=f"{b['AD']} {b['SURUM']}", secondary_text=metin)
+    d.add_button(_("Kapat"), Gtk.ResponseType.CLOSE)
+    d.run()
+
+
+def arka_plan():
+    """Oturum açılınca sessizce bakar, güncelleme varsa bildirim gösterir."""
+    time.sleep(int(os.environ.get("BEKLE", "90")))
+    yenilik_bildir()
+    try:
+        liste = bekleyenler()
+    except (RuntimeError, OSError):
+        return
+    if not liste:
+        return
+    b = surum()
+    yeni = next((p[2] for p in liste if p[0] == b["PAKET"]), None)
+    baslik = _("{0} {1} çıktı").format(b['AD'], yeni) if yeni else _("Güncelleme var")
+    if bildir(baslik, _("{0} paket güncellenebilir.").format(len(liste)), _("Göster")):
+        os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
+
+
+def arayuz():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gio, GLib, Gtk, Pango
+
+    class Pencere(Gtk.ApplicationWindow):
+        def __init__(self, uyg):
+            super().__init__(application=uyg, title=_("Güncelleme Yöneticisi"))
+            self.set_default_size(640, 480)
+            self.set_icon_name("system-software-update")
+            self.mesgul = False
+            self.cekirdek = False
+
+            kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=16)
+            self.add(kutu)
+
+            self.baslik = Gtk.Label(xalign=0, wrap=True)
+            nitelik = Pango.AttrList()
+            nitelik.insert(Pango.attr_scale_new(1.35))
+            nitelik.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+            self.baslik.set_attributes(nitelik)
+            self.aciklama = Gtk.Label(xalign=0, wrap=True)
+            kutu.pack_start(self.baslik, False, False, 0)
+            kutu.pack_start(self.aciklama, False, False, 0)
+
+            self.depo = Gtk.ListStore(str, str, str, str)
+            tablo = Gtk.TreeView(model=self.depo)
+            for i, ad in enumerate((_("Paket"), _("Şu anki"), _("Yeni"), _("Tür"))):
+                hucre = Gtk.CellRendererText(ellipsize=Pango.EllipsizeMode.END)
+                sutun = Gtk.TreeViewColumn(ad, hucre, text=i)
+                sutun.set_resizable(True)
+                sutun.set_expand(i < 3)
+                sutun.set_min_width(90)
+                tablo.append_column(sutun)
+            kaydir = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN)
+            kaydir.add(tablo)
+            kutu.pack_start(kaydir, True, True, 0)
+
+            self.cubuk = Gtk.ProgressBar(no_show_all=True)
+            kutu.pack_start(self.cubuk, False, False, 0)
+
+            self.metin = Gtk.TextView(editable=False, monospace=True, cursor_visible=False)
+            gunluk = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN, height_request=140)
+            gunluk.add(self.metin)
+            self.ayrinti = Gtk.Expander(label=_("Ayrıntılar"))
+            self.ayrinti.add(gunluk)
+            kutu.pack_start(self.ayrinti, False, False, 0)
+
+            dugmeler = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+            self.d_denetle = Gtk.Button(label=_("Denetle"))
+            self.d_kur = Gtk.Button(label=_("Güncellemeleri kur"))
+            self.d_kur.get_style_context().add_class("suggested-action")
+            self.d_denetle.connect("clicked", lambda *_: self.denetle())
+            self.d_kur.connect("clicked", lambda *_: self.kur())
+            dugmeler.add(self.d_denetle)
+            dugmeler.add(self.d_kur)
+            kutu.pack_start(dugmeler, False, False, 0)
+
+            self.connect("delete-event", self.kapat)
+            self.listele()
+
+        def durum(self, baslik, aciklama):
+            self.baslik.set_text(baslik)
+            self.aciklama.set_text(aciklama)
+
+        def kapat(self, *_):
+            if self.mesgul:
+                self.aciklama.set_text(_("İşlem sürüyor. Bitince pencereyi kapatabilirsin."))
+            return self.mesgul
+
+        def kilitle(self, acik):
+            self.mesgul = acik
+            self.d_denetle.set_sensitive(not acik)
+            self.d_kur.set_sensitive(not acik and len(self.depo) > 0)
+            self.cubuk.set_visible(acik)
+            self.cubuk.set_fraction(0)
+
+        def yaz(self, satir):
+            tampon = self.metin.get_buffer()
+            tampon.insert(tampon.get_end_iter(), satir + "\n")
+            self.metin.scroll_to_iter(tampon.get_end_iter(), 0, False, 0, 0)
+
+        def satir_geldi(self, satir):
+            parca = satir.split(":", 3)
+            if parca[0] in ("dlstatus", "pmstatus") and len(parca) == 4:
+                try:
+                    self.cubuk.set_fraction(min(float(parca[2]) / 100, 1))
+                except ValueError:
+                    pass
+            elif satir.strip():
+                self.yaz(satir)
+
+        def calistir(self, komut, bitince):
+            self.kilitle(True)
+
+            def is_parcacigi():
+                try:
+                    surec = subprocess.Popen(
+                        ["pkexec", YARDIMCI, komut], stdin=subprocess.DEVNULL,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                        text=True, errors="replace")
+                    for satir in surec.stdout:
+                        GLib.idle_add(self.satir_geldi, satir.rstrip())
+                    kod = surec.wait()
+                except OSError as hata:
+                    GLib.idle_add(self.yaz, str(hata))
+                    kod = 1
+                GLib.idle_add(bitince, kod)
+
+            threading.Thread(target=is_parcacigi, daemon=True).start()
+
+        def listele(self, bitti_mesaji=None):
+            self.kilitle(True)
+            self.durum(_("Bakılıyor…"), _("Kurulabilecek güncellemeler hesaplanıyor."))
+
+            def is_parcacigi():
+                try:
+                    sonuc, hata = bekleyenler(), None
+                except (RuntimeError, OSError) as h:
+                    sonuc, hata = [], str(h)
+                GLib.idle_add(goster, sonuc, hata)
+
+            def goster(liste, hata):
+                self.depo.clear()
+                bizim = surum()["PAKET"]
+                for ad, eski, yeni, guvenlik in liste:
+                    self.depo.append((ad, eski or _("yok"), yeni,
+                                      _("Yeni sürüm") if ad == bizim else _("Güvenlik") if guvenlik else _("Güncelleme") if eski else _("Yeni paket")))
+                self.cekirdek = any(p[0].startswith("linux-image") for p in liste)
+                self.kilitle(False)
+                if hata:
+                    self.durum(_("Güncellemeler okunamadı"), _("Nedeni aşağıdaki ayrıntılarda."))
+                    self.yaz(hata)
+                    self.ayrinti.set_expanded(True)
+                elif liste:
+                    g = sum(p[3] for p in liste)
+                    self.durum(_("{0} güncelleme var").format(len(liste)),
+                               _("{0} tanesi güvenlik güncellemesi.").format(g) if g
+                               else _("Güvenlik güncellemesi yok."))
+                else:
+                    self.durum(*(bitti_mesaji or (
+                        _("Sistem güncel"), _("Yeni sürümlere bakmak için Denetle'ye bas."))))
+
+            threading.Thread(target=is_parcacigi, daemon=True).start()
+
+        def denetle(self):
+            self.durum(_("Denetleniyor…"), _("Paket listeleri indiriliyor."))
+
+            def bitti(kod):
+                if kod:
+                    self.kilitle(False)
+                    self.durum(_("Denetlenemedi"), _("İnternet bağlantını kontrol edip yeniden dene. "
+                                                "Nedeni aşağıdaki ayrıntılarda."))
+                    self.ayrinti.set_expanded(True)
+                else:
+                    self.listele((_("Sistem güncel"), _("Kurulacak yeni güncelleme yok.")))
+
+            self.calistir("denetle", bitti)
+
+        def kur(self):
+            cekirdek = self.cekirdek
+            self.durum(_("Kuruluyor…"), _("Bilgisayarı kapatma. Bu birkaç dakika sürebilir."))
+
+            def bitti(kod):
+                if kod in (126, 127):  # pkexec: vazgeçildi ya da yetki verilmedi
+                    self.kilitle(False)
+                    self.durum(_("Kurulum başlamadı"), _("Parola onayı verilmedi."))
+                elif kod:
+                    self.kilitle(False)
+                    self.durum(_("Kurulum tamamlanamadı"), _("Nedeni aşağıdaki ayrıntılarda."))
+                    self.ayrinti.set_expanded(True)
+                else:
+                    self.listele((_("Güncellemeler kuruldu"),
+                                  _("Yeni çekirdeğe geçmek için bilgisayarı yeniden başlat.")
+                                  if cekirdek else _("Sistem güncel.")))
+
+            self.calistir("yukle", bitti)
+
+    uyg = Gtk.Application(application_id="org.dagitim.Guncelleme",
+                          flags=Gio.ApplicationFlags.FLAGS_NONE)
+
+    def etkinlestir(u):
+        pencere = u.get_active_window() or Pencere(u)
+        pencere.show_all()
+        pencere.present()
+
+    uyg.connect("activate", etkinlestir)
+    return uyg.run(None)
+
+
+if __name__ == "__main__":
+    if "--arka-plan" in sys.argv[1:]:
+        arka_plan()
+    elif "--yenilikler" in sys.argv[1:]:
+        yenilikler()
+    else:
+        sys.exit(arayuz())

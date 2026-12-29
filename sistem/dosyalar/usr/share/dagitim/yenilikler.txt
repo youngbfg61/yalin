@@ -1,0 +1,4 @@
+İlk sürüm.
+Debian 13 tabanı, beş renkli Yalın teması, dört menü stili, Firefox ve LibreOffice.
+Güncelleme Yöneticisi, Görünüm, Güç ve Ekran Kartı, Dil ve Saat uygulamaları.
+Win+K ile kablosuz televizyona, Win+P ile HDMI ekrana görüntü verme.

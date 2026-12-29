@@ -1,0 +1,28 @@
+# Xfce'nin temel araçları
+mousepad
+ristretto
+atril
+galculator
+xfce4-taskmanager
+catfish
+parole
+xfburn
+xfce4-dict
+xfce4-panel-profiles
+# Panel eklentileri
+xfce4-clipman-plugin
+xfce4-weather-plugin
+xfce4-systemload-plugin
+xfce4-places-plugin
+xfce4-mount-plugin
+xfce4-genmon-plugin
+# Küçük resimler, müzik etiketleri, telefon ve ağ klasörleri
+tumbler
+tumbler-plugins-extra
+thunar-media-tags-plugin
+gvfs-fuse
+# Müzik ve video biçimleri
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-libav
+gstreamer1.0-gl

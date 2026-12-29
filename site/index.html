@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Yalın Linux</title>
+<meta name="claude:search" content="Yalın adlı Debian tabanlı Türkçe Linux dağıtımının tanıtım sitesi. Beş renk teması arasında gezilir, gerçek masaüstü görüntüleri görülür, indirme ve kurulum adımları okunur. Resimli manzaralar ve seçilen temaya göre değişen renkler kullanır. Linux distro landing page, product website.">
+<meta name="description" content="Debian 13 üzerine kurulu, sade ve Türkçe Linux masaüstü. USB'den dene, beğenirsen diske kur.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--derin:#12312c;--v1:#1f6f62;--v2:#7cc7b8;--z1:#f1f5f0;--z2:#0b1f1c;--g1:#e6ebdd;--g2:#0f2b2d;
+--bg:light-dark(var(--z1),var(--z2));--ink:light-dark(#14211f,#edf3f1);--soluk:light-dark(#465552,#b3c2be);--v:light-dark(var(--v1),var(--v2));--ustu:light-dark(#fff,#0b1614);--cizgi:light-dark(#0002,#fff3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mod=acik]{color-scheme:light}:root[data-mod=koyu]{color-scheme:dark}
+[data-t=deniz]{--derin:#0f2a40;--v1:#1d6396;--v2:#86c1ea;--z1:#eef4f7;--z2:#0a1c2b;--g1:#c9dee2;--g2:#103049}
+[data-t=kiremit]{--derin:#351a13;--v1:#a8431f;--v2:#f0a283;--z1:#fbf0e4;--z2:#22110d;--g1:#f8dfc0;--g2:#43203a}
+[data-t=erik]{--derin:#2b1830;--v1:#7a3b78;--v2:#dba5d8;--z1:#f7eff6;--z2:#1c1020;--g1:#e6c4d6;--g2:#2a1b40}
+[data-t=komur]{--derin:#1c2126;--v1:#46525e;--v2:#b6c4d1;--z1:#f0f2f3;--z2:#13171b;--g1:#e8ecee;--g2:#191e22}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Onest,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0;text-wrap:pretty}h2{font-size:clamp(30px,4.4vw,46px);line-height:1.08;font-weight:800;letter-spacing:-.02em;text-wrap:balance}h3{font-size:20px;line-height:1.25}
+img{max-width:100%;display:block}a{color:inherit}p{max-width:62ch}.s{color:var(--soluk)}
+.band{padding:clamp(52px,7vw,96px) max(5vw,16px)}.ic{max-width:1180px;margin:auto}
+.d{display:inline-flex;align-items:center;min-height:48px;padding:10px 22px;border-radius:12px;background:var(--v);color:var(--ustu);font-weight:700;text-decoration:none}
+.d2{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px currentColor}
+:focus-visible{outline:3px solid var(--v);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.kahraman{position:relative;isolation:isolate;padding:18px max(5vw,16px) clamp(48px,6vw,88px);overflow:hidden}
+.sahne{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+[data-t=erik] #sahne{transform:scaleX(-1)}
+.kahraman::after{content:"";position:absolute;inset:0 0 auto;height:min(600px,62%);z-index:-1;--g:light-dark(var(--g1),var(--g2));background:linear-gradient(90deg,var(--g) 30%,transparent 72%);-webkit-mask:linear-gradient(#0000,#000 14%,#000 80%,#0000);mask:linear-gradient(#0000,#000 14%,#000 80%,#0000);opacity:.93}
+@media(max-width:640px){.kahraman::after{background:var(--g);opacity:.8}}
+nav{display:flex;align-items:center;gap:6px 22px;font-weight:500}nav a{text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline;text-underline-offset:5px}
+nav .m{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;margin-right:auto}nav .m img{width:38px}
+.kahraman .ic>header{padding:clamp(36px,6vw,76px) 0 clamp(26px,3.5vw,44px);max-width:680px}
+h1{font-size:clamp(40px,6.6vw,72px);line-height:1.02;font-weight:800;letter-spacing:-.035em;text-wrap:balance}
+.kahraman header p{font-size:clamp(18px,2vw,21px);margin:18px 0 26px;max-width:34ch;font-weight:500}
+.kahraman .dg{display:flex;flex-wrap:wrap;gap:12px}.not{font-size:15px;margin-top:14px!important;font-weight:500}
+.ekran{border:clamp(6px,1vw,12px) solid var(--derin);border-radius:clamp(12px,1.8vw,22px);overflow:hidden;box-shadow:0 30px 70px -18px #000a;background:var(--derin);aspect-ratio:1440/900}.ekran img{width:100%;height:100%;object-fit:cover}
+.sec{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;border:0;padding:8px;border-radius:16px;background:light-dark(#ffffffd9,#0b1614d9);width:fit-content;max-width:100%}
+.sec button{font:500 16px Onest,system-ui,sans-serif;min-height:44px;padding:6px 14px 6px 8px;border:0;border-radius:11px;background:none;color:var(--ink);display:flex;align-items:center;gap:8px;cursor:pointer}
+.sec button:hover{background:light-dark(#0001,#fff2)}.sec button[aria-pressed=true]{background:var(--v);color:var(--ustu)}
+.sec i{width:26px;height:26px;border-radius:8px;background:var(--r);box-shadow:0 0 0 2px #fff8}
+@media(max-width:640px){nav a:not(.m){display:none}.sec button{padding:6px}.sec .ad{font-size:15px;padding-right:4px}}
+</style>
+<section class="kahraman" id="ust">
+  <img class="sahne" id="sahne" src="img/d-orman.webp" alt="">
+  <div class="ic">
+    <nav aria-label="Ana menü"><a class="m" href="#ust"><img src="img/logo.svg" alt="">Yalın</a><a href="#icinde">İçindekiler</a><a href="#kurulum">Kurulum</a><a href="#destek">Güncelleme</a><a href="#sorular">Sorular</a></nav>
+    <header>
+      <h1>Sade ve Türkçe bir Linux masaüstü</h1>
+      <p>Debian 13 üzerine kurulu. USB'den aç ve dene, beğenirsen diske kur.</p>
+      <div class="dg"><a class="d" data-indir href="#kurulum">Nasıl kurulur?</a><a class="d d2" href="#icinde">İçinde ne var?</a></div>
+      <p class="not" id="durum">1.0 sürümünün ilk ISO'su hazırlanıyor.</p>
+    </header>
+    <div class="sec" role="group" aria-label="Yalın teması seç" id="sec"></div>
+    <div class="ekran"><img id="masa" src="img/orman.webp" width="1440" height="900" alt="Yalın masaüstü ve Görünüm uygulaması, Orman teması"></div>
+  </div>
+</section>
+
+<style>
+.iki{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,5vw,72px);align-items:center}.iki>div>*+*{margin-top:16px}
+.iki+.iki{margin-top:clamp(56px,8vw,104px)}.iki.t>div{order:2}
+.pen{border-radius:12px;box-shadow:0 22px 50px -16px #0008;margin-inline:auto}
+@media(max-width:820px){.iki{grid-template-columns:minmax(0,1fr)}.iki.t>div{order:0}}
+</style>
+<section class="band"><div class="ic">
+  <div class="iki">
+    <div><h2>Kurmadan önce dene</h2>
+      <p>Yalın'ı USB belleğe yaz, bilgisayarı ondan başlat. Canlı oturumda interneti, sesi ve ekranı dener, diskine hiç dokunmazsın.</p>
+      <p class="s">Kurmaya karar verince aynı pencereden devam edersin. Diskte bir şey silinmeden önce onay istenir.</p></div>
+    <img class="pen" src="img/karsilama.webp" width="568" height="350" loading="lazy" alt="Dene ve Kur seçenekli karşılama penceresi">
+  </div>
+  <div class="iki t">
+    <div><h2>Güç ve ekran kartı tek pencerede</h2>
+      <p>Güç tasarrufu, dengeli ve performans modları arasında geç. Dizüstünde fişi çekince tasarrufa kendiliğinden geçer.</p>
+      <p>İki ekran kartın varsa hangi uygulamanın güçlü kartla açılacağını seç. NVIDIA'nın kendi sürücüsünü de buradan kur.</p>
+      <p class="s">Görüntüdeki donanım bilgileri örnektir.</p></div>
+    <img class="pen" src="img/guc.webp" width="644" height="502" loading="lazy" alt="Güç ve Ekran Kartı uygulaması">
+  </div>
+</div></section>
+
+<style>
+.koyu{background:var(--derin);color:#f2f5f4;--ink:#f2f5f4;--soluk:#c3cfcc;--v:var(--v2)}
+.liste{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:34px clamp(24px,4vw,56px);margin-top:44px}
+.liste h3{color:var(--v2);margin-bottom:8px}
+</style>
+<section class="band koyu" id="icinde"><div class="ic">
+  <h2>İlk açılışta hazır gelenler</h2>
+  <div class="liste" id="liste"></div>
+</div></section>
+
+<style>
+.adim{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:28px clamp(20px,3vw,40px);margin:40px 0 0;padding:0;list-style:none;counter-reset:a}
+.adim li{counter-increment:a;border-top:4px solid var(--v);padding-top:16px}.adim h3::before{content:counter(a) ". "}.adim p{margin-top:8px}
+.alt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);margin-top:clamp(44px,6vw,72px);align-items:start}
+table{border-collapse:collapse;width:100%;margin-top:14px}td,th{text-align:left;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid var(--cizgi)}th{font-weight:700;width:42%}
+.uyari{margin-top:26px;padding:18px 20px;border-radius:14px;background:light-dark(#fff,#ffffff14);max-width:none}
+@media(max-width:820px){.alt{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="kurulum"><div class="ic">
+  <h2>Kurulum dört adım</h2>
+  <ol class="adim">
+    <li><h3>ISO'yu indir</h3><p>Tek dosya hem denemek hem kurmak için yeter. <a data-indir-metin href="#durum">İlk sürüm hazırlanıyor.</a></p></li>
+    <li><h3>USB'ye yaz</h3><p>En az 4 GB'lık bir bellek ve balenaEtcher ya da Rufus yeterli. Bellekteki her şey silinir.</p></li>
+    <li><h3>USB'den başlat</h3><p>Bilgisayar açılırken çoğu markada F12, F9 ya da Esc tuşuna bas ve USB belleği seç.</p></li>
+    <li><h3>Dene ya da kur</h3><p>Sihirbaz dil, konum, klavye, disk, bilgisayar adı ve parolayı sırayla sorar.</p></li>
+  </ol>
+  <p class="uyari"><strong>Önce yedek al.</strong> Sihirbazdaki "Diski sil" seçeneği seçtiğin diskteki her şeyi siler. Yalın henüz çok az bilgisayarda denendi, asıl bilgisayarına kurmadan önce canlı oturumda ya da sanal makinede dene.</p>
+  <div class="alt">
+    <div><h3>Bilgisayarında ne olmalı?</h3><table><tbody>
+      <tr><th>İşlemci</th><td>64-bit Intel ya da AMD</td></tr><tr><th>Bellek</th><td>En az 2 GB, rahat kullanım için 4 GB</td></tr>
+      <tr><th>Disk</th><td>En az 10 GB, önerilen 25 GB</td></tr><tr><th>Açılış</th><td>UEFI, Secure Boot ya da eski BIOS</td></tr></tbody></table></div>
+    <div><h3>USB açılış menüsü</h3><table><tbody>
+      <tr><th>Dene veya kur</th><td>Canlı masaüstünü açar, ne yapacağını sorar</td></tr><tr><th>Doğrudan kur</th><td>Kurulum sihirbazıyla açılır</td></tr>
+      <tr><th>Other languages</th><td>Canlı masaüstünü başka dilde açar</td></tr><tr><th>Güvenli görüntü</th><td>Ekran siyah kalırsa bunu seç</td></tr><tr><th>USB belleği denetle</th><td>Yazma hatası olup olmadığına bakar</td></tr></tbody></table></div>
+  </div>
+</div></section>
+
+<style>
+.destek{position:relative;isolation:isolate;overflow:hidden;color:#fff;background:var(--derin)}.destek .sahne{opacity:.55}
+.cubuk{display:grid;grid-template-columns:36fr 23fr;gap:6px;margin-top:40px}.cubuk div{padding:18px;border-radius:12px;background:var(--v2);color:#0c1715}.cubuk div+div{background:#fff}
+.cubuk b{display:block;font-size:clamp(17px,2.4vw,24px);line-height:1.2}.tarih{display:grid;grid-template-columns:36fr 23fr;gap:6px;margin-top:10px;font-weight:500}.tarih span:last-child{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.uc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:26px 44px;margin-top:44px}.uc p{margin-top:6px}
+</style>
+<section class="band destek" id="destek"><img class="sahne" id="sahne2" src="img/d-erik-koyu.webp" alt="" loading="lazy"><div class="ic">
+  <h2>Güvenlik güncellemeleri 2030'a kadar</h2>
+  <div class="cubuk"><div><b>Tam destek</b>Debian 13</div><div><b>LTS</b>Uzun süreli destek</div></div>
+  <div class="tarih"><span>Ağustos 2025</span><span><span>Ağustos 2028</span><span>Haziran 2030</span></span></div>
+  <div class="uc">
+    <div><h3>Güvenlik kendiliğinden kurulur</h3><p>Sistem her gün Debian'ın güvenlik deposuna bakar ve gerekenleri kurar.</p></div>
+    <div><h3>Gerisi senin onayınla</h3><p>Güncelleme Yöneticisi yenilikleri listeler, sen tek düğmeyle kurarsın.</p></div>
+    <div><h3>Yeni sürüm için baştan kurmak yok</h3><p>Yalın 1.1 çıkınca bildirim gelir, sistemin olduğu yerde güncellenir.</p></div>
+  </div>
+</div></section>
+
+<style>
+details{border-bottom:1px solid var(--cizgi)}summary{cursor:pointer;font-weight:700;font-size:19px;padding:18px 0;min-height:44px}details p{padding:0 0 20px}
+.sss{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(20px,5vw,72px)}@media(max-width:820px){.sss{grid-template-columns:minmax(0,1fr)}}
+footer{background:var(--derin);color:#dbe4e1;padding:40px max(5vw,16px)}footer .ic{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center}footer img{width:44px}footer p{font-size:15px;max-width:74ch}
+</style>
+<section class="band" id="sorular"><div class="ic sss"><h2>Sık sorulanlar</h2><div id="sss"></div></div></section>
+<footer><div class="ic"><img src="img/logo.svg" alt="Yalın"><p>Yalın bağımsız bir projedir. Debian tabanlıdır ama resmi bir Debian ürünü değildir. Debian, Software in the Public Interest'in; LibreOffice, Firefox ve NVIDIA kendi sahiplerinin markasıdır.</p></div></footer>
+
+<script>
+{
+// GitHub deposu: yayın sırasında doldurulur. Boşsa indirme bağlantısı gösterilmez.
+const DEPO = "";
+const $ = i => document.getElementById(i), kok = document.documentElement;
+const T = [["orman","Orman","#1f6f62"],["deniz","Deniz","#1d6396"],["kiremit","Kiremit","#a8431f"],["erik","Erik","#7a3b78"],["komur","Kömür","#46525e"]];
+let t = "orman", koyu = kok.dataset.theme ? kok.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+$("sec").innerHTML = T.map(([k,a,r]) => `<button type="button" data-k="${k}" aria-label="${a}"><i style="--r:${r}"></i><span class="ad">${a}</span></button>`).join("")
+  + `<button type="button" id="koyu"><i style="--r:linear-gradient(135deg,#f4ead2 50%,#101c2a 50%)"></i><span class="ad">Koyu</span></button>`;
+const uygula = () => {
+  kok.dataset.t = t; kok.dataset.mod = koyu ? "koyu" : "acik";
+  const ek = koyu ? "-koyu" : "";
+  $("sahne").src = `img/d-${t}${ek}.webp`; $("masa").src = `img/${t}${ek}.webp`; $("sahne2").src = `img/d-${t}-koyu.webp`;
+  $("masa").alt = `Yalın masaüstü ve Görünüm uygulaması, ${T.find(x => x[0] === t)[1]} teması${koyu ? ", koyu mod" : ""}`;
+  document.querySelectorAll("#sec [data-k]").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === t));
+  $("koyu").setAttribute("aria-pressed", koyu);
+};
+$("sec").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.id === "koyu") koyu = !koyu; else t = b.dataset.k; uygula(); });
+uygula();
+$("liste").innerHTML = [
+ ["İnternet ve ofis","Firefox, LibreOffice Writer, Calc ve Impress. Türkçe arayüz ve yazım denetimi."],
+ ["Uygulama kurma","Yazılım merkezinden ara ve kur ya da indirdiğin .deb dosyasına çift tıkla."],
+ ["Görünüm","Beş renk, koyu mod, on özgün duvar kağıdı ve dört menü stili. Panel, yazı ve pencere ayarları aynı uygulamada."],
+ ["Bağlantı","Kablolu ağ, Wi-Fi, Bluetooth. Yazıcı ve tarayıcı desteği, yaygın sürücülerle."],
+ ["Ekran kartları","AMD ve Intel hazır çalışır. NVIDIA sürücüsü isteğe bağlı kurulur, Thunderbolt kartlar için izin penceresi vardır."],
+ ["Televizyon ve ikinci ekran","HDMI takınca seçim penceresi açılır. Miracast destekleyen televizyona Win+K ile kablosuz yansıtılır."],
+ ["Dil ve klavye","Kurulumda dil, konum ve klavye seçilir. Birden çok klavye düzeni panelden değiştirilir."],
+ ["Tek yerden ayar","Ekran, ses, bağlantı, yazıcı, diskler, güvenlik duvarı ve güncelleme Ayarlar'da toplanır."],
+ ["Sağlamlık","Bellek dolunca donmayı önleyen koruma, yarım kalan güncellemeyi onarma ve Timeshift ile geri dönüş."]
+].map(([a,b]) => `<div><h3>${a}</h3><p>${b}</p></div>`).join("");
+$("sss").innerHTML = [
+ ["Windows'umu siler mi?","Sadece \"Diski sil\" seçersen. Diskte yer varsa sihirbaz Windows'un yanına kurma seçeneği de sunar. İki durumda da önce yedek al."],
+ ["Ücretli mi?","Hayır. İçindeki açık kaynak yazılımlar kendi lisanslarıyla gelir."],
+ ["Windows programlarım çalışır mı?","Doğrudan çalışmaz. Çoğunun Linux sürümü ya da yazılım merkezinde benzeri vardır."],
+ ["Secure Boot'u kapatmam gerekir mi?","Hayır. Yalnızca NVIDIA'nın kendi sürücüsünü kuracaksan kapatman gerekir."],
+ ["Canlı oturumda yaptıklarım kaybolur mu?","Evet, bilgisayarı kapatınca silinir. Kaydetmek istediklerini başka bir belleğe ya da internete at."],
+ ["Pardus ya da Ubuntu'dan farkı ne?","Onlar büyük ekiplerin genel amaçlı sistemleri. Yalın küçük bir projedir: az uygulama, tek bir görünüm dili ve Debian'ın depoları."]
+].map(([s,c],i) => `<details${i ? "" : " open"}><summary>${s}</summary><p>${c}</p></details>`).join("");
+if (/^[\w.-]+\/[\w.-]+$/.test(DEPO)) {
+  const u = `https://github.com/${DEPO}/releases/latest`;
+  const d = document.querySelector("[data-indir]"), m = document.querySelector("[data-indir-metin]");
+  d.href = m.href = u; d.textContent = "Yalın'ı indir"; m.textContent = "İndirme sayfasını aç."; $("durum").textContent = "Yalın 1.0, 64-bit bilgisayarlar için tek ISO.";
+}
+}
+</script>
+</body>
+</html>

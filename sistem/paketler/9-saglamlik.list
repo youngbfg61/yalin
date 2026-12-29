@@ -1,0 +1,9 @@
+# Bellek dolunca donmak yerine sıkıştır, yetmezse suçlu uygulamayı kapat
+systemd-zram-generator
+earlyoom
+# Geri dönüş noktası: bozulursa sistemi eski haline al
+timeshift
+# Disk ve sıcaklık
+smartmontools
+lm-sensors
+thermald?

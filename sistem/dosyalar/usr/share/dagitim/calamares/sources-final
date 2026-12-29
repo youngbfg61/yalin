@@ -1,0 +1,32 @@
+#!/bin/sh
+# Kurulan sistemin kalıcı depolarını yazar, kurulum artıklarını siler.
+CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
+[ -n "$CHROOT" ] || exit 1
+cp /usr/share/dagitim/sources.list "$CHROOT/etc/apt/sources.list"
+rm -f "$CHROOT/etc/xdg/autostart/calamares-desktop-icon.desktop"
+rm -rf "$CHROOT/usr/lib/dagitim/grub" "$CHROOT/usr/lib/live/config/1190-dagitim" "$CHROOT/etc/lightdm/lightdm.conf.d/99-canli.conf"
+# UEFI: sihirbaz diske imzasız GRUB koyar, Secure Boot açık bilgisayar bunu reddeder.
+# İmzalı zinciri (shim > GRUB) yerleştir. BOOT klasörü, bilgisayar kaydı unutsa da açılsın diye.
+if [ -d /sys/firmware/efi ]; then
+    E="$CHROOT/boot/efi/EFI"
+    G=/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed
+    ID=debian
+    if grep -aq /EFI/ubuntu "$CHROOT$G"; then ID=ubuntu; fi
+    EK=
+    if chroot "$CHROOT" grub-install --help | grep -q -- --force-extra-removable; then EK=--force-extra-removable; fi
+    # Sonraki GRUB güncellemeleri de BOOT klasörünü yenilesin
+    echo "grub-efi-amd64 grub2/force_efi_extra_removable boolean true" | chroot "$CHROOT" debconf-set-selections
+    # shellcheck disable=SC2086
+    chroot "$CHROOT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=$ID \
+        --uefi-secure-boot $EK --recheck || exit 1
+    SHIM=$(chroot "$CHROOT" readlink -f /usr/lib/shim/shimx64.efi.signed)
+    mkdir -p "$E/BOOT"
+    cp "$CHROOT$SHIM" "$E/BOOT/BOOTX64.EFI"
+    cp "$CHROOT$G" "$E/BOOT/grubx64.efi"
+    for m in mmx64.efi.signed mmx64.efi; do
+        M=$(chroot "$CHROOT" readlink -e "/usr/lib/shim/$m") && { cp "$CHROOT$M" "$E/BOOT/mmx64.efi"; break; }
+    done
+    # Denetle: açılmayacak bir sistem için "tamam" deme
+    cmp -s "$CHROOT$SHIM" "$E/$ID/shimx64.efi" && [ -s "$E/$ID/grub.cfg" ] || { echo "UEFI dosyaları eksik"; exit 1; }
+fi
+exit 0
