@@ -1,0 +1,35 @@
+name: ISO üret
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['derle.sh', 'ayarlar.conf', 'sistem/**', '.github/workflows/iso.yml']
+concurrency:
+  group: iso
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yer aç
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - name: Derle
+        run: docker run --rm --privileged -v "$PWD:/is" -w /is debian:trixie bash ./derle.sh
+      - name: ISO dosyasını sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso
+          path: cikti/
+          compression-level: 0
+          retention-days: 7
+      - name: Hata günlüğünü sakla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: derleme-gunlugu
+          path: derleme/derleme.log
+          if-no-files-found: ignore

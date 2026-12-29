@@ -1,0 +1,19 @@
+# Ayarlar merkezinde görünen hazır araçlar
+# Klavye düzeni göstergesi, kullanıcı ve sahip bilgisi, sistem ve donanım bilgisi
+xfce4-xkb-plugin
+mugshot
+hardinfo2|hardinfo?
+# Gece ışığı, menü düzenleyici
+redshift-gtk
+menulibre
+# Diskler: bölümleme ve sağlık
+gparted
+gnome-disk-utility
+# Güvenlik duvarı
+ufw
+gufw
+# Tarih, dosya yöneticisi eklentileri, uygulama kaldırma ve başlangıç Xfce'nin kendi modüllerinde
+thunar-archive-plugin
+xarchiver
+# Kablosuz ekran yansıtma (Miracast), kabloyla olan Ekran ayarında
+gnome-network-displays

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Appearance
+Name[tr]=Görünüm
+Comment=Theme, wallpaper, menu and fine-tuning
+Comment[tr]=Tema, duvar kağıdı, menü ve ince ayarlar
+Exec=gorunum
+Icon=preferences-desktop-theme
+Keywords=tema;duvar;kağıt;renk;koyu;panel;yazı;theme;wallpaper;tweak;
+Categories=Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+StartupNotify=true

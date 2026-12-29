@@ -1,0 +1,231 @@
+#!/usr/bin/python3
+"""Dil ve Saat: sistem dili, dil paketleri ve saat dilimi."""
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import urllib.request
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+from ceviri import _  # noqa: E402
+from diller import liste  # noqa: E402
+
+YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
+KONUM = os.environ.get("DAGITIM_KONUM", "https://geoip.kde.org/v1/calamares")
+AYAR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dagitim-konum")
+
+
+def yetkili(*a):
+    try:
+        return subprocess.run(["pkexec", YARDIMCI, *a], capture_output=True, text=True, stdin=subprocess.DEVNULL).returncode
+    except OSError:
+        return 1
+
+
+def simdiki_dil():
+    try:
+        with open("/etc/default/locale", encoding="utf-8") as f:
+            m = re.search(r'^LANG="?([a-z]{2,3}_[A-Z]{2})', f.read(), re.M)
+            return m[1] if m else "en_US"
+    except OSError:
+        return "en_US"
+
+
+def simdiki_dilim():
+    return os.path.realpath("/etc/localtime").partition("/zoneinfo/")[2] or "Etc/UTC"
+
+
+def dilimler():
+    try:
+        with open("/usr/share/zoneinfo/tzdata.zi", encoding="utf-8") as f:
+            adlar = {p.split()[1 if p[0] == "Z" else 2] for p in f if p[:2] in ("Z ", "L ")}
+    except OSError:
+        adlar = set()
+    return sorted(a for a in adlar if re.match(r"(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)/", a)
+                  and os.path.exists("/usr/share/zoneinfo/" + a))
+
+
+def konumdan():
+    """İnternet bağlantısının bulunduğu yerin saat dilimi ya da None."""
+    try:
+        with urllib.request.urlopen(KONUM, timeout=12) as c:
+            d = json.loads(c.read(4096)).get("time_zone", "")
+        return d if d in dilimler() else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def arayuz():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gio, GLib, Gtk
+
+    def arka(is_, bitince):
+        threading.Thread(target=lambda: GLib.idle_add(bitince, is_()), daemon=True).start()
+
+    def secici(satirlar, secili, ipucu):
+        """Arama kutulu liste. satirlar: [(kod, yazı)]"""
+        k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        ara = Gtk.SearchEntry(placeholder_text=ipucu)
+        depo = Gtk.ListStore(str, str)
+        for s in satirlar:
+            depo.append(s)
+        suz = depo.filter_new()
+        suz.set_visible_func(lambda m, i, d: ara.get_text().casefold() in f"{m[i][1]} {m[i][0]}".casefold())
+        ara.connect("search-changed", lambda *a: suz.refilter())
+        t = Gtk.TreeView(model=suz, headers_visible=False, enable_search=False)
+        t.append_column(Gtk.TreeViewColumn("", Gtk.CellRendererText(), text=1))
+        kay = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN, height_request=170, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        kay.add(t)
+        k.pack_start(ara, False, False, 0)
+        k.pack_start(kay, True, True, 0)
+
+        def sec(kod):
+            for i, s in enumerate(suz):
+                if s[0] == kod:
+                    t.get_selection().select_path(i)
+                    t.scroll_to_cell(i, None, True, 0.3, 0)
+
+        def oku():
+            m, i = t.get_selection().get_selected()
+            return m[i][0] if i else None
+        GLib.idle_add(sec, secili)
+        return k, sec, oku
+
+    class Pencere(Gtk.ApplicationWindow):
+        def __init__(self, uyg):
+            super().__init__(application=uyg, title=_("Dil ve Saat"))
+            self.set_default_size(600, 620)
+            self.set_icon_name("preferences-desktop-locale")
+            self.mesgul = False
+            self.connect("delete-event", lambda *a: self.mesgul)
+            yigin = Gtk.Stack()
+            dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            dis.pack_start(Gtk.StackSwitcher(stack=yigin, halign=Gtk.Align.CENTER, margin=12), False, False, 0)
+            dis.pack_start(yigin, True, True, 0)
+            self.add(dis)
+            yigin.add_titled(self.dil(), "dil", _("Dil"))
+            yigin.add_titled(self.saat(), "saat", _("Saat dilimi"))
+            self.show_all()
+            if "--saat" in sys.argv:
+                yigin.set_visible_child_name("saat")
+
+        def kutu(self):
+            return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=20, margin_top=4)
+
+        def yazi(self, k, metin=""):
+            e = Gtk.Label(label=metin, xalign=0, wrap=True)
+            k.pack_start(e, False, False, 0)
+            return e
+
+        def dil(self):
+            k = self.kutu()
+            s, _s, oku = secici([(a, b if a == b else f"{b}  ({a})") for a, b, _k in liste()], simdiki_dil(), _("Dil ara"))
+            k.pack_start(s, True, True, 0)
+            d = Gtk.Button(label=_("Dili uygula"), halign=Gtk.Align.START)
+            d.get_style_context().add_class("suggested-action")
+            k.pack_start(d, False, False, 0)
+            durum = self.yazi(k, _("Yeni dil, oturumu kapatıp açınca geçerli olur."))
+            cik = Gtk.Button(label=_("Oturumu kapat"), halign=Gtk.Align.START, no_show_all=True)
+            cik.connect("clicked", lambda *a: subprocess.Popen(["xfce4-session-logout", "--logout"]))
+            k.pack_start(cik, False, False, 0)
+            k.pack_start(Gtk.Separator(margin_top=6), False, False, 0)
+            self.yazi(k, _("Birden çok düzen ekleyebilirsin. Düzenler arasında geçiş için paneldeki dil göstergesine tıkla."))
+            kl = Gtk.Button(label=_("Klavye ayarlarını aç"), halign=Gtk.Align.START)
+            kl.connect("clicked", lambda *a: subprocess.Popen(["xfce4-keyboard-settings"]))
+            k.pack_start(kl, False, False, 0)
+
+            def bitti(kod):
+                self.mesgul = False
+                d.set_sensitive(True)
+                durum.set_text({0: _("Dil hazır. Oturumu kapatıp yeniden aç."),
+                                3: _("Dil hazır ama bazı çeviriler inmedi. İnternete bağlanıp yeniden uygula."),
+                                126: _("İşlem başlamadı: parola onayı verilmedi."),
+                                127: _("İşlem başlamadı: parola onayı verilmedi.")}.get(kod, _("Dil değiştirilemedi.")))
+                cik.set_visible(kod in (0, 3))
+
+            def uygula(*a):
+                kod = oku()
+                if kod:
+                    self.mesgul = True
+                    d.set_sensitive(False)
+                    durum.set_text(_("Hazırlanıyor… Dil paketleri iniyor, birkaç dakika sürebilir."))
+                    arka(lambda: yetkili("dil", kod), bitti)
+            d.connect("clicked", uygula)
+            return k
+
+        def saat(self):
+            k = self.kutu()
+            simdi = self.yazi(k)
+
+            def goster():
+                simdi.set_text(_("Şu an: {0}").format(GLib.DateTime.new_now(GLib.TimeZone.new(simdiki_dilim())).format("%H:%M, %d %B %Y")
+                                                      + f"  ({simdiki_dilim()})"))
+                return True
+            goster()
+            GLib.timeout_add_seconds(5, goster)
+            s, sec, oku = secici([(a, a.replace("_", " ").replace("/", " / ")) for a in dilimler()], simdiki_dilim(), _("Şehir ara"))
+            k.pack_start(s, True, True, 0)
+            b = Gtk.Box(spacing=8)
+            u = Gtk.Button(label=_("Uygula"))
+            u.get_style_context().add_class("suggested-action")
+            bul = Gtk.Button(label=_("Konumdan bul"))
+            b.add(u)
+            b.add(bul)
+            k.pack_start(b, False, False, 0)
+            durum = self.yazi(k, _("Yaklaşık konumun, geoip.kde.org adresinden internet bağlantına bakılarak bulunur."))
+
+            def ayarla(dilim):
+                def bitti(kod):
+                    durum.set_text(_("Saat dilimi {0} yapıldı.").format(dilim) if kod == 0 else _("Saat dilimi değiştirilemedi."))
+                    goster()
+                if dilim:
+                    arka(lambda: yetkili("saat-dilimi", dilim), bitti)
+
+            def bulundu(dilim):
+                bul.set_sensitive(True)
+                if dilim:
+                    sec(dilim)
+                    ayarla(dilim)
+                else:
+                    durum.set_text(_("Konum bulunamadı. İnternet bağlantını kontrol et."))
+
+            def ara(*a):
+                bul.set_sensitive(False)
+                arka(konumdan, bulundu)
+            u.connect("clicked", lambda *a: ayarla(oku()))
+            bul.connect("clicked", ara)
+            oto = Gtk.CheckButton(label=_("Her girişte konumuma göre ayarla"), active=os.path.exists(AYAR))
+
+            def degisti(*a):
+                if oto.get_active():
+                    os.makedirs(os.path.dirname(AYAR), exist_ok=True)
+                    with open(AYAR, "w", encoding="utf-8"):
+                        pass
+                    ara()
+                elif os.path.exists(AYAR):
+                    os.remove(AYAR)
+            oto.connect("toggled", degisti)
+            k.pack_start(oto, False, False, 0)
+            ntp = Gtk.CheckButton(label=_("Saati internetten ayarla"))
+            ntp.set_active(subprocess.run(["timedatectl", "show", "-p", "NTP", "--value"], capture_output=True, text=True).stdout.strip() == "yes")
+            ntp.connect("toggled", lambda w: subprocess.Popen(["timedatectl", "set-ntp", str(w.get_active()).lower()]))
+            k.pack_start(ntp, False, False, 0)
+            return k
+
+    uyg = Gtk.Application(application_id="org.dagitim.DilSaat", flags=Gio.ApplicationFlags.FLAGS_NONE)
+    uyg.connect("activate", lambda u: (u.get_active_window() or Pencere(u)).present())
+    return uyg.run(None)
+
+
+if __name__ == "__main__":
+    if "--oturum" in sys.argv:
+        if os.path.exists(AYAR):
+            yeni = konumdan()
+            if yeni and yeni != simdiki_dilim():
+                yetkili("saat-dilimi", yeni)
+    else:
+        sys.exit(arayuz())

@@ -1,0 +1,21 @@
+# Yazıcı: yeni modeller sürücüsüz (AirPrint/IPP), eskiler için sürücüler
+cups
+cups-client
+cups-filters
+ipp-usb
+avahi-daemon
+libnss-mdns
+system-config-printer
+printer-driver-gutenprint
+printer-driver-hpcups
+printer-driver-brlaser
+printer-driver-splix
+printer-driver-foo2zjs?
+foomatic-db-compressed-ppds
+openprinting-ppds?
+# Tarayıcı (yazıcıların tarama kısmı dahil)
+sane-airscan
+simple-scan
+# USB yazıcı takılınca kendiliğinden kur, ağdakileri kendiliğinden bul
+system-config-printer-udev
+cups-browsed

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Language and Time
+Name[tr]=Dil ve Saat
+Comment=System language, language packs and time zone
+Comment[tr]=Sistem dili, dil paketleri ve saat dilimi
+Exec=dil-saat
+Icon=preferences-desktop-locale
+Keywords=language;locale;timezone;clock;dil;saat;bölge;
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+StartupNotify=true

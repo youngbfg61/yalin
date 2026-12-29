@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Otomatik güç modu
+Exec=/usr/bin/guc-ekran --izle
+OnlyShowIn=XFCE;
+NoDisplay=true

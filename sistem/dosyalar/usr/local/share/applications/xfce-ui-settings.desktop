@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Icons and Fonts
+Name[tr]=Simge ve Yazı Tipi
+Comment=Icon theme, fonts and text rendering
+Comment[tr]=Simge teması, yazı tipi ve yazı netliği
+Exec=xfce4-appearance-settings
+TryExec=xfce4-appearance-settings
+Icon=org.xfce.settings.appearance
+Keywords=font;icon;simge;yazı;
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+StartupNotify=true

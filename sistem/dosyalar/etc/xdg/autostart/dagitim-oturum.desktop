@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=__AD__ oturum ayarları
+Exec=/usr/lib/dagitim/oturum
+OnlyShowIn=XFCE;
+NoDisplay=true

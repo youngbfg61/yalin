@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Package Installer
+Name[tr]=Paket Kurucu
+Comment=Install a downloaded .deb file
+Comment[tr]=İndirilen .deb dosyasını kur
+Exec=deb-kurucu %f
+Icon=package-x-generic
+Categories=System;
+MimeType=application/vnd.debian.binary-package;application/x-deb;application/x-debian-package;
+NoDisplay=true
+StartupNotify=true

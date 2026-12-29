@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+glib-compile-schemas /usr/share/glib-2.0/schemas
+systemctl enable NetworkManager.service lightdm.service || true
+# Yavaş ağ, açılışı bekletmesin
+systemctl disable NetworkManager-wait-online.service || true
+systemctl enable apt-daily.timer apt-daily-upgrade.timer
+# Güvenlik güncellemesi ayarı gerçekten okunuyor mu? Okunmuyorsa ISO çıkmasın
+apt-config dump | grep -q 'Origins-Pattern:: "origin=Debian,codename=__TEMEL__-security'
+apt-config dump | grep -q 'APT::Periodic::Unattended-Upgrade "1"'
+# Güvenlik duvarı: dışarıdan gelen kapalı, giden açık. Yazıcı bulma (mDNS) ufw'de zaten açık,
+# 7236 kablosuz ekran yansıtma için
+# Sıra önemli: açıkken ufw kuralı hemen çekirdeğe yüklemeye çalışır, derlemede bu olmaz
+ufw allow 7236/tcp >/dev/null
+sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+grep -q 'dport 7236' /etc/ufw/user.rules
+systemctl enable ufw.service cups.service cups-browsed.service avahi-daemon.service bluetooth.service || true
+# Gece ışığı kendiliğinden başlamasın, Ayarlar'dan açılır
+rm -f /etc/xdg/autostart/redshift-gtk.desktop

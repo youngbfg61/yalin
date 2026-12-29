@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-keyboard-shortcuts" version="1.0">
+  <!-- Xfce'nin kendi kısayollarına eklenir. Win+P (kablolu ikinci ekran) Xfce'de hazır gelir -->
+  <property name="commands" type="empty">
+    <property name="default" type="empty">
+      <property name="&lt;Super&gt;k" type="string" value="ekran-yansit"/>
+      <property name="&lt;Super&gt;i" type="string" value="xfce4-settings-manager"/>
+      <!-- Türkçe Q klavyede İ harfinin yanındaki I tuşu -->
+      <property name="&lt;Super&gt;idotless" type="string" value="xfce4-settings-manager"/>
+      <property name="&lt;Super&gt;l" type="string" value="xflock4"/>
+    </property>
+  </property>
+</channel>

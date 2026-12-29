@@ -1,0 +1,9 @@
+# Uçbirimde beklenen temel komutlar
+bash-completion
+nano
+less
+man-db
+curl
+wget
+unzip
+htop

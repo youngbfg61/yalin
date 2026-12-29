@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Night Light
+Name[tr]=Gece Işığı
+Comment=Warm the screen colours in the evening
+Comment[tr]=Akşamları ekran renklerini yumuşat
+Exec=redshift-gtk
+TryExec=redshift-gtk
+Icon=redshift
+Keywords=night;blue;gece;mavi ışık;
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;

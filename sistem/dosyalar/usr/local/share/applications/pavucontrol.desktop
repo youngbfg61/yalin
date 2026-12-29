@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Sound
+Name[tr]=Ses
+Comment=Speakers, microphone, HDMI sound and app volumes
+Comment[tr]=Hoparlör, mikrofon, HDMI sesi ve uygulama sesleri
+Exec=pavucontrol
+TryExec=pavucontrol
+Icon=multimedia-volume-control
+Keywords=sound;volume;ses;mikrofon;hdmi;
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
+StartupNotify=true

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+sed -i -E 's/^# *((tr_TR|en_US)\.UTF-8 UTF-8)/\1/' /etc/locale.gen
+locale-gen
+update-locale LANG=tr_TR.UTF-8
+ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime
+echo Europe/Istanbul > /etc/timezone

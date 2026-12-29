@@ -1,0 +1,127 @@
+# Yalın
+
+Debian 13 üzerine kurulu, sade masaüstü dağıtımı. JeOS mantığı: önerilen ek paketler kurulmaz, listede ne varsa o ve bağımlılıkları gelir.
+
+## İçindekiler
+
+- **Masaüstü:** Xfce, Yalın temaları (5 renk, açık ve koyu), 10 özgün duvar kağıdı
+- **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), yazılım merkezi, terminal
+- **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Paket Kurucu (`.deb`)
+- **Ayarlar:** Xfce Ayarlar tek merkezdir. Ekran, ses, bağlantılar, Bluetooth, yazıcı, klavye, sahip bilgisi, donanım bilgisi, GParted, güvenlik duvarı ve gece ışığı oradan açılır
+- **Dil:** kurulumda ve Ayarlar'da dil, konum ve klavye seçimi. Yalın'ın kendi araçları Türkçe ve İngilizcedir, diğer dillerde İngilizce görünür
+- **Donanım:** kablolu ağ, Wi-Fi, Bluetooth, yazıcı ve tarayıcı, AMD/Intel/NVIDIA ekran kartı, Thunderbolt harici kart
+- **Sağlamlık:** otomatik güvenlik güncellemesi, sıkıştırılmış bellek (zram), bellek dolunca donmayı önleme (earlyoom), geri dönüş noktası (Timeshift)
+- **Açılış:** Yalın temalı açılış menüsü, yükleme ekranı, giriş ekranı
+
+## ISO üretmek
+
+### GitHub ile
+1. GitHub'da boş bir depo aç. Herkese açık olsun: ücretsiz hesapta özel depoların dosya saklama kotası ISO'ya yetmeyebilir.
+2. Bu klasörü gönder (gizli `.github` klasörü dahil):
+
+       git init -b main && git add -A && git commit -m "İlk sürüm"
+       git remote add origin https://github.com/KULLANICI/yalin.git
+       git push -u origin main
+
+3. Depoda Actions > ISO üret > Run workflow. Bitince sayfanın altındaki `iso` dosyasını indir.
+
+### Debian 13 makinede
+    sudo ./derle.sh
+
+20 GB boş alan gerekir. Sonuç `cikti/` klasörüne yazılır.
+
+### Docker olan herhangi bir Linux'ta
+    docker run --rm --privileged -v "$PWD:/is" -w /is debian:trixie bash ./derle.sh
+
+## Yeni sürüm yayınlamak
+
+Kullanıcılar ISO'yu yeniden indirmez. Sana ait her şey `KOD-temel` adlı tek pakettedir, kurulu sistemler onu senin depondan alır.
+
+### Bir kez yapılacak hazırlık (ilk ISO'yu dağıtmadan ÖNCE)
+1. `ayarlar.conf` içinde `DEPO_URL="https://KULLANICI.github.io/yalin/depo"` yaz.
+2. Bir Linux makinede `./anahtar-yap.sh` çalıştır. `sistem/anahtar/depo.gpg` dosyasını depoya ekle.
+3. `GIZLI-ANAHTAR.asc` içeriğini GitHub'da Settings > Secrets and variables > Actions altında `DEPO_ANAHTARI` adıyla kaydet. Dosyayı yedekle, kimseyle paylaşma.
+4. Settings > Pages > Source: **GitHub Actions**.
+5. Settings > Environments > github-pages > Deployment branches and tags: `v*` etiket kuralı ekle. Siteyi elle yayınlamak için `main` dalına da izin ver.
+
+DEPO_URL boşken dağıtılan sistemler yeni sürümlerini kendiliğinden göremez.
+
+### Web sitesi
+Site `site/` klasöründedir ve `https://KULLANICI.github.io/yalin` adresinde açılır. Yayınlamak için: Actions > Yayınla > Run workflow. Her sürümde kendiliğinden yenilenir, indirme düğmesi ilk sürüm yayınlanınca açılır.
+
+### Her sürümde
+1. Değişikliği yap. `ayarlar.conf` içinde `SURUM` değerini artır.
+2. `sistem/dosyalar/usr/share/dagitim/yenilikler.txt` dosyasına neler değiştiğini yaz. Kullanıcı bunu görür.
+3. Gönder:
+
+       git commit -am "1.1" && git tag v1.1 && git push && git push --tags
+
+Sonuç: kurulu sistemlerde "Yalın 1.1 çıktı" bildirimi görünür, GitHub Releases sayfasında yeni ISO ve notlar yayınlanır.
+
+`sistem/paketler/` listesine eklenen bir uygulama sadece yeni ISO'ya girer. Eski kullanıcılara da gitsin istiyorsan `sistem/paket-yap.sh` içindeki `Depends` satırına ekle.
+
+## Güncelleme ve destek süresi
+
+- Güvenlik güncellemeleri (Debian güvenlik deposu) her gün kendiliğinden kurulur. Yeni çekirdek yeniden başlatınca devreye girer.
+- Diğerleri Güncelleme Yöneticisi'nden ya da `sudo apt update && sudo apt full-upgrade` ile kurulur.
+- Debian 13 desteği 9 Ağustos 2028'e, LTS desteği 30 Haziran 2030'a kadar sürer.
+- Debian 14'e geçiş otomatik değildir. Zamanı gelince ayrıca hazırlanıp denenmelidir.
+
+## USB'ye yazmak
+
+ISO tek dosyadır, hem denemek hem kurmak için kullanılır. En az 4 GB'lık bir USB belleğe [balenaEtcher](https://etcher.balena.io) ya da Rufus ile yaz (Rufus sorarsa **DD modu**nu seç). USB'deki her şey silinir.
+
+Bilgisayarı USB'den başlat (çoğunda F12, F9 ya da Esc). UEFI, Secure Boot ve eski BIOS desteklenir. Menüde:
+
+| Seçenek | Ne yapar |
+|---|---|
+| dene veya kur | Canlı sistem açılır, "Dene" ve "Kur" sorulur |
+| doğrudan kur | Kurulum sihirbazı kendiliğinden açılır |
+| Other languages | Canlı sistemi başka dilde açar |
+| güvenli görüntü | Ekran siyah kalırsa bunu dene |
+| USB belleği denetle | Yazma hatası var mı bakar |
+
+**"Diski sil" seçeneği o diskteki her şeyi siler. Önce yedek al.** Canlı oturumun parolası gerekirse: `live`
+
+## Önce sanal makinede denemek
+
+VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem bölümünde **EFI'yi etkinleştir**. ISO'yu tak ve başlat.
+
+## Değiştirmek
+
+| Ne | Nerede |
+|---|---|
+| Ad, sürüm, site | `ayarlar.conf` |
+| Kurulu paketler | `sistem/paketler/*.list` |
+| Logo | `gorsel/logo.svg` |
+| USB açılış menüsü | `sistem/acilis-menusu.cfg` |
+| Tema renkleri | `sistem/tema/renkler.py` |
+| Duvar kağıtları | `sistem/tema/duvar.py` |
+| Kurulum sihirbazı | `sistem/kancalar/5040-kurulum.hook.chroot` |
+| Panel ve tema | `sistem/dosyalar/etc/skel/.config/` |
+| Güncelleme yöneticisi | `sistem/dosyalar/usr/bin/guncelleme-yoneticisi` |
+| ISO üretimi | `derle.sh`, `sistem/acilis-yap.sh` |
+| Derleme sırasında çalışan adımlar | `sistem/kancalar/` |
+
+## Kısayollar
+
+| Tuş | Ne yapar |
+|---|---|
+| Win + K | Ekranı kablosuz televizyona yansıt (Miracast) |
+| Win + P | HDMI ile bağlı ekran: aynısını göster ya da genişlet |
+| Win + I | Ayarlar |
+| Win + L | Ekranı kilitle |
+| Ctrl + Alt + T | Uçbirim |
+
+## Bilinmesi gerekenler
+
+- Kablosuz yansıtma için televizyonun Miracast, Wi-Fi kartının Wi-Fi Direct desteklemesi gerekir. Program hâlâ deneme aşamasındadır, her televizyonla çalışmayabilir. 0.96 sürümü açılışta bazen çöktüğü için `ekran-yansit` onu yeniden açar. Ses televizyona gitmezse Ayarlar > Ses'ten "Network-Displays" çıkışını seç.
+- Güvenlik duvarı açık gelir: dışarıdan gelen bağlantılar kapalıdır (yazıcı bulma ve ekran yansıtma hariç).
+- "Konumdan bul" ve "Her girişte konumuma göre ayarla" geoip.kde.org hizmetine bağlanır. İkincisi kapalı gelir.
+
+- Bilgisayarın BIOS/UEFI listesinde sistem "debian" adıyla görünür. Debian'ın imzalı açılış yükleyicisi bu adı arar, değiştirmek açılışı bozar. Yalın'ın kendi menüsünde ad doğru görünür.
+- NVIDIA'nın kapalı sürücüsü ISO'da yoktur, "Güç ve Ekran Kartı" uygulamasından kurulur. Secure Boot açıkken çalışmaz. Çok yeni NVIDIA kartları Debian 13 deposundaki sürücüyle çalışmayabilir.
+- Kurulum sırasında konumu bulmak için KDE'nin geoip.kde.org hizmetine bir kez bağlanılır. İnternet yoksa İstanbul seçilir.
+- Timeshift kendiliğinden yedek almaz. İlk açılışta bir kez ayarlamak gerekir. Kişisel dosyaların yedeği yerine geçmez.
+- Sadece 64-bit Intel/AMD bilgisayarlar içindir.
+- Dağıtmadan önce Debian'ın marka kurallarına ve paket lisanslarına bak. Bu sistem resmi bir Debian ürünü değildir.

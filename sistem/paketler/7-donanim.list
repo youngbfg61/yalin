@@ -1,0 +1,10 @@
+# Güç modları
+power-profiles-daemon
+# Ekran kartları: 3B, Vulkan, video hızlandırma, çift kart, Thunderbolt harici kart
+mesa-vulkan-drivers
+mesa-va-drivers
+va-driver-all?
+switcheroo-control
+bolt
+pciutils
+firmware-nvidia-graphics?

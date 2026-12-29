@@ -1,0 +1,33 @@
+# Kablolu ve kablosuz ağ
+network-manager
+network-manager-applet|network-manager-gnome
+wpasupplicant
+wireless-regdb
+iw
+rfkill
+modemmanager
+# Wi-Fi ve ethernet sürücü yazılımları
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-mediatek
+firmware-brcm80211
+firmware-libertas
+firmware-ti-connectivity
+firmware-bnx2
+firmware-misc-nonfree
+# Ekran kartı ve ses yazılımları
+firmware-amd-graphics
+firmware-intel-graphics
+firmware-intel-sound
+firmware-sof-signed
+# USB Wi-Fi çubukları ve mobil modemler
+firmware-ath9k-htc?
+firmware-zd1211?
+firmware-carl9170?
+usb-modeswitch
+# Bluetooth (çoğu Wi-Fi kartının içinde)
+bluez
+blueman
+libspa-0.2-bluetooth
+bluez-firmware?

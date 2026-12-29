@@ -1,0 +1,37 @@
+#!/bin/sh
+# Oturum açılışında çalışır: duvar kağıdı ve gerekirse yetki penceresi.
+sleep 3
+gorunum --oturum
+dil-saat --oturum &
+
+# Sağ tıkta "Yeni belge" için hazır şablonlar (klasörün adı dile göre değişir)
+S=$(xdg-user-dir TEMPLATES 2>/dev/null)
+if [ -n "$S" ] && [ "$S" != "$HOME" ] && [ ! -e "$HOME/.config/dagitim-sablon" ]; then
+    mkdir -p "$S" "$HOME/.config" && cp -n /usr/share/dagitim/sablonlar/* "$S/"
+    touch "$HOME/.config/dagitim-sablon"
+fi
+
+# USB'den çalışırken (ve kurulum sürerken) ekran kilitlenmesin
+if [ -d /run/live/medium ]; then
+    xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false
+    xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s false
+    # Uzun kurulumda ekran da kararmasın, bilgisayar uyumasın
+    for o in dpms-enabled:bool:false blank-on-ac:int:0 blank-on-battery:int:0 \
+             inactivity-on-ac:uint:0 inactivity-on-battery:uint:0; do
+        xfconf-query -c xfce4-power-manager -p "/xfce4-power-manager/${o%%:*}" -n \
+            -t "$(echo "$o" | cut -d: -f2)" -s "${o##*:}"
+    done
+    xset s off -dpms
+    if grep -qw dagitim.kur /proc/cmdline; then
+        calamares-install-debian &
+    else
+        /usr/lib/dagitim/karsilama &
+    fi
+fi
+
+# Yetki penceresi genelde kendi başlar. Başlamadıysa parola isteyen işler çalışmaz, biz açalım.
+pgrep -u "$(id -u)" -f 'lxpolkit|polkit-mate-auth|polkit-gnome-auth' >/dev/null && exit 0
+for a in /usr/bin/lxpolkit /usr/libexec/polkit-mate-authentication-agent-1 \
+         /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1; do
+    [ -x "$a" ] && exec "$a"
+done

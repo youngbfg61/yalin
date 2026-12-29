@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Wireless Display
+Name[tr]=Kablosuz Ekran Yansıtma
+Comment=Mirror the screen to a Miracast TV
+Comment[tr]=Ekranı Miracast destekli televizyona yansıt
+Exec=ekran-yansit
+TryExec=gnome-network-displays
+Icon=video-display
+Keywords=miracast;cast;mirror;yansıtma;televizyon;tv;
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
+StartupNotify=true

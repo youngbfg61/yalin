@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Güncelleme bildirimi
+Exec=/usr/bin/guncelleme-yoneticisi --arka-plan
+OnlyShowIn=XFCE;
+NoDisplay=true

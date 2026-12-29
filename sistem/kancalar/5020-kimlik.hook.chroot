@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+apt-get install -y --no-install-recommends /usr/lib/dagitim-paket/temel.deb
+rm /usr/lib/dagitim-paket/temel.deb
+rmdir /usr/lib/dagitim-paket
+printf '%s\n' '__KOD__ \n \l' '' > /etc/issue

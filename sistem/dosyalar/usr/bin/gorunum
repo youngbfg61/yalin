@@ -1,0 +1,593 @@
+#!/usr/bin/python3
+"""Görünüm: tema, duvar kağıdı ve ince ayarlar tek pencerede."""
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+VERI = "/usr/share/dagitim"
+DUVAR = "/usr/share/backgrounds/dagitim"
+sys.path.insert(0, VERI)
+sys.dont_write_bytecode = True
+from renkler import AILELER  # noqa: E402
+from ceviri import _  # noqa: E402
+
+AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "backgrounds")
+SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
+YAZI = "DejaVu Sans 10"
+# (kanal, özellik): (tür, varsayılan)
+VARSAYILAN = {
+    ("xsettings", "/Xft/DPI"): ("int", 96),
+    ("xsettings", "/Gtk/FontName"): ("string", YAZI),
+    ("xsettings", "/Gtk/EnableAnimations"): ("bool", True),
+    ("xsettings", "/Gtk/DecorationLayout"): ("string", "menu:minimize,maximize,close"),
+    ("xfwm4", "/general/button_layout"): ("string", "O|HMC"),
+    ("xfwm4", "/general/title_font"): ("string", "DejaVu Sans Bold 9"),
+    ("xfwm4", "/general/use_compositing"): ("bool", True),
+    ("xfwm4", "/general/workspace_count"): ("int", 1),
+    ("xfce4-panel", "/panels/panel-1/position"): ("string", "p=8;x=0;y=0"),
+    ("xfce4-panel", "/panels/panel-1/size"): ("uint", 40),
+    ("xfce4-panel", "/panels/panel-1/autohide-behavior"): ("uint", 0),
+    ("xfce4-desktop", "/desktop-icons/file-icons/show-home"): ("bool", True),
+    ("xfce4-desktop", "/desktop-icons/file-icons/show-trash"): ("bool", True),
+    ("xfce4-desktop", "/desktop-icons/file-icons/show-removable"): ("bool", True),
+    ("xfce4-desktop", "/desktop-icons/single-click"): ("bool", False),
+}
+
+
+def komut(*a):
+    try:
+        return subprocess.run(a, capture_output=True, text=True)
+    except OSError:
+        return subprocess.CompletedProcess(a, 127, "", "")
+
+
+def yaz(kanal, ozellik, tur, deger):
+    if tur == "bool":
+        deger = "true" if deger else "false"
+    komut("xfconf-query", "-c", kanal, "-p", ozellik, "-n", "-t", tur, "-s", str(deger))
+
+
+def oku(kanal, ozellik):
+    tur, v = VARSAYILAN[kanal, ozellik]
+    s = komut("xfconf-query", "-c", kanal, "-p", ozellik)
+    if s.returncode:
+        return v
+    s = s.stdout.strip()
+    try:
+        return s == "true" if tur == "bool" else int(s) if tur in ("int", "uint") else s
+    except ValueError:
+        return v
+
+
+def ayarla(kanal, ozellik, deger):
+    yaz(kanal, ozellik, VARSAYILAN[kanal, ozellik][0], deger)
+
+
+def simdiki_tema():
+    s = komut("xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName").stdout.strip()
+    m = re.fullmatch(r"Yalin-(\w+?)(-koyu)?", s)
+    return (m[1], bool(m[2])) if m and m[1] in AILELER else (None, False)
+
+
+def tema_uygula(kod, koyu):
+    ad = f"Yalin-{kod}" + ("-koyu" if koyu else "")
+    yaz("xsettings", "/Net/ThemeName", "string", ad)
+    yaz("xfwm4", "/general/theme", "string", ad)
+    ui = "org.gnome.desktop.interface"
+    komut("gsettings", "set", ui, "gtk-theme", ad)
+    komut("gsettings", "set", ui, "color-scheme", "prefer-dark" if koyu else "default")
+    komut("gsettings", "set", ui, "accent-color", AILELER[kod][4])  # eski sürümlerde yok, sorun değil
+
+
+def ekranlar():
+    s = komut("xrandr", "--listmonitors").stdout.splitlines()[1:]
+    return [x.split()[-1] for x in s if x.strip()]
+
+
+def duvar_uygula(yol, bicim=5):
+    for e in ekranlar():
+        p = f"/backdrop/screen0/monitor{e}/workspace0"
+        yaz("xfce4-desktop", f"{p}/image-style", "int", bicim)
+        yaz("xfce4-desktop", f"{p}/last-image", "string", yol)
+    os.makedirs(AYAR, exist_ok=True)
+    with open(SECILI_DUVAR, "w", encoding="utf-8") as f:
+        f.write(f"{yol}\n{bicim}\n")
+
+
+def secili_duvar():
+    try:
+        with open(SECILI_DUVAR, encoding="utf-8") as f:
+            s = f.read().splitlines()
+        if os.path.isfile(s[0]):
+            return s[0], int(s[1])
+    except (OSError, IndexError, ValueError):
+        pass
+    kod, koyu = simdiki_tema()
+    return f"{DUVAR}/{kod or 'orman'}{'-koyu' if koyu else ''}.png", 5
+
+
+def saat_yolu():
+    """Paneldeki saat eklentisinin ayar yolu."""
+    s = komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins", "-l", "-v").stdout
+    m = re.search(r"^(/plugins/plugin-\d+)\s+clock$", s, re.M)
+    return m[1] if m else None
+
+
+def menu_yolu():
+    s = komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins", "-l", "-v").stdout
+    m = re.search(r"^(/plugins/plugin-\d+)\s+whiskermenu$", s, re.M)
+    return m[1] if m else None
+
+
+# view-mode: 0 simgeler, 1 liste. Boyut: 0 en küçük, 6 en büyük
+MENU_STILLERI = (
+    ("klasik", _("Klasik"), {"view-mode": 1, "menu-width": 460, "menu-height": 520, "launcher-icon-size": 2, "category-icon-size": 1,
+                             "category-show-name": True, "launcher-show-description": True, "position-categories-alternate": False, "position-search-alternate": False}),
+    ("izgara", _("Izgara"), {"view-mode": 0, "menu-width": 640, "menu-height": 560, "launcher-icon-size": 4, "category-icon-size": 2,
+                             "category-show-name": False, "launcher-show-description": False, "position-categories-alternate": False, "position-search-alternate": True}),
+    ("genis", _("Geniş"), {"view-mode": 1, "menu-width": 720, "menu-height": 640, "launcher-icon-size": 3, "category-icon-size": 2,
+                           "category-show-name": True, "launcher-show-description": True, "position-categories-alternate": True, "position-search-alternate": True}),
+    ("sade", _("Sade"), {"view-mode": 1, "menu-width": 330, "menu-height": 440, "launcher-icon-size": 1, "category-icon-size": 1,
+                         "category-show-name": False, "launcher-show-description": False, "position-categories-alternate": False, "position-search-alternate": False}),
+)
+
+
+def arayuz():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("PangoCairo", "1.0")
+    from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
+
+    def renk(cr, h):
+        cr.set_source_rgb(*(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+
+    def yuvarlak(cr, x, y, g, h, r):
+        cr.new_sub_path()
+        for cx, cy, a in ((x + g - r, y + r, -1.5708), (x + g - r, y + h - r, 0), (x + r, y + h - r, 1.5708), (x + r, y + r, 3.1416)):
+            cr.arc(cx, cy, r, a, a + 1.5708)
+        cr.close_path()
+
+    class Onizleme(Gtk.DrawingArea):
+        """Tema kartı: duvar kağıdının üstünde küçük bir pencere ve panel."""
+
+        def __init__(self, kod, koyu):
+            super().__init__()
+            self.set_size_request(224, 126)
+            self.kod, self.koyu = kod, koyu
+            self.connect("draw", self.ciz)
+
+        def ciz(self, _, cr):
+            _, acik, koyu_v, panel, _ = AILELER[self.kod]
+            v = koyu_v if self.koyu else acik
+            g, h = self.get_allocated_width(), self.get_allocated_height()
+            yuvarlak(cr, 0, 0, g, h, 8)
+            cr.clip()
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                f"{VERI}/onizleme/{self.kod}{'-koyu' if self.koyu else ''}.png", g, h, False)
+            Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
+            cr.paint()
+            renk(cr, panel)
+            cr.rectangle(0, h - 12, g, 12)
+            cr.fill()
+            renk(cr, v)
+            yuvarlak(cr, 4, h - 10, 8, 8, 2)
+            cr.fill()
+            x, y, w, t = 34, 20, g - 90, h - 50
+            yuvarlak(cr, x, y, w, t, 5)
+            renk(cr, "#24292b" if self.koyu else "#f7f7f5")
+            cr.fill()
+            renk(cr, panel)
+            yuvarlak(cr, x, y, w, 13, 5)
+            cr.fill()
+            cr.rectangle(x, y + 7, w, 6)
+            cr.fill()
+            renk(cr, "#4a5153" if self.koyu else "#cfd3d2")
+            for i, u in enumerate((.72, .5)):
+                yuvarlak(cr, x + 9, y + 21 + i * 10, w * u, 4, 2)
+                cr.fill()
+            renk(cr, v)
+            yuvarlak(cr, x + w - 43, y + t - 17, 34, 10, 3)
+            cr.fill()
+
+    class Pencere(Gtk.ApplicationWindow):
+        def __init__(self, uyg):
+            super().__init__(application=uyg, title=_("Görünüm"))
+            self.set_default_size(800, 580)
+            self.set_icon_name("preferences-desktop-theme")
+            self.dolduruyor = False
+            yigin = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+            secici = Gtk.StackSwitcher(stack=yigin, halign=Gtk.Align.CENTER, margin=12)
+            dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            dis.pack_start(secici, False, False, 0)
+            dis.pack_start(yigin, True, True, 0)
+            self.add(dis)
+            for ad, baslik, sayfa in (("tema", _("Tema"), self.tema_sayfasi()),
+                                      ("duvar", _("Duvar kağıdı"), self.duvar_sayfasi()),
+                                      ("menu", _("Menü"), self.menu_sayfasi()),
+                                      ("ince", _("İnce ayar"), self.ince_sayfasi())):
+                kaydir = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+                kaydir.add(sayfa)
+                yigin.add_titled(kaydir, ad, baslik)
+            self.show_all()
+            if "--duvar" in sys.argv:
+                yigin.set_visible_child_name("duvar")
+            elif "--menu" in sys.argv:
+                yigin.set_visible_child_name("menu")
+            elif "--ince" in sys.argv:
+                yigin.set_visible_child_name("ince")
+
+        # --- Tema
+        def tema_sayfasi(self):
+            kod, koyu = simdiki_tema()
+            self.kod = kod or "orman"
+            kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=20, margin_top=4)
+            satir = Gtk.Box(spacing=12)
+            satir.pack_start(Gtk.Label(label=_("Koyu mod"), xalign=0), False, False, 0)
+            self.koyu = Gtk.Switch(active=koyu, valign=Gtk.Align.CENTER)
+            satir.pack_start(self.koyu, False, False, 0)
+            self.birlikte = Gtk.CheckButton(label=_("Duvar kağıdı da temayla değişsin"), active=True)
+            satir.pack_end(self.birlikte, False, False, 0)
+            kutu.pack_start(satir, False, False, 0)
+            self.kartlar = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=3,
+                                       min_children_per_line=2, homogeneous=True, column_spacing=10, row_spacing=10,
+                                       activate_on_single_click=True, valign=Gtk.Align.START)
+            kutu.pack_start(self.kartlar, True, True, 0)
+            self.kart_doldur()
+            self.kartlar.connect("child-activated", self.tema_secildi)
+            self.koyu.connect("notify::active", self.koyu_degisti)
+            return kutu
+
+        def kart_doldur(self):
+            for c in self.kartlar.get_children():
+                c.destroy()
+            for kod in AILELER:
+                k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=6)
+                k.pack_start(Onizleme(kod, self.koyu.get_active()), False, False, 0)
+                k.pack_start(Gtk.Label(label=_(AILELER[kod][0])), False, False, 0)
+                c = Gtk.FlowBoxChild()
+                c.kod = kod
+                c.add(k)
+                c.get_accessible().set_name(_(AILELER[kod][0]))
+                self.kartlar.add(c)
+                if kod == self.kod:
+                    self.kartlar.select_child(c)
+            self.kartlar.show_all()
+
+        def uygula(self):
+            koyu = self.koyu.get_active()
+            tema_uygula(self.kod, koyu)
+            if self.birlikte.get_active():
+                duvar_uygula(f"{DUVAR}/{self.kod}{'-koyu' if koyu else ''}.png")
+                self.duvar_isaretle()
+
+        def tema_secildi(self, _, c):
+            self.kod = c.kod
+            self.uygula()
+
+        def koyu_degisti(self, *_):
+            if self.dolduruyor:
+                return
+            self.kart_doldur()
+            self.uygula()
+
+        # --- Duvar kağıdı
+        def duvar_sayfasi(self):
+            kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=20, margin_top=4)
+            satir = Gtk.Box(spacing=8)
+            ekle = Gtk.Button(label=_("Kendi resmini ekle…"))
+            ekle.connect("clicked", self.resim_ekle)
+            satir.pack_start(ekle, False, False, 0)
+            self.bicim = Gtk.ComboBoxText()
+            for i, ad in ((5, _("Ekranı doldur")), (4, _("Ekrana sığdır")), (1, _("Ortala")), (2, _("Döşe")), (3, _("Esnet"))):
+                self.bicim.append(str(i), ad)
+            self.bicim.set_active_id(str(secili_duvar()[1]))
+            self.bicim.connect("changed", lambda *_: None if self.dolduruyor else duvar_uygula(secili_duvar()[0], int(self.bicim.get_active_id())))
+            satir.pack_end(self.bicim, False, False, 0)
+            kutu.pack_start(satir, False, False, 0)
+            self.duvarlar = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=4,
+                                        min_children_per_line=2, homogeneous=True, column_spacing=6, row_spacing=6,
+                                        activate_on_single_click=True, valign=Gtk.Align.START)
+            self.duvarlar.connect("child-activated", lambda _, c: duvar_uygula(c.yol, int(self.bicim.get_active_id())))
+            for kod in AILELER:
+                for ek in ("", "-koyu"):
+                    self.duvar_karti(f"{DUVAR}/{kod}{ek}.png", f"{VERI}/onizleme/{kod}{ek}.png")
+            for yol in sorted(glob.glob(f"{glob.escape(KISISEL)}/*")):
+                self.duvar_karti(yol, yol)
+            kutu.pack_start(self.duvarlar, True, True, 0)
+            self.duvar_isaretle()
+            return kutu
+
+        def duvar_karti(self, yol, kucuk):
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(kucuk, 168, 95, True)
+            except GLib.Error:
+                return None
+            c = Gtk.FlowBoxChild()
+            c.yol = yol
+            c.add(Gtk.Image(pixbuf=pb, margin=5))
+            c.get_accessible().set_name(os.path.splitext(os.path.basename(yol))[0])
+            self.duvarlar.add(c)
+            c.show_all()
+            return c
+
+        def duvar_isaretle(self):
+            simdi = secili_duvar()[0]
+            for c in self.duvarlar.get_children():
+                if c.yol == simdi:
+                    self.duvarlar.select_child(c)
+
+        def resim_ekle(self, *_):
+            d = Gtk.FileChooserDialog(title=_("Resim seç"), transient_for=self, action=Gtk.FileChooserAction.OPEN)
+            d.add_button(_("Vazgeç"), Gtk.ResponseType.CANCEL)
+            d.add_button(_("Ekle"), Gtk.ResponseType.OK)
+            f = Gtk.FileFilter()
+            f.set_name(_("Resimler"))
+            f.add_pixbuf_formats()
+            d.add_filter(f)
+            yol = d.get_filename() if d.run() == Gtk.ResponseType.OK else None
+            d.destroy()
+            if not yol:
+                return
+            os.makedirs(KISISEL, exist_ok=True)
+            hedef = os.path.join(KISISEL, os.path.basename(yol))
+            try:
+                if os.path.realpath(yol) != os.path.realpath(hedef):
+                    kok, uz = os.path.splitext(hedef)
+                    n = 2
+                    while os.path.exists(hedef):
+                        hedef, n = f"{kok}-{n}{uz}", n + 1
+                    shutil.copyfile(yol, hedef)
+                    c = self.duvar_karti(hedef, hedef)
+                else:
+                    c = True
+            except OSError:
+                c = None
+            if not c:
+                m = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.ERROR,
+                                      text=_("Bu resim eklenemedi"), secondary_text=_("Dosya okunamıyor ya da resim biçimi desteklenmiyor."))
+                m.add_button(_("Kapat"), Gtk.ResponseType.CLOSE)
+                m.run()
+                m.destroy()
+                return
+            duvar_uygula(hedef, int(self.bicim.get_active_id()))
+            self.duvar_isaretle()
+
+        # --- Menü
+        def menu_sayfasi(self):
+            self.menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=20, margin_top=4)
+            self.menu_doldur()
+            return self.menu
+
+        def menu_doldur(self):
+            K, yol = self.menu, menu_yolu()
+            for c in K.get_children():
+                c.destroy()
+            if not yol:
+                K.pack_start(Gtk.Label(label=_("Menü eklentisi panelde bulunamadı."), xalign=0), False, False, 0)
+                K.show_all()
+                return
+            simdi = dict(re.findall(rf"^{yol}/([\w-]+)\s+(.*)$", komut("xfconf-query", "-c", "xfce4-panel", "-p", yol, "-l", "-v").stdout, re.M))
+
+            def ayar(ad, deger):
+                tur = "bool" if isinstance(deger, bool) else "string" if isinstance(deger, str) else "int"
+                yaz("xfce4-panel", f"{yol}/{ad}", tur, deger)
+
+            def baslik(yazi):
+                e = Gtk.Label(xalign=0, margin_top=10)
+                e.set_markup(f"<b>{yazi}</b>")
+                K.pack_start(e, False, False, 0)
+
+            def satir(yazi, w):
+                s = Gtk.Box(spacing=12, margin_start=8)
+                s.pack_start(Gtk.Label(label=yazi, xalign=0), True, True, 0)
+                w.set_valign(Gtk.Align.CENTER)
+                s.pack_end(w, False, False, 0)
+                K.pack_start(s, False, False, 0)
+
+            def anahtar(yazi, ad, ilk):
+                w = Gtk.Switch(active=simdi.get(ad, str(ilk).lower()) == "true")
+                w.connect("notify::active", lambda *a: ayar(ad, w.get_active()))
+                satir(yazi, w)
+
+            def surgu(yazi, ad, ilk, az, cok, adim):
+                w = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, az, cok, adim)
+                w.set_size_request(220, -1)
+                w.set_value(int(simdi.get(ad, ilk)))
+                w.connect("value-changed", lambda *a: ayar(ad, int(w.get_value())))
+                satir(yazi, w)
+
+            baslik(_("Hazır stiller"))
+            d = Gtk.Box(spacing=8, homogeneous=True, margin_start=8)
+            for _k, ad, degerler in MENU_STILLERI:
+                b = Gtk.Button(label=ad)
+
+                def sec(_b, v=degerler):
+                    for a, x in v.items():
+                        ayar(a, x)
+                    self.menu_doldur()
+                b.connect("clicked", sec)
+                if all(simdi.get(a) == str(x).lower() for a, x in degerler.items()):
+                    b.get_style_context().add_class("suggested-action")
+                d.add(b)
+            K.pack_start(d, False, False, 0)
+
+            baslik(_("Uygulamalar"))
+            w = Gtk.ComboBoxText()
+            for kod, ad in ((1, _("Küçük")), (2, _("Orta")), (3, _("Büyük")), (4, _("Çok büyük"))):
+                w.append(str(kod), ad)
+            w.set_active_id(simdi.get("launcher-icon-size", "2"))
+            w.connect("changed", lambda c: ayar("launcher-icon-size", int(c.get_active_id())))
+            satir(_("Simge boyutu"), w)
+            anahtar(_("Uygulama açıklamaları"), "launcher-show-description", True)
+            anahtar(_("Fareyle üstüne gelince kategori değişsin"), "hover-switch-category", False)
+            baslik(_("Pencereler"))
+            surgu(_("Genişlik"), "menu-width", 460, 300, 1000, 10)
+            surgu(_("Yükseklik"), "menu-height", 520, 300, 900, 10)
+            surgu(_("Saydamlık"), "menu-opacity", 100, 40, 100, 5)
+            anahtar(_("Kategoriler sağda"), "position-categories-alternate", False)
+            anahtar(_("Arama kutusu üstte"), "position-search-alternate", False)
+            baslik(_("Düğmede yazı"))
+            anahtar(_("Göster"), "show-button-title", False)
+            g = Gtk.Entry(text=simdi.get("button-title", _("Menü")), max_length=24)
+            g.connect("changed", lambda *a: ayar("button-title", g.get_text()))
+            satir(_("Düğme yazısı"), g)
+            m = Gtk.Button(label=_("Menüdeki uygulamaları düzenle…"), halign=Gtk.Align.START, margin_top=14, margin_start=8)
+            m.connect("clicked", lambda *a: subprocess.Popen(["menulibre"]))
+            K.pack_start(m, False, False, 0)
+            K.show_all()
+
+        # --- İnce ayar
+        def ince_sayfasi(self):
+            self.ince = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=20, margin_top=4)
+            self.ince_doldur()
+            return self.ince
+
+        def ince_doldur(self):
+            self.dolduruyor = True
+            for c in self.ince.get_children():
+                c.destroy()
+            K = self.ince
+
+            def baslik(yazi):
+                e = Gtk.Label(xalign=0, margin_top=10)
+                e.set_markup(f"<b>{yazi}</b>")
+                K.pack_start(e, False, False, 0)
+
+            def satir(yazi, w):
+                s = Gtk.Box(spacing=12, margin_start=8)
+                e = Gtk.Label(label=yazi, xalign=0)
+                e.set_mnemonic_widget(w)
+                s.pack_start(e, True, True, 0)
+                w.set_valign(Gtk.Align.CENTER)
+                s.pack_end(w, False, False, 0)
+                K.pack_start(s, False, False, 0)
+
+            def anahtar(yazi, kanal, oz, sonra=None):
+                w = Gtk.Switch(active=oku(kanal, oz))
+
+                def degisti(*_):
+                    ayarla(kanal, oz, w.get_active())
+                    if sonra:
+                        sonra(w.get_active())
+                w.connect("notify::active", degisti)
+                satir(yazi, w)
+
+            def secim(yazi, secenekler, simdi, uygula):
+                w = Gtk.ComboBoxText()
+                for kod, ad in secenekler:
+                    w.append(str(kod), ad)
+                w.set_active_id(str(simdi))
+                w.connect("changed", lambda *_: uygula(w.get_active_id()))
+                satir(yazi, w)
+
+            baslik(_("Yazı ve boyut"))
+            secim(_("Ekrandaki her şeyin boyutu"), [(96, "%100"), (108, "%112"), (120, "%125"), (144, "%150"), (168, "%175"), (192, "%200")],
+                  oku("xsettings", "/Xft/DPI"), lambda v: ayarla("xsettings", "/Xft/DPI", int(v)))
+            f = Gtk.FontButton(font=oku("xsettings", "/Gtk/FontName"))
+            f.connect("font-set", lambda *_: ayarla("xsettings", "/Gtk/FontName", f.get_font()))
+            satir(_("Yazı tipi"), f)
+
+            baslik("Panel")
+            secim(_("Yeri"), [("p=8;x=0;y=0", _("Altta")), ("p=6;x=0;y=0", _("Üstte"))],
+                  "p=6;x=0;y=0" if oku("xfce4-panel", "/panels/panel-1/position").startswith("p=6") else "p=8;x=0;y=0",
+                  lambda v: ayarla("xfce4-panel", "/panels/panel-1/position", v))
+            p = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 28, 64, 2)
+            p.set_size_request(200, -1)
+            p.set_value(oku("xfce4-panel", "/panels/panel-1/size"))
+            p.connect("value-changed", lambda *_: ayarla("xfce4-panel", "/panels/panel-1/size", int(p.get_value())))
+            satir(_("Kalınlığı"), p)
+            secim(_("Kendiliğinden gizlensin"), [(0, _("Hiçbir zaman")), (1, _("Pencere üstüne gelince")), (2, _("Her zaman"))],
+                  oku("xfce4-panel", "/panels/panel-1/autohide-behavior"),
+                  lambda v: ayarla("xfce4-panel", "/panels/panel-1/autohide-behavior", int(v)))
+            saat = saat_yolu()
+            if saat:
+                duzen = komut("xfconf-query", "-c", "xfce4-panel", "-p", f"{saat}/digital-layout").stdout.strip()
+                w = Gtk.Switch(active=duzen in ("0", "1"))
+
+                def tarih(*_):
+                    yaz("xfce4-panel", f"{saat}/digital-date-format", "string", "%d.%m.%Y")
+                    yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 1 if w.get_active() else 3)
+                w.connect("notify::active", tarih)
+                satir(_("Saatin altında tarih"), w)
+
+            baslik(_("Pencereler"))
+
+            def dugmeler(v):
+                sol = v == "sol"
+                ayarla("xfwm4", "/general/button_layout", "CHM|" if sol else "O|HMC")
+                d = "close,minimize,maximize:menu" if sol else "menu:minimize,maximize,close"
+                ayarla("xsettings", "/Gtk/DecorationLayout", d)
+                komut("gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", d.replace("menu", "appmenu"))
+            secim(_("Kapat, büyüt, küçült düğmeleri"), [("sag", _("Sağda")), ("sol", _("Solda"))],
+                  "sol" if oku("xfwm4", "/general/button_layout").startswith("C") else "sag", dugmeler)
+            anahtar(_("Gölge ve saydamlık"), "xfwm4", "/general/use_compositing")
+            anahtar(_("Animasyonlar"), "xsettings", "/Gtk/EnableAnimations",
+                    lambda a: komut("gsettings", "set", "org.gnome.desktop.interface", "enable-animations", str(a).lower()))
+            c = Gtk.SpinButton.new_with_range(1, 8, 1)
+            c.set_value(oku("xfwm4", "/general/workspace_count"))
+            c.connect("value-changed", lambda *_: ayarla("xfwm4", "/general/workspace_count", c.get_value_as_int()))
+            satir(_("Çalışma alanı sayısı"), c)
+
+            baslik(_("Masaüstü"))
+            anahtar(_("Ev klasörü simgesi"), "xfce4-desktop", "/desktop-icons/file-icons/show-home")
+            anahtar(_("Çöp kutusu simgesi"), "xfce4-desktop", "/desktop-icons/file-icons/show-trash")
+            anahtar(_("Takılan diskler görünsün"), "xfce4-desktop", "/desktop-icons/file-icons/show-removable")
+            anahtar(_("Tek tıkla aç"), "xfce4-desktop", "/desktop-icons/single-click",
+                    lambda a: yaz("thunar", "/misc-single-click", "bool", a))
+
+            v = Gtk.Button(label=_("Varsayılana dön"), halign=Gtk.Align.START, margin_top=18, margin_start=8)
+            v.connect("clicked", self.sifirla)
+            K.pack_start(v, False, False, 0)
+            K.show_all()
+            self.dolduruyor = False
+
+        def sifirla(self, *_):
+            d = Gtk.MessageDialog(transient_for=self, message_type=Gtk.MessageType.QUESTION, text=_("Görünüm varsayılana dönsün mü?"),
+                                  secondary_text=_("Tema, duvar kağıdı ve ince ayarlar ilk haline gelir. Eklediğin resimler silinmez."))
+            d.add_button(_("Vazgeç"), Gtk.ResponseType.CANCEL)
+            d.add_button(_("Varsayılana dön"), Gtk.ResponseType.OK)
+            tamam = d.run() == Gtk.ResponseType.OK
+            d.destroy()
+            if tamam:
+                self.varsayilan()
+
+        def varsayilan(self):
+            for (kanal, oz), (tur, deger) in VARSAYILAN.items():
+                yaz(kanal, oz, tur, deger)
+            yaz("thunar", "/misc-single-click", "bool", False)
+            komut("gsettings", "reset", "org.gnome.desktop.wm.preferences", "button-layout")
+            komut("gsettings", "reset", "org.gnome.desktop.interface", "enable-animations")
+            saat = saat_yolu()
+            if saat:
+                yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 3)
+            m = menu_yolu()
+            if m:
+                for a, x in MENU_STILLERI[0][2].items():
+                    yaz("xfce4-panel", f"{m}/{a}", "bool" if isinstance(x, bool) else "int", x)
+                self.menu_doldur()
+            self.kod = "orman"
+            tema_uygula("orman", False)
+            duvar_uygula(f"{DUVAR}/orman.png")
+            self.dolduruyor = True
+            self.koyu.set_active(False)
+            self.bicim.set_active_id("5")
+            self.kart_doldur()
+            self.duvar_isaretle()
+            self.ince_doldur()
+
+    uyg = Gtk.Application(application_id="org.dagitim.Gorunum", flags=Gio.ApplicationFlags.FLAGS_NONE)
+    uyg.connect("activate", lambda u: (u.get_active_window() or Pencere(u)).present())
+    return uyg.run(None)
+
+
+if __name__ == "__main__":
+    if "--oturum" in sys.argv:
+        # Girişte çalışır: yeni takılan ekranlara da duvar kağıdını verir
+        duvar_uygula(*secili_duvar())
+    else:
+        sys.exit(arayuz())

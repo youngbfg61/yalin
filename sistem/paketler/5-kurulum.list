@@ -1,0 +1,21 @@
+# Diske kurulum sihirbazı ve açılış yükleyicisi
+calamares
+calamares-settings-debian
+squashfs-tools
+rsync
+parted
+dosfstools
+e2fsprogs
+btrfs-progs
+cryptsetup-initramfs
+efibootmgr
+os-prober
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+fdisk
+gdisk
+ntfs-3g

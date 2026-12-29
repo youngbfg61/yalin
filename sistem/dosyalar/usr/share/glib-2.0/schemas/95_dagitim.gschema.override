@@ -1,0 +1,4 @@
+[org.gnome.software]
+download-updates=false
+allow-updates=false
+first-run=false
