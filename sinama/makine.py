@@ -105,11 +105,11 @@ class Makine:
         for b in (True, False):
             g({"type": "btn", "data": {"down": b, "button": "left"}})
 
-    def resim(self, ad):
+    def resim(self, ad, buyuk=False):
         self.qmp("screendump", filename=f"{self.k}/s.ppm")
         time.sleep(0.5)
         h = f"{GORUNTU}/{ad}.jpg"
-        subprocess.run(["convert", f"{self.k}/s.ppm", "-resize", "1000x>", "-quality", "60", h], check=False)
+        subprocess.run(["convert", f"{self.k}/s.ppm", *(["-quality", "88"] if buyuk else ["-resize", "1000x>", "-quality", "60"]), h], check=False)
         with open(h, "rb") as f:
             print(f"@@RESIM {ad}")
             print(base64.encodebytes(f.read()).decode().strip())
@@ -135,11 +135,13 @@ class Makine:
     def kapat(self):
         # Güç düğmesi oturumda soru sorar, o yüzden önce içeriden kapat
         if self.a:
-            self.calistir("systemd-run --on-active=2 systemctl poweroff", sessiz=True)
+            self.calistir("(sleep 1; systemctl poweroff) >/dev/null 2>&1 &", sessiz=True)
         else:
             self.qmp("system_powerdown")
         try:
-            self.s.wait(90)
+            b = time.time()
+            self.s.wait(120)
+            print(f"Kapanma {time.time() - b:.0f} sn", flush=True)
         except subprocess.TimeoutExpired:
             print("Kapanma uzun sürdü, zorla kapatıldı", flush=True)
             self.s.kill()

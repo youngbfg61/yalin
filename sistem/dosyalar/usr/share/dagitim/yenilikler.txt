@@ -1,5 +1,5 @@
-Windows uygulamaları: .exe dosyasına çift tıkla, gerekirse Wine tek tıkla kurulur.
-Güncellemeden önce geri dönüş noktası alınır, sorun çıkarsa sistem önceki haline döner.
-Yazılım merkezinde Flathub: Spotify, Discord, Steam ve çok daha fazlası.
-Windows'un yanına kurulumda açılış menüsünde iki sistem de görünür.
-İlk girişte Başlarken penceresi.
+Artık her sürümün bir adı var. İlki Çınar.
+Yeni duvar kağıtları: Çınar ve Boğaz. Çınar'ın kendi teması da var.
+Yeni yazı tipleri: ekranda Inter, uçbirimde JetBrains Mono.
+2 GB bellekli bilgisayarlarda daha rahat: gereksiz parçalar açılmıyor, sıkıştırılmış bellek iki katına çıktı.
+Kendi seçtiğin duvar kağıdına ve yazı tipine dokunulmadı. Eskileri Görünüm uygulamasında duruyor.

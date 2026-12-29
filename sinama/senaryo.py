@@ -35,6 +35,12 @@ def olc(taban):
     time.sleep(3)
     m.resim("o1-masaustu")
     m.calistir(OLC)
+    # Site için Çınar temasının resimleri
+    for ek, koyu in (("", "default"), ("-koyu", "prefer-dark")):
+        m.calistir(f"pkill -f '[b]in/gorunum'; xfconf-query -c xsettings -p /Net/ThemeName -s Yalin-cinar{ek}; xfconf-query -c xfwm4 -p /general/theme -s Yalin-cinar{ek}; "
+                   f"printf '/usr/share/backgrounds/dagitim/cinar{ek}.png\\n5\\n' > ~/.config/dagitim-duvar; gorunum --oturum; (gorunum >/dev/null 2>&1 &); sleep 8", "genc")
+        m.resim("site-cinar" + ek, True)
+    m.calistir("pkill -f '[b]in/gorunum'; sleep 2", "genc")
     m.calistir("sysctl vm.swappiness vm.page-cluster; ls /etc/xdg/autostart; systemctl --failed --no-legend")
     kontrol("Boşta 600 MB altı", int(oku(m, "free -m | awk '/^Mem/{print $3}'")) < 600)
     m.calistir("(firefox https://tr.wikipedia.org/wiki/T%C3%BCrkiye https://www.debian.org >/dev/null 2>&1 &) ; sleep 45", "genc", 90)
@@ -42,7 +48,7 @@ def olc(taban):
     m.resim("o2-writer")
     m.calistir("free -m; swapon --show; cat /proc/pressure/memory")
     kontrol("Firefox ve Writer açık", not m.calistir("pgrep soffice.bin && pgrep firefox | head -1")[0])
-    m.calistir("(gtk-launch org.gnome.Software >/dev/null 2>&1 &) ; sleep 60", "genc", 90)
+    m.calistir("(gnome-software >/dev/null 2>&1 &) ; sleep 60", "genc", 90)
     m.resim("o3-merkez")
     m.calistir("free -m; ps -eo pss,args --sort=-pss | cut -c1-100 | grep -iE 'software|packagekit' | head -5")
     m.bas("alt+f4")

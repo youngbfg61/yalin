@@ -219,6 +219,7 @@ def cinar(gece):
           f'C{x0 + 48} {y0 - 150} {x0 + 62} {y0 - 36} {x0 + 136} {y0 + 24}Q{x0} {y0 - 14} {x0 - 120} {y0 + 22}Z" fill="{govde}"/>')
     for dx, dy, w in ((-330, -470, 46), (-150, -610, 52), (90, -640, 50), (320, -490, 44), (-420, -350, 30), (420, -370, 30)):
         s += f'<path d="M{x0} {y0 - 230}Q{x0 + dx * .3:.0f} {y0 + dy * .62:.0f} {x0 + dx} {y0 + dy}" stroke="{govde}" stroke-width="{w}" fill="none" stroke-linecap="round"/>'
+    s += f'<ellipse cx="{x0 + 20}" cy="{y0 - 590}" rx="330" ry="180" fill="{tac[0]}"/>'
     # taç: arkadan öne, gölgeden ışığa dört kat
     for kat, renk in enumerate(tac):
         n = (46, 40, 30, 20)[kat]

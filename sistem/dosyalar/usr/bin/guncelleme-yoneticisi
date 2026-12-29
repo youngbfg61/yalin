@@ -112,7 +112,7 @@ def arayuz():
             self.set_default_size(640, 480)
             self.set_icon_name("system-software-update")
             self.mesgul = False
-            self.cekirdek = False
+            self.cekirdek = self.yeni_surum = False
 
             kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=16)
             self.add(kutu)
@@ -268,6 +268,7 @@ def arayuz():
                     self.depo.append((ad, eski or _("yok"), yeni,
                                       _("Yeni sürüm") if ad == bizim else _("Güvenlik") if guvenlik else _("Güncelleme") if eski else _("Yeni paket")))
                 self.cekirdek = any(p[0].startswith("linux-image") for p in liste)
+                self.yeni_surum = any(p[0] == bizim for p in liste)
                 self.kilitle(False)
                 if hata:
                     self.durum(_("Güncellemeler okunamadı"), _("Nedeni aşağıdaki ayrıntılarda."))
@@ -299,7 +300,7 @@ def arayuz():
             self.calistir(bitti, "denetle")
 
         def kur(self):
-            cekirdek = self.cekirdek
+            cekirdek, yeni_surum = self.cekirdek, self.yeni_surum
             self.anlik_notu = ""
             self.durum(_("Kuruluyor…"), _("Bilgisayarı kapatma. Bu birkaç dakika sürebilir."))
 
@@ -315,7 +316,8 @@ def arayuz():
                     self.listele((_("Güncellemeler kuruldu"),
                                   " ".join(filter(None, (self.anlik_notu,
                                                          _("Yeni çekirdeğe geçmek için bilgisayarı yeniden başlat.")
-                                                         if cekirdek else _("Sistem güncel."))))))
+                                                         if cekirdek else _("Yeni sürümün görünümü için oturumu kapatıp aç.") if yeni_surum
+                                                         else _("Sistem güncel."))))))
 
             self.calistir(bitti, "yukle", *(["anlik"] if self.anlik.get_active() and shutil.which("timeshift") else []))
 
