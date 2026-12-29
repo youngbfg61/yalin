@@ -2,6 +2,10 @@
 set -e
 K=/usr/share/dagitim/calamares
 B=/etc/calamares/branding/dagitim
+# Yardımcı betiklerin yeri sürüme göre değişir: 13.0.13 (Debian 13) ve öncesi
+Y=/usr/share/calamares/helpers/calamares-
+[ -e "${Y}bootloader-config" ] || Y=/usr/sbin/
+for y in bootloader-config sources-media sources-final; do [ -f "$Y$y" ] || { echo "Calamares betiği yok: $Y$y" >&2; exit 1; }; done
 mkdir -p "$B"
 cp "$K/branding.desc" "$K/show.qml" "$K/logo.png" "$B/"
 sed -i -e 's/^branding: .*/branding: dagitim/' -e 's/^prompt-install: .*/prompt-install: true/' /etc/calamares/settings.conf
@@ -88,19 +92,24 @@ cd /usr/lib/dagitim/grub
 for p in grub-pc grub-efi-amd64; do
     apt-get -o APT::Sandbox::User=root download "$p"
     mv "$p"_*.deb "$p.deb"
-    sed -i "s#-y install $p\$#-y install /usr/lib/dagitim/grub/$p.deb#" /usr/sbin/bootloader-config
-    grep -q "/usr/lib/dagitim/grub/$p.deb" /usr/sbin/bootloader-config
+    sed -i "s#-y install $p\$#-y install /usr/lib/dagitim/grub/$p.deb#" "${Y}bootloader-config"
+    # Yeni sürüm UEFI için grub-efi üst paketini ister, aynı işi yapan asıl paketi ver
+    if [ "$p" = grub-efi-amd64 ]; then sed -i "s#-y install grub-efi\$#-y install /usr/lib/dagitim/grub/$p.deb#" "${Y}bootloader-config"; fi
+    grep -q "/usr/lib/dagitim/grub/$p.deb" "${Y}bootloader-config"
     # Paket listesi boşken de kurulabildiğini şimdi gör, kullanıcı kurulumda görmesin
     bos=$(mktemp -d); mkdir "$bos/partial"
     apt-get -o Dir::State::lists="$bos" -o APT::Sandbox::User=root install -s -y "/usr/lib/dagitim/grub/$p.deb" >/dev/null
 done
-printf '#!/bin/sh\n# Paketler sistemin içinde, kurulum ortamı depo olarak gerekmiyor.\nexit 0\n' > /usr/sbin/sources-media
-install -m 755 "$K/sources-final" /usr/sbin/sources-final
+printf '#!/bin/sh\n# Paketler sistemin içinde, kurulum ortamı depo olarak gerekmiyor.\nexit 0\n' > "${Y}sources-media"
+install -m 755 "$K/sources-final" "${Y}sources-final"
 
 sed -i -e '/^\(Name\|Comment\|GenericName\)\[/d' -e 's/^Name=.*/Name=Install __AD__\nName[tr]=__AD__ sistemini kur/' \
     -e 's/^Comment=.*/Comment=Install this system to disk\nComment[tr]=Bu sistemi diske kur/' \
     -e 's#^Icon=.*#Icon=/usr/share/dagitim/logo.svg#' /usr/share/applications/calamares-install-debian.desktop
 sed -i 's/Name=Install Debian/Name=__AD__ sistemini kur/' /usr/bin/add-calamares-desktop-icon
+# Masaüstü klasörünün adı dile göre değişir, simge her dilde güvenilir sayılsın
+sed -i 's#~/Desktop/#"$DESKTOP"/#g' /usr/bin/add-calamares-desktop-icon
+sh -n /usr/bin/add-calamares-desktop-icon
 
 # USB oturumu parola sormadan açılsın. live-config açılışta çalıştırır, kurulan sistemde çalışmaz
 cat > /usr/lib/live/config/1190-dagitim <<'S'

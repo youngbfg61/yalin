@@ -17,3 +17,7 @@ grep -q 'dport 7236' /etc/ufw/user.rules
 systemctl enable ufw.service cups.service cups-browsed.service avahi-daemon.service bluetooth.service || true
 # Gece ışığı kendiliğinden başlamasın, Ayarlar'dan açılır
 rm -f /etc/xdg/autostart/redshift-gtk.desktop
+# Ayarlar, menü ve panelde adı geçip sistemde olmayan uygulamaları derleme günlüğüne yaz
+grep -rhoE '[A-Za-z0-9._-]+\.desktop' /etc/skel/.config /etc/xdg/mimeapps.list | sort -u | while read -r d; do
+    [ -e "/usr/share/applications/$d" ] || [ -e "/usr/local/share/applications/$d" ] || echo "EKSIK UYGULAMA: $d"
+done
