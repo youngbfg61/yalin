@@ -8,7 +8,7 @@ Debian 13 üzerine kurulu, sade masaüstü dağıtımı. JeOS mantığı: öneri
 
 1,5 GB, 64-bit Intel ve AMD bilgisayarlar için. Bütün sürümler ve notlar: [indirme sayfası](https://github.com/youngbfg61/yalin/releases)
 
-Bu bir deneme sürümüdür. ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekiler silinir), bilgisayarı USB'den aç ve önce **Dene** ile bak. **Kur** seçeneğinde "Diski sil" dersen o diskteki her şey silinir.
+Bu bir deneme sürümüdür ve yeni Yalın sürümlerini kendiliğinden göremez, 1.1'den itibaren görülecek. ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekiler silinir), bilgisayarı USB'den aç ve önce **Dene** ile bak. **Kur** seçeneğinde "Diski sil" dersen o diskteki her şey silinir.
 
 ## İçindekiler
 
@@ -45,26 +45,23 @@ Bu bir deneme sürümüdür. ISO'yu [balenaEtcher](https://etcher.balena.io) ile
 
 Kullanıcılar ISO'yu yeniden indirmez. Sana ait her şey `KOD-temel` adlı tek pakettedir, kurulu sistemler onu senin depondan alır.
 
-### Bir kez yapılacak hazırlık (ilk ISO'yu dağıtmadan ÖNCE)
-1. `ayarlar.conf` içinde `DEPO_URL="https://KULLANICI.github.io/yalin/depo"` yaz.
-2. Bir Linux makinede `./anahtar-yap.sh` çalıştır. `sistem/anahtar/depo.gpg` dosyasını depoya ekle.
-3. `GIZLI-ANAHTAR.asc` içeriğini GitHub'da Settings > Secrets and variables > Actions altında `DEPO_ANAHTARI` adıyla kaydet. Dosyayı yedekle, kimseyle paylaşma.
-4. Settings > Pages > Source: **GitHub Actions**.
-5. Settings > Environments > github-pages > Deployment branches and tags: `v*` etiket kuralı ekle. Siteyi elle yayınlamak için `main` dalına da izin ver.
+### Bir kez yapılacak hazırlık
+İmza anahtarı ve depo adresi hazır (`sistem/anahtar/depo.gpg`, `ayarlar.conf`). GitHub'da iki ayar kalır:
 
-DEPO_URL boşken dağıtılan sistemler yeni sürümlerini kendiliğinden göremez.
+1. Settings > Secrets and variables > Actions > **New repository secret**. Ad: `DEPO_ANAHTARI`, değer: gizli imza anahtarının tamamı.
+2. Settings > Pages > Source: **GitHub Actions**.
 
-### Web sitesi
-Site `site/` klasöründedir ve `https://KULLANICI.github.io/yalin` adresinde açılır. Yayınlamak için: Actions > Yayınla > Run workflow. Her sürümde kendiliğinden yenilenir, indirme düğmesi ilk sürüm yayınlanınca açılır.
+Gizli anahtarı yedekle, kimseyle paylaşma, bu depoya koyma. Kaybolursa kurulu sistemlere yeni sürüm gönderilemez. Projeyi kendi adına çoğaltıyorsan `sistem/anahtar/depo.gpg` dosyasını sil, `./anahtar-yap.sh` ile kendi anahtarını üret ve `ayarlar.conf` içindeki adresleri değiştir.
+
+### Web sitesi ve güncelleme deposu
+Actions > **Yayınla** > Run workflow. Site https://youngbfg61.github.io/yalin adresinde, depo altındaki `/depo` klasöründe açılır. İndirme düğmesi son sürüme, asıl sürüm yoksa deneme sürümüne gider.
 
 ### Her sürümde
-1. Değişikliği yap. `ayarlar.conf` içinde `SURUM` değerini artır.
-2. `sistem/dosyalar/usr/share/dagitim/yenilikler.txt` dosyasına neler değiştiğini yaz. Kullanıcı bunu görür.
-3. Gönder:
+1. `ayarlar.conf` içinde `SURUM` değerini artır, `sistem/dosyalar/usr/share/dagitim/yenilikler.txt` dosyasına neler değiştiğini yaz ve `main` dalına gönder.
+2. ISO kendiliğinden üretilir ve sanal makinede sınanır. Actions sayfasında ikisi de yeşil olsun.
+3. Actions > **Yayınla** > Run workflow, **"Yeni sürümün ISO'sunu da yayınla"** kutusunu işaretle.
 
-       git commit -am "1.1" && git tag v1.1 && git push && git push --tags
-
-Sonuç: kurulu sistemlerde "Yalın 1.1 çıktı" bildirimi görünür, GitHub Releases sayfasında yeni ISO ve notlar yayınlanır.
+Sonuç: kurulu sistemlerde "yeni sürüm çıktı" bildirimi görünür, Releases sayfasında yeni ISO ve notlar yayınlanır.
 
 `sistem/paketler/` listesine eklenen bir uygulama sadece yeni ISO'ya girer. Eski kullanıcılara da gitsin istiyorsan `sistem/paket-yap.sh` içindeki `Depends` satırına ekle.
 

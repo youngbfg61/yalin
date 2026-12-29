@@ -23,3 +23,5 @@ ntfs-3g
 qml6-module-qtquick?
 qml6-module-qtquick-window?
 qml6-module-qtqml-workerscript?
+# hwclock: sihirbaz donanım saatini bununla ayarlar
+util-linux-extra?

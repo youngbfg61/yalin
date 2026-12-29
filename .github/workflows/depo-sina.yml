@@ -1,0 +1,22 @@
+name: Güncelleme deposunu sına
+# Geçici bir anahtarla depo üretir, Debian 13'ün apt'siyle dener. Gizli anahtara dokunmaz.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ayarlar.conf', 'anahtar-yap.sh', 'sistem/paket-yap.sh', 'sistem/depo-yap.sh', 'sinama/depo-sina.sh', '.github/workflows/depo-sina.yml']
+permissions:
+  contents: read
+jobs:
+  sina:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          . ./ayarlar.conf
+          sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin apt-utils grub-common fonts-dejavu-core >/dev/null
+          mv sistem/anahtar/depo.gpg /tmp/asil.gpg
+          GIZLI=/tmp/gecici.asc bash anahtar-yap.sh >/dev/null
+          gpg --batch --quiet --import /tmp/gecici.asc
+          mkdir depo && bash sistem/paket-yap.sh depo && bash sistem/depo-yap.sh depo
+          docker run --rm -v "$PWD:/is:ro" -w /is debian:trixie bash sinama/depo-sina.sh depo sistem/anahtar/depo.gpg "$KOD-temel" "$SURUM"

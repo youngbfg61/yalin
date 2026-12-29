@@ -58,7 +58,7 @@ h1{font-size:clamp(40px,6.6vw,72px);line-height:1.02;font-weight:800;letter-spac
       <h1>Sade ve Türkçe bir Linux masaüstü</h1>
       <p>Debian 13 üzerine kurulu. USB'den aç ve dene, beğenirsen diske kur.</p>
       <div class="dg"><a class="d" data-indir href="#kurulum">Nasıl kurulur?</a><a class="d d2" href="#icinde">İçinde ne var?</a></div>
-      <p class="not" id="durum">1.0 sürümünün ilk ISO'su hazırlanıyor.</p>
+      <p class="not" id="durum">İlk ISO hazırlanıyor.</p>
     </header>
     <div class="sec" role="group" aria-label="Yalın teması seç" id="sec"></div>
     <div class="ekran"><img id="masa" src="img/orman.webp" width="1440" height="900" alt="Yalın masaüstü ve Görünüm uygulaması, Orman teması"></div>
@@ -152,7 +152,7 @@ footer{background:var(--derin);color:#dbe4e1;padding:40px max(5vw,16px)}footer .
 <script>
 {
 // GitHub deposu: yayın sırasında doldurulur. Boşsa indirme bağlantısı gösterilmez.
-const DEPO = "";
+const DEPO = "", SURUM = "", ETIKET = "", ISO = ""; // Yayınlarken doldurulur
 const $ = i => document.getElementById(i), kok = document.documentElement;
 const T = [["orman","Orman","#1f6f62"],["deniz","Deniz","#1d6396"],["kiremit","Kiremit","#a8431f"],["erik","Erik","#7a3b78"],["komur","Kömür","#46525e"]];
 let t = "orman", koyu = kok.dataset.theme ? kok.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
@@ -188,9 +188,10 @@ $("sss").innerHTML = [
  ["Pardus ya da Ubuntu'dan farkı ne?","Onlar büyük ekiplerin genel amaçlı sistemleri. Yalın küçük bir projedir: az uygulama, tek bir görünüm dili ve Debian'ın depoları."]
 ].map(([s,c],i) => `<details${i ? "" : " open"}><summary>${s}</summary><p>${c}</p></details>`).join("");
 if (/^[\w.-]+\/[\w.-]+$/.test(DEPO)) {
-  const u = `https://github.com/${DEPO}/releases/latest`;
+  const u = `https://github.com/${DEPO}/releases/tag/${ETIKET}`, deneme = !ETIKET.startsWith("v");
   const d = document.querySelector("[data-indir]"), m = document.querySelector("[data-indir-metin]");
-  d.href = m.href = u; d.textContent = "Yalın'ı indir"; m.textContent = "İndirme sayfasını aç."; $("durum").textContent = "Yalın 1.0, 64-bit bilgisayarlar için tek ISO.";
+  d.href = m.href = `https://github.com/${DEPO}/releases/download/${ETIKET}/${ISO}`; d.textContent = `Yalın ${SURUM} indir`; m.textContent = "Yalın ISO'sunu indir.";
+  $("durum").innerHTML = `${deneme ? "Deneme sürümü, önce USB'den canlı dene." : "64-bit bilgisayarlar için tek ISO."} <a href="${u}">Sürüm notları</a>`;
 }
 }
 </script>
