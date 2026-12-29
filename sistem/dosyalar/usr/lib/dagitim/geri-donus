@@ -28,7 +28,7 @@ else
     GEREK=$(($(du -sxB1M --exclude=/var/lib/flatpak /usr /var /etc /opt /boot 2>/dev/null | awk '{t += $1} END {print t}') + 5000))
 fi
 if [ "$BOS" -lt "$GEREK" ]; then echo "@anlik-yer:$GEREK:$BOS"; exit 4; fi
-timeshift --create --scripted --rsync --quiet --tags O --comments "$NOT" 2>&1 | tr '\r' '\n' | grep -v '^ *$'
+timeshift --create --scripted --rsync --quiet --comments "$NOT" 2>&1 | tr '\r' '\n' | grep -v '^ *$'
 SON=$(timeshift --list --scripted 2>/dev/null | awk -v n="$NOT" '/^[0-9]+ +>/ && index($0, n) {print $3}' | sort)
 YENI=$(echo "$SON" | tail -1)
 # Gerçekten az önce mi alındı?

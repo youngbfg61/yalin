@@ -93,6 +93,8 @@ ac disk; sleep 60; g 12-giris; giris
 t ctrl-alt-t; sleep 4; y "sudo whoami"; t ret; sleep 2; y deneme1; t ret; sleep 2; y "systemctl --failed"; t ret; sleep 2; y "df -h /"; t ret; sleep 2
 y "flatpak remotes"; t ret; sleep 4; g 14-sudo
 t meta_l-apostrophe; sleep 6; g 15-ayarlar; t alt-f4; sleep 2; t meta_l-k; sleep 9; g 16-yansit; t alt-f4; sleep 2
+t meta_l-l; sleep 6; g 16b-kilit; y deneme1; t ret; sleep 5
+y "xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false"; t ret; sleep 1; y "xset s off -dpms"; t ret; sleep 1
 echo "== Güncelleme ve geri dönüş noktası"
 Y="sudo /usr/lib/dagitim/guncelle-yardimci"
 y clear; t ret; y "$Y denetle"; t ret; sleep 40; y clear; t ret; y "$Y yukle anlik"; t ret; sleep 150; g 17-anlik

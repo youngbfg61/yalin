@@ -111,6 +111,11 @@ XfdesktopIconView.view:active {{ background: alpha({v}, .7); }}
 #login_window {{ border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }}
 #login_window label, #panel_window label, #panel_window menuitem {{ color: #f2f4f3; }}
 #login_window entry {{ background-color: alpha(#ffffff, .12); color: #ffffff; border-color: alpha(#ffffff, .25); }}
+/* Kilit ekranı: koyu kutudaki düğmeler */
+.lightdm-gtk-greeter button:not(.titlebutton):not(.flat), .lightdm-gtk-greeter button:not(.titlebutton):not(.flat):backdrop {{ background-color: alpha(#ffffff, .14); border-color: alpha(#ffffff, .28); color: #ffffff; }}
+.lightdm-gtk-greeter button:not(.titlebutton):not(.flat):hover {{ background-color: alpha(#ffffff, .24); }}
+.lightdm-gtk-greeter button:not(.titlebutton):not(.flat):disabled {{ background-color: alpha(#ffffff, .06); color: alpha(#ffffff, .55); }}
+.lightdm-gtk-greeter button:not(.titlebutton) label {{ color: inherit; }}
 #buttonbox_frame, #content_frame {{ background: transparent; border: none; padding-bottom: 16px; }}
 '''
 
