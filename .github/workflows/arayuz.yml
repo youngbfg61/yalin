@@ -21,8 +21,9 @@ jobs:
           docker run --rm -v "$PWD:/is:ro" -w /is -e "SINAMA_DEB=/is/cikan/$KOD-temel_${SURUM}_all.deb" debian:trixie bash -ec '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq
-            apt-get install -y -qq --no-install-recommends "$SINAMA_DEB" xvfb dbus-daemon locales xfconf pciutils tzdata librsvg2-common elementary-xfce-icon-theme xdg-user-dirs >/tmp/kur.log 2>&1 || { tail -30 /tmp/kur.log; exit 1; }
+            apt-get install -y -qq --no-install-recommends "$SINAMA_DEB" xvfb dbus-daemon locales xfconf pciutils tzdata librsvg2-common elementary-xfce-icon-theme xdg-user-dirs timeshift gnome-software >/tmp/kur.log 2>&1 || { tail -30 /tmp/kur.log; exit 1; }
             printf "tr_TR.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\n" > /etc/locale.gen; locale-gen >/dev/null; update-locale LANG=tr_TR.UTF-8
             printf "XKBLAYOUT=\"tr\"\n" > /etc/default/keyboard
+            ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime
             useradd -m sina; Xvfb :9 -ac -screen 0 1280x900x24 >/dev/null 2>&1 & sleep 2
-            su sina -c "DISPLAY=:9 SINAMA_DEB=$SINAMA_DEB python3 sinama/arayuz.py"'
+            su sina -c "DISPLAY=:9 SINAMA_AYRINTI=1 python3 sinama/arayuz.py"'
