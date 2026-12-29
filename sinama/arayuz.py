@@ -38,9 +38,13 @@ def tek(yol, *arg):
         hepsi = []
         for p in ust:
             gez(p, hepsi)
-        # Pencereyi kapatan düğmeler en sona kalsın
-        kapatan = ("Vazgeç", "Cancel", "Kapat", "Close", "Bitti", "Done", "Dene", "Try", "Kur", "Install")
-        hepsi.sort(key=lambda w: isinstance(w, Gtk.Button) and w.get_label() in kapatan)
+        # Sıra: sayfadaki her şey, sonra sayfa değiştirenler, en son pencereyi kapatanlar
+
+        def sira(w):
+            y = w.get_label() or "" if isinstance(w, Gtk.Button) else ""
+            return (4 if y in ("Vazgeç", "Cancel", "Kapat", "Close", "Bitti", "Done", "Dene", "Try") else 3 if y in ("Kur", "Install")
+                    else 2 if isinstance(w, Gtk.Stack) else 1 if isinstance(w, Gtk.RadioButton) or y.endswith("…") else 0)
+        hepsi.sort(key=sira)
         for w in hepsi:
             ad = (type(w).__name__, w.get_label() if isinstance(w, Gtk.Button) else "", hash(w))
             if ad in basilan or not w.is_sensitive() or isinstance(w, Gtk.Scrollbar):
@@ -51,7 +55,7 @@ def tek(yol, *arg):
                         basilan.add((hash(w), hash(c)))
                         w.set_visible_child(c)
                         return True
-            if not w.get_mapped():
+            if not w.get_mapped() or isinstance(w.get_parent(), Gtk.StackSwitcher):
                 continue
             if isinstance(w, Gtk.Switch):
                 basilan.add(ad)
@@ -98,6 +102,11 @@ def hepsi():
             f.write(f"#!/bin/sh\necho \"$(basename \"$0\") $*\" >> {t}/cagrilar\n{govde}\n")
         os.chmod(f"{t}/{ad}", 0o755)
     resim = "/usr/share/dagitim/calamares/logo.png"
+    # Sınama sisteminde güncelleme yok, bir tane varmış gibi yap
+    with open(f"{t}/apt-get", "w", encoding="utf-8") as f:
+        f.write('#!/bin/sh\ncase "$*" in *with-new-pkgs*upgrade*) echo "Inst deneme [1.0] (2.0 Debian:13/stable-security [all])" ;;'
+                ' *) exec /usr/bin/apt-get "$@" ;; esac\n')
+    os.chmod(f"{t}/apt-get", 0o755)
     os.makedirs(f"{t}/p/DEBIAN")
     with open(f"{t}/p/DEBIAN/control", "w", encoding="utf-8") as f:
         f.write("Package: deneme-paket\nVersion: 1.0\nArchitecture: all\nMaintainer: Deneme <a@b.c>\nDescription: Deneme\n Uzun aciklama.\n")

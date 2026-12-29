@@ -63,7 +63,7 @@ if [ "$TUR" = cift ]; then
     ac usb; sleep 12; t ret; sleep 75; sihirbaz; g 07-disk
     # "Yanına kur" ilk seçenek, sonra çubuktan Windows bölümü seçilir
     t tab tab tab; sleep 1; t spc; sleep 4; g 07b-yanina
-    tik "${TIKX:-760}" "${TIKY:-690}"; sleep 5; g 07c-bolum
+    tik "${TIKX:-760}" "${TIKY:-574}"; sleep 5; g 07c-bolum
     kur_bitir; kapat 1
     L=$(losetup -fP --show "$D/disk"); sleep 1; fdisk -l "$L"
     ntfs-3g -o ro "${L}p3" "$M"; ozet "$M" > "$D/ntfs.sonra"; df -h "$M"; umount "$M"
