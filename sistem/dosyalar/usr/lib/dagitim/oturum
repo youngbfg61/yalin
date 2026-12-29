@@ -1,6 +1,7 @@
 #!/bin/sh
 # Oturum açılışında çalışır: duvar kağıdı ve gerekirse yetki penceresi.
-sleep 3
+# Masaüstü hazır olunca başla (en çok 5 sn)
+for _i in $(seq 25); do pgrep -u "$(id -u)" -x xfdesktop >/dev/null && break; sleep 0.2; done
 gorunum --oturum
 dil-saat --oturum &
 

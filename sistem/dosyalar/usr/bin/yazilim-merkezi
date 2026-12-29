@@ -1,0 +1,976 @@
+#!/usr/bin/python3
+"""Yazılım Merkezi: Debian ve Flathub uygulamaları tek yerde. Ara, kur, aç, kaldır, güncelle.
+Kullanım: yazilim-merkezi [--uygulama KİMLİK | --ara METİN | --guncellemeler | DOSYA.flatpakref | appstream://KİMLİK]"""
+import hashlib
+import json
+import os
+import queue
+import re
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+import katalog  # noqa: E402
+from ceviri import _  # noqa: E402
+
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
+
+YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
+ORTAM = {**os.environ, "LC_ALL": "C.UTF-8"}
+DIL = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "tr_TR").split(".")[0]
+KATEGORILER = (
+    (_("İnternet"), "applications-internet", ("Network", "WebBrowser", "Chat")),
+    (_("Oyunlar"), "applications-games", ("Game",)),
+    (_("Müzik ve video"), "applications-multimedia", ("AudioVideo", "Audio", "Video")),
+    (_("Grafik"), "applications-graphics", ("Graphics",)),
+    (_("Ofis"), "applications-office", ("Office",)),
+    (_("Eğitim ve bilim"), "applications-science", ("Education", "Science")),
+    (_("Geliştirme"), "applications-development", ("Development",)),
+    (_("Araçlar"), "applications-utilities", ("Utility", "System", "Settings")),
+)
+VITRIN = (
+    (_("Sık kullanılanlar"), ("com.google.chrome", "com.spotify.client", "com.discordapp.discord", "org.telegram.desktop", "us.zoom.zoom",
+                             "org.videolan.vlc", "com.rtosta.zapzap", "org.mozilla.thunderbird", "org.qbittorrent.qbittorrent")),
+    (_("Oyun"), ("com.valvesoftware.steam", "com.heroicgameslauncher.hgl", "net.lutris.lutris", "org.prismlauncher.prismlauncher",
+                 "net.supertuxkart.supertuxkart", "com.play0ad.zeroad")),
+    (_("Üretim ve iş"), ("org.gimp.gimp", "com.obsproject.studio", "org.kde.kdenlive", "org.inkscape.inkscape", "org.blender.blender",
+                         "org.audacityteam.audacity", "org.kde.krita", "com.visualstudio.code", "org.onlyoffice.desktopeditors")),
+)
+ONCELIK = {k: i for i, k in enumerate(x for _b, l in VITRIN for x in l)}
+SAYFA = 48
+CSS = b""".kart { padding: 10px; border-radius: 10px; } .bant { padding: 8px 14px; } .rozet { padding: 2px 8px; border-radius: 9px; border: 1px solid alpha(currentColor, .25); }"""
+
+
+def boyut(b):
+    return GLib.format_size(int(b)) if b else ""
+
+
+def yazi(metin, olcek=1.0, kalin=False, soluk=False, **k):
+    e = Gtk.Label(label=metin, xalign=0, **k)
+    n = Pango.AttrList()
+    if olcek != 1.0:
+        n.insert(Pango.attr_scale_new(olcek))
+    if kalin:
+        n.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+    e.set_attributes(n)
+    if soluk:
+        e.get_style_context().add_class("dim-label")
+    return e
+
+
+def arkada(is_, bitince):
+    """is_() ayrı parçacıkta çalışır, sonucu ana döngüde bitince(sonuç, hata) alır."""
+    def calis():
+        try:
+            s, h = is_(), None
+        except Exception as x:
+            s, h = None, x
+        GLib.idle_add(lambda: bitince(s, h) and False)
+    threading.Thread(target=calis, daemon=True).start()
+
+
+# --- Veri
+
+class Katalog:
+    def __init__(self):
+        self.b = None
+
+    def ac(self):
+        if self.b:
+            self.b.close()
+        self.b = sqlite3.connect(f"file:{katalog.DOSYA}?mode=ro", uri=True)
+        self.b.row_factory = sqlite3.Row
+
+    def sor(self, kosul, *deger):
+        return self.b.execute(f"select * from uyg where {kosul}", deger).fetchall() if self.b else []
+
+    def bir(self, k):
+        s = self.sor("kimlik=?", katalog.kimlik(k))
+        return s[0] if s else None
+
+    def ara(self, metin):
+        soz = katalog.sade(metin)
+        if not soz:
+            return []
+        par = soz.split()
+        liste = self.sor(" and ".join(["ara like ?"] * len(par)), *(f"%{x}%" for x in par))
+
+        def puan(u):
+            ad = u["sad"]
+            return (0 if ad == soz else 1 if ad.startswith(soz) else 2 if f" {soz}" in f" {ad}" else 3 if f" {soz}" in u["ara"] else 4,
+                    ONCELIK.get(u["kimlik"], 999), not u["flat"], len(ad))
+        return sorted(liste, key=puan)
+
+    def kategori(self, kodlar):
+        liste = self.sor("(" + " or ".join(["kategori like ?"] * len(kodlar)) + ")", *(f"%,{x},%" for x in kodlar))
+        return sorted(liste, key=lambda u: (ONCELIK.get(u["kimlik"], 999), not u["dogrulanmis"], not u["simge"], -u["tarih"], u["sad"]))
+
+
+class Flat:
+    """libflatpak'ın kullandığımız kısmı. Kurulu değilse yalnız Debian uygulamaları görünür."""
+
+    def __init__(self):
+        self.F = None
+        try:
+            gi.require_version("Flatpak", "1.0")
+            from gi.repository import Flatpak
+            self.F = Flatpak
+        except (ValueError, ImportError):
+            pass
+
+    def kurulum(self):
+        return self.F.Installation.new_system(None)
+
+    def kurulular(self):
+        if not self.F:
+            return {}
+        try:
+            return {r.get_name(): r for r in self.kurulum().list_installed_refs_by_kind(self.F.RefKind.APP, None)}
+        except GLib.Error:
+            return {}
+
+    def eskiler(self):
+        """Güncellemesi olan uygulamalar ve ortamlar."""
+        if not self.F:
+            return []
+        return [r for r in self.kurulum().list_installed_refs_for_update(None)]
+
+    def liste_tazele(self):
+        """Flathub listesi yoksa ya da bir günden eskiyse indirir."""
+        if not self.F:
+            return False
+        z = f"{katalog.FLATHUB}/appstream.xml.gz"
+        damga = os.path.join(katalog.KLASOR, "flathub-denendi")
+        try:
+            if os.path.exists(z) and time.time() - os.stat(damga).st_mtime < 86400:
+                return False
+        except OSError:
+            pass
+        self.kurulum().update_appstream_sync("flathub", None, None)
+        os.makedirs(katalog.KLASOR, exist_ok=True)
+        with open(damga, "w", encoding="utf-8"):
+            pass
+        return True
+
+    def islem(self, kur, ilerle, iptal):
+        """kur(t) ile hazırlanan işlemi yürütür. ilerle(oran, metin) çağrılır."""
+        t = self.F.Transaction.new_for_installation(self.kurulum(), iptal)
+        kur(t)
+        durum = {"n": 0, "top": 1}
+
+        def hazir(_t):
+            durum["top"] = max(1, len(t.get_operations()))
+            return True
+
+        def yeni(_t, op, p, _tur):
+            i = durum["n"]
+            durum["n"] += 1
+            p.set_update_frequency(250)
+            p.connect("changed", lambda p: ilerle((i + p.get_progress() / 100) / durum["top"], p.get_status() or ""))
+        t.connect("ready", hazir)
+        t.connect("new-operation", yeni)
+        t.connect("add-new-remote", lambda *_x: True)
+        t.run(iptal)
+
+
+def deb_kurulular():
+    s = subprocess.run(["dpkg-query", "-W", "-f", "${db:Status-Abbrev}|${Package}|${Version}\n"], capture_output=True, text=True, env=ORTAM).stdout
+    return {p[1]: p[2] for p in (x.split("|") for x in s.splitlines()) if p[0].startswith("ii")}
+
+
+def deb_bilgi(paket):
+    """(sürüm, inecek boyut, birlikte kurulacaklar)"""
+    s = subprocess.run(["apt-cache", "show", "--no-all-versions", paket], capture_output=True, text=True, env=ORTAM).stdout
+    v = re.search(r"^Version: (.+)$", s, re.M)
+    a = subprocess.run(["apt-get", "-o", "Debug::NoLocking=1", "--assume-no", "--no-remove", "install", paket],
+                       capture_output=True, text=True, env=ORTAM).stdout
+    m = re.search(r"Need to get (?:[\d.,]+ \w+/)?([\d.,]+ \w+) of", a)
+    return re.sub(r"^\d+:|[-+][^-]*$", "", v[1]) if v else "", m[1] if m else "", ""
+
+
+def deb_silinecekler(paket):
+    """Kaldırınca onunla birlikte gidecek paketler. None: kaldırılamaz."""
+    s = subprocess.run(["apt-get", "-s", "-o", "Debug::NoLocking=1", "remove", paket], capture_output=True, text=True, env=ORTAM)
+    if s.returncode:
+        return None
+    return [x.split()[1].split(":")[0] for x in s.stdout.splitlines() if x.startswith("Remv ")]
+
+
+def deb_ac(paket, kimlik):
+    """Debian uygulamasının menü kaydı."""
+    s = subprocess.run(["dpkg", "-L", paket], capture_output=True, text=True, env=ORTAM).stdout.splitlines()
+    adaylar = [os.path.basename(x) for x in s if x.startswith("/usr/share/applications/") and x.endswith(".desktop")]
+    adaylar.sort(key=lambda x: katalog.kimlik(x) != kimlik)
+    for a in adaylar:
+        try:
+            d = Gio.DesktopAppInfo.new(a)
+        except TypeError:
+            continue
+        if d and not d.get_nodisplay():
+            return d
+    return None
+
+
+def indir(url):
+    """Ekran görüntüsünü önbelleğe indirir, yolunu döner."""
+    if not url.startswith("https://"):
+        raise ValueError(url)
+    k = os.path.join(katalog.KLASOR, "resim")
+    y = os.path.join(k, hashlib.sha256(url.encode()).hexdigest()[:32])
+    if os.path.exists(y):
+        os.utime(y)
+        return y
+    os.makedirs(k, exist_ok=True)
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "yazilim-merkezi"}), timeout=20) as r:
+        veri = r.read(12_000_001)
+    if len(veri) > 12_000_000:
+        raise ValueError("büyük")
+    with open(f"{y}.yeni", "wb") as f:
+        f.write(veri)
+    os.replace(f"{y}.yeni", y)
+    hepsi = sorted((os.path.join(k, x) for x in os.listdir(k)), key=os.path.getmtime)
+    for x in hepsi[:-150]:
+        os.remove(x)
+    return y
+
+
+# --- Pencere
+
+class Merkez(Gtk.ApplicationWindow):
+    def __init__(self, uyg):
+        super().__init__(application=uyg, title=_("Yazılım Merkezi"))
+        self.set_default_size(960, 640)
+        self.set_icon_name("system-software-install")
+        sag = Gtk.CssProvider()
+        sag.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), sag, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.kat, self.flat = Katalog(), Flat()
+        self.debler, self.flatler, self.simgeler = {}, {}, {}
+        self.kuyruk, self.bekleyen, self.suren, self.iptal = queue.Queue(), {}, None, None
+        self.acik, self.gecmis, self.eski_liste, self.arama_z, self.gizli = None, "kesfet", [], 0, False
+
+        dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.add(dis)
+        ust = Gtk.Box(spacing=10, margin=10)
+        self.geri = Gtk.Button.new_from_icon_name("go-previous-symbolic", Gtk.IconSize.BUTTON)
+        self.geri.set_tooltip_text(_("Geri"))
+        self.geri.get_accessible().set_name(_("Geri"))
+        self.geri.set_no_show_all(True)
+        self.geri.connect("clicked", lambda *_x: self.geri_git())
+        ust.pack_start(self.geri, False, False, 0)
+        self.sekme = {}
+        kutu = Gtk.ButtonBox(layout_style=Gtk.ButtonBoxStyle.EXPAND)
+        ilk = None
+        for ad, baslik in (("kesfet", _("Keşfet")), ("kurulu", _("Kurulu")), ("guncel", _("Güncellemeler"))):
+            d = Gtk.RadioButton.new_with_label_from_widget(ilk, baslik)
+            d.set_mode(False)
+            d.connect("clicked", lambda d, a=ad: d.get_active() and self.git(a))
+            ilk = ilk or d
+            self.sekme[ad] = d
+            kutu.add(d)
+        ust.pack_start(kutu, False, False, 0)
+        self.arama = Gtk.SearchEntry(placeholder_text=_("Uygulama ara"), width_chars=32)
+        self.arama.connect("changed", self.arama_degisti)
+        self.arama.connect("stop-search", lambda e: e.set_text(""))
+        ust.pack_end(self.arama, False, False, 0)
+        dis.pack_start(ust, False, False, 0)
+
+        self.yigin = Gtk.Stack()
+        dis.pack_start(self.yigin, True, True, 0)
+        self.sayfa = {}
+        for ad in ("bekle", "kesfet", "liste", "ayrinti", "kurulu", "guncel"):
+            ic = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=18, margin_top=6)
+            k = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            k.add(ic)
+            self.sayfa[ad] = ic
+            self.yigin.add_named(k, ad)
+        b = self.sayfa["bekle"]
+        b.set_valign(Gtk.Align.CENTER)
+        self.don = Gtk.Spinner(width_request=40, height_request=40)
+        self.bekle_yazi = Gtk.Label(label=_("Uygulama listesi hazırlanıyor…"))
+        b.add(self.don)
+        b.add(self.bekle_yazi)
+
+        # Altta süren iş
+        self.bant = Gtk.Box(spacing=12, no_show_all=True)
+        self.bant.get_style_context().add_class("bant")
+        self.bant_yazi = yazi("", ellipsize=Pango.EllipsizeMode.END)
+        self.bant_cubuk = Gtk.ProgressBar(valign=Gtk.Align.CENTER, width_request=220)
+        self.bant_iptal = Gtk.Button(label=_("Vazgeç"))
+        self.bant_iptal.connect("clicked", lambda *_x: self.iptal and self.iptal.cancel())
+        self.bant.pack_start(self.bant_yazi, True, True, 0)
+        self.bant.pack_start(self.bant_cubuk, False, False, 0)
+        self.bant.pack_start(self.bant_iptal, False, False, 0)
+        for w in (self.bant_yazi, self.bant_cubuk):
+            w.show()
+        dis.pack_end(self.bant, False, False, 0)
+
+        self.connect("key-press-event", self.tus)
+        self.connect("delete-event", self.kapat)
+        dis.show_all()
+        threading.Thread(target=self.isci, daemon=True).start()
+        self.baslat()
+
+    # --- Açılış: eldeki listeyle hemen aç, tazesini arkada hazırla
+    def baslat(self):
+        self.hedef = None
+        if katalog.guncel(DIL) or os.path.exists(katalog.DOSYA):
+            try:
+                self.kat.ac()
+                if self.kat.sor("1 limit 1"):
+                    self.goster_ilk()
+            except sqlite3.Error:
+                self.kat.b = None
+        if not self.kat.b or not self.yigin.get_visible_child_name() or self.yigin.get_visible_child_name() == "bekle":
+            self.don.start()
+            self.yigin.set_visible_child_name("bekle")
+        arkada(self.uret, self.uretildi)
+        arkada(lambda: (deb_kurulular(), self.flat.kurulular()), self.kurulu_geldi)
+
+    def uret(self):
+        """Yeni liste varsa kataloğu ayrı süreçte yeniler. True: değişti."""
+        if os.environ.get("DAGITIM_KATALOG"):
+            return False
+        if katalog.guncel(DIL):
+            return False
+        r = subprocess.run([sys.executable, "/usr/share/dagitim/katalog.py", DIL], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(r.stderr[-400:])
+        return True
+
+    def uretildi(self, degisti, hata, son=False):
+        if degisti or not self.kat.b:
+            try:
+                self.kat.ac()
+                if self.yigin.get_visible_child_name() in ("bekle", "kesfet"):
+                    self.goster_ilk()
+            except sqlite3.Error:
+                pass
+        if not son:
+            def tazele():
+                return self.uret() if self.flat.liste_tazele() else False
+            arkada(tazele, lambda d, h: self.uretildi(d, h, True))
+        elif self.yigin.get_visible_child_name() == "bekle":
+            self.don.stop()
+            self.bekle_yazi.set_text(_("Uygulama listesi alınamadı. İnternet bağlantını kontrol edip yeniden aç."))
+
+    def goster_ilk(self):
+        self.don.stop()
+        self.kesfet_doldur()
+        if self.hedef:
+            h, self.hedef = self.hedef, None
+            self.istek(*h)
+        elif self.yigin.get_visible_child_name() == "bekle":
+            self.git("kesfet")
+
+    def kurulu_geldi(self, s, _hata):
+        if s:
+            self.debler, self.flatler = s
+        ad = self.yigin.get_visible_child_name()
+        if ad == "kurulu":
+            self.kurulu_doldur()
+        elif ad == "ayrinti" and self.acik:
+            self.dugmeleri_yaz()
+
+    def istek(self, tur, deger=""):
+        """Komut satırından gelen hedef."""
+        if not self.kat.b:
+            self.hedef = (tur, deger)
+            return
+        if tur == "uygulama":
+            u = self.kat.bir(deger)
+            if u:
+                self.ayrinti(u)
+            else:
+                self.git("kesfet")
+                self.arama.set_text(deger.split(".")[-1])
+        elif tur == "ara":
+            self.arama.set_text(deger)
+        elif tur == "guncel":
+            self.git("guncel")
+        elif tur == "ref":
+            self.ref_sor(deger)
+
+    # --- Gezinme
+    def git(self, ad):
+        if not self.kat.b and ad == "kesfet":
+            return
+        self.geri.set_visible(ad in ("liste", "ayrinti"))
+        if ad in self.sekme:
+            self.gecmis = ad
+            if not self.sekme[ad].get_active():
+                self.sekme[ad].set_active(True)
+            if ad == "kurulu":
+                self.kurulu_doldur()
+            elif ad == "guncel":
+                self.guncel_doldur()
+        self.yigin.set_visible_child_name(ad)
+
+    def geri_git(self):
+        if self.yigin.get_visible_child_name() == "ayrinti" and self.ayrinti_oncesi == "liste":
+            self.git("liste")
+        else:
+            if self.arama.get_text():
+                self.arama.set_text("")
+            self.git(self.gecmis)
+
+    def tus(self, _w, o):
+        if o.keyval == Gdk.KEY_Escape and self.geri.get_visible():
+            self.geri_git()
+            return True
+        if o.state & Gdk.ModifierType.CONTROL_MASK and o.keyval in (Gdk.KEY_f, Gdk.KEY_F):
+            self.arama.grab_focus()
+            return True
+        if self.arama.has_focus() or isinstance(self.get_focus(), Gtk.Entry):
+            return False
+        return self.arama.handle_event(o)  # Yazmaya başlayınca ara
+
+    # --- Kartlar
+    def simge(self, u, b):
+        """Küçük resim: katalogdan, yoksa temadan."""
+        r = Gtk.Image()
+        r.set_size_request(b, b)
+        a = (u["kimlik"], b)
+        pb = self.simgeler.get(a)
+        if pb:
+            r.set_from_pixbuf(pb)
+            return r
+
+        def yukle():
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_size(u["simge"], b, b) if u["simge"] else None
+            except GLib.Error:
+                pb = None
+            if pb:
+                self.simgeler[a] = pb
+                r.set_from_pixbuf(pb)
+            else:
+                t = Gtk.IconTheme.get_default()
+                ad = next((x for x in (u["kimlik"], u["kimlik"].split(".")[-1], u["deb"]) if x and t.has_icon(x)), "application-x-executable")
+                r.set_from_icon_name(ad, Gtk.IconSize.DIALOG)
+                r.set_pixel_size(b)
+            return False
+        GLib.idle_add(yukle, priority=GLib.PRIORITY_LOW)
+        return r
+
+    def kart(self, u):
+        d = Gtk.Button(relief=Gtk.ReliefStyle.NONE)
+        d.get_style_context().add_class("kart")
+        s = Gtk.Box(spacing=12)
+        s.pack_start(self.simge(u, 48), False, False, 0)
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        y.add(yazi(u["ad"], 1.05, True, ellipsize=Pango.EllipsizeMode.END, width_chars=14, max_width_chars=22))
+        y.add(yazi(u["ozet"], soluk=True, ellipsize=Pango.EllipsizeMode.END, wrap=True, lines=2, width_chars=14, max_width_chars=24))
+        s.pack_start(y, True, True, 0)
+        d.add(s)
+        d.get_accessible().set_name(u["ad"])
+        d.connect("clicked", lambda *_x: self.ayrinti(u))
+        return d
+
+    def izgara(self, liste):
+        a = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=3, homogeneous=True,
+                        column_spacing=4, row_spacing=4, valign=Gtk.Align.START)
+        for u in liste:
+            a.add(self.kart(u))
+        return a
+
+    @staticmethod
+    def bosalt(k):
+        for c in k.get_children():
+            c.destroy()
+
+    def kesfet_doldur(self):
+        k = self.sayfa["kesfet"]
+        self.bosalt(k)
+        a = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=4, homogeneous=True,
+                        column_spacing=8, row_spacing=8)
+        for ad, ikon, kod in KATEGORILER:
+            d = Gtk.Button()
+            s = Gtk.Box(spacing=10, margin=6)
+            r = Gtk.Image.new_from_icon_name(ikon, Gtk.IconSize.DND)
+            s.pack_start(r, False, False, 0)
+            s.pack_start(yazi(ad, kalin=True), True, True, 0)
+            d.add(s)
+            d.get_accessible().set_name(ad)
+            d.connect("clicked", lambda *_x, ad=ad, kod=kod: self.liste(ad, self.kat.kategori(kod)))
+            a.add(d)
+        k.add(a)
+        for ad, kodlar in VITRIN:
+            l = [u for u in (self.kat.bir(x) for x in kodlar) if u]
+            if l:
+                k.add(yazi(ad, 1.25, True, margin_top=8))
+                k.add(self.izgara(l))
+        k.show_all()
+
+    def liste(self, baslik, uygulamalar, bos=""):
+        k = self.sayfa["liste"]
+        self.bosalt(k)
+        k.add(yazi(baslik, 1.3, True))
+        if not uygulamalar:
+            k.add(yazi(bos, wrap=True, soluk=True))
+        a = self.izgara(uygulamalar[:SAYFA])
+        k.add(a)
+        kalan = uygulamalar[SAYFA:]
+        if kalan:
+            d = Gtk.Button(label=_("Daha fazla göster"), halign=Gtk.Align.CENTER)
+
+            def daha(*_x):
+                for u in kalan[:SAYFA]:
+                    a.add(self.kart(u))
+                del kalan[:SAYFA]
+                a.show_all()
+                if not kalan:
+                    d.destroy()
+            d.connect("clicked", daha)
+            k.add(d)
+        k.show_all()
+        self.yigin.get_child_by_name("liste").get_vadjustment().set_value(0)
+        self.git("liste")
+
+    def arama_degisti(self, e):
+        if self.arama_z:
+            GLib.source_remove(self.arama_z)
+
+        def bak():
+            self.arama_z = 0
+            m = e.get_text().strip()
+            if len(m) >= 2:
+                l = self.kat.ara(m)
+                self.liste(_("“{0}” için {1} sonuç").format(m, len(l)), l,
+                           _("Bulunamadı. Başka bir sözcük dene. İndirdiğin bir .deb dosyası varsa çift tıklayarak kurabilirsin."))
+            elif not m and self.yigin.get_visible_child_name() == "liste":
+                self.git(self.gecmis)
+            return False
+        self.arama_z = GLib.timeout_add(120, bak)
+
+    # --- Ayrıntı
+    def ayrinti(self, u):
+        s = self.yigin.get_visible_child_name()
+        if s != "ayrinti":
+            self.ayrinti_oncesi = s
+        self.acik = u
+        k = self.sayfa["ayrinti"]
+        self.bosalt(k)
+        bas = Gtk.Box(spacing=18)
+        bas.pack_start(self.simge(u, 96), False, False, 0)
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
+        y.add(yazi(u["ad"], 1.7, True, wrap=True))
+        if u["gelistirici"]:
+            y.add(yazi(u["gelistirici"], soluk=True, wrap=True))
+        y.add(yazi(u["ozet"], wrap=True))
+        bas.pack_start(y, True, True, 0)
+        self.sag = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER)
+        bas.pack_end(self.sag, False, False, 0)
+        k.add(bas)
+
+        roz = Gtk.Box(spacing=8)
+        kapali = "proprietary" in u["lisans"].lower()
+        for m in (_("Doğrulanmış geliştirici") if u["dogrulanmis"] else "", (_("Kapalı kaynak") if kapali else _("Açık kaynak")) if u["lisans"] else ""):
+            if m:
+                e = Gtk.Label(label=m)
+                e.get_style_context().add_class("rozet")
+                roz.add(e)
+        k.add(roz)
+
+        # Kaynak: iki depoda da varsa kullanıcı seçer, öneri küçük olan Debian paketi
+        self.kaynaklar = [x for x in ("deb", "flat") if u[x]]
+        self.kaynak = Gtk.ComboBoxText()
+        for x in self.kaynaklar:
+            self.kaynak.append(x, "Debian" if x == "deb" else "Flathub")
+        kur = self.kurulu_kaynak(u)
+        self.kaynak.set_active_id(kur or self.kaynaklar[0])
+        self.kaynak.connect("changed", lambda *_x: self.dugmeleri_yaz())
+        self.kaynak_yazi = yazi("", soluk=True, wrap=True)
+        s = Gtk.Box(spacing=10)
+        s.pack_start(yazi(_("Kaynak")), False, False, 0)
+        s.pack_start(self.kaynak, False, False, 0)
+        s.pack_start(self.kaynak_yazi, True, True, 0)
+        k.add(s)
+
+        res = json.loads(u["resimler"])
+        if res:
+            serit = Gtk.Box(spacing=10)
+            kay = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, height_request=300)
+            kay.add(serit)
+            k.add(kay)
+            for url in res:
+                self.goruntu(serit, kay, url)
+        k.add(yazi(u["aciklama"] or u["ozet"], wrap=True, selectable=True, can_focus=False, max_width_chars=90))
+        if u["site"].startswith(("https://", "http://")):
+            k.add(Gtk.LinkButton(uri=u["site"], label=_("Web sitesi"), halign=Gtk.Align.START))
+        k.show_all()
+        self.dugmeleri_yaz()
+        self.yigin.get_child_by_name("ayrinti").get_vadjustment().set_value(0)
+        self.git("ayrinti")
+
+    def goruntu(self, serit, kay, url):
+        def is_():
+            y = indir(url)
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(y, 900, 290, True)
+            return pb
+        r = Gtk.Image()
+        serit.add(r)
+
+        def geldi(pb, hata):
+            if not self.acik or r.get_parent() is None:
+                return
+            if hata:
+                r.destroy()
+                if not serit.get_children():
+                    kay.destroy()
+            else:
+                r.set_from_pixbuf(pb)
+        arkada(is_, geldi)
+
+    def flat_adi(self, u):
+        return u["flat"].split("/")[1] if u["flat"] else ""
+
+    def kurulu_kaynak(self, u):
+        if u["flat"] and self.flat_adi(u) in self.flatler:
+            return "flat"
+        return "deb" if u["deb"] and u["deb"] in self.debler else ""
+
+    def dugmeleri_yaz(self):
+        u = self.acik
+        self.bosalt(self.sag)
+        kay = self.kaynak.get_active_id()
+        kurulu = (kay == "flat" and self.flat_adi(u) in self.flatler) or (kay == "deb" and u["deb"] in self.debler)
+        anahtar = (kay, self.flat_adi(u) if kay == "flat" else u["deb"])
+        if anahtar in self.bekleyen:
+            self.sag.add(Gtk.Label(label=self.bekleyen[anahtar]))
+        elif kurulu:
+            a = Gtk.Button(label=_("Aç"))
+            a.get_style_context().add_class("suggested-action")
+            a.connect("clicked", lambda *_x: self.calistir(u, kay))
+            self.sag.add(a)
+            self.sag.add(self.kaldir_dugmesi(u["ad"], *anahtar))
+        else:
+            d = Gtk.Button(label=_("Kur"), width_request=120)
+            d.get_style_context().add_class("suggested-action")
+            d.connect("clicked", lambda *_x: self.ekle("kur", *anahtar, u["ad"], u["flat"]))
+            self.sag.add(d)
+        self.sag.show_all()
+
+        ref = u["flat"]
+
+        def bak():
+            if kay == "deb":
+                v, b, _e = deb_bilgi(u["deb"])
+                return v, b
+            _t, ad, mim, dal = ref.split("/")
+            F = self.flat.F
+            s, inen, _k = self.flat.kurulum().fetch_remote_size_sync("flathub", F.Ref.parse(ref), None)
+            return u["flat_surum"], boyut(inen)
+
+        def yazdir(s, hata):
+            if self.acik is not u or self.kaynak.get_active_id() != kay:
+                return
+            v, b = s or (u["flat_surum"] if kay == "flat" else "", "")
+            self.kaynak_yazi.set_text("  ·  ".join(filter(None, (
+                _("Sürüm {0}").format(v) if v else "", _("{0} indirilecek").format(b) if b and not kurulu else "",
+                (_("Sistemle uyumlu, az yer kaplar") if kay == "deb" else _("En yeni sürüm, ilk kurulumda ortak dosyalar da iner")) if len(self.kaynaklar) > 1 else ""))))
+        self.kaynak_yazi.set_text("")
+        arkada(bak, yazdir)
+
+    def kaldir_dugmesi(self, ad, kay, hedef):
+        d = Gtk.Button(label=_("Kaldır"))
+        d.connect("clicked", lambda *_x: self.kaldir_sor(ad, kay, hedef))
+        return d
+
+    def calistir(self, u, kay):
+        try:
+            if kay == "flat":
+                subprocess.Popen(["flatpak", "run", self.flat_adi(u)], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+            d = deb_ac(u["deb"], u["kimlik"])
+            if d and d.launch([], None):
+                return
+        except (OSError, GLib.Error):
+            pass
+        self.uyar(_("Uygulama açılamadı"), _("Menüden açmayı dene."))
+
+    def uyar(self, baslik, metin):
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.INFO, buttons=Gtk.ButtonsType.NONE, text=baslik,
+                              secondary_text=metin)
+        d.add_button(_("Kapat"), Gtk.ResponseType.CLOSE)
+        d.connect("response", lambda d, _r: d.destroy())
+        d.show()
+
+    def sor(self, baslik, metin, dugme, evet):
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE, text=baslik,
+                              secondary_text=metin)
+        d.add_button(_("Vazgeç"), Gtk.ResponseType.CANCEL)
+        d.add_button(dugme, Gtk.ResponseType.OK)
+
+        def yanit(d, r):
+            d.destroy()
+            if r == Gtk.ResponseType.OK:
+                evet()
+        d.connect("response", yanit)
+        d.show()
+
+    def kaldir_sor(self, ad, kay, hedef):
+        if kay == "flat":
+            self.sor(_("{0} kaldırılsın mı?").format(ad), _("Uygulamanın kendi ayarları ve dosyaları bilgisayarında kalır."), _("Kaldır"),
+                     lambda: self.ekle("kaldir", kay, hedef, ad))
+            return
+
+        def geldi(l, _h):
+            if not l:
+                self.uyar(_("{0} kaldırılamıyor").format(ad), _("Sistem bu pakete ihtiyaç duyuyor."))
+                return
+            ek = [x for x in l if x != hedef]
+            m = _("Bunlar da gidecek: {0}").format(", ".join(ek[:12]) + ("…" if len(ek) > 12 else "")) if ek else _("Kişisel dosyalarına dokunulmaz.")
+            self.sor(_("{0} kaldırılsın mı?").format(ad), m, _("Kaldır"), lambda: self.ekle("kaldir", kay, hedef, ad))
+        arkada(lambda: deb_silinecekler(hedef), geldi)
+
+    # --- Kurulu
+    def satir(self, ad, ozet, resim, *dugmeler):
+        s = Gtk.Box(spacing=12, margin=6)
+        s.pack_start(resim, False, False, 0)
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        y.add(yazi(ad, 1.05, True, ellipsize=Pango.EllipsizeMode.END))
+        if ozet:
+            y.add(yazi(ozet, soluk=True, ellipsize=Pango.EllipsizeMode.END))
+        s.pack_start(y, True, True, 0)
+        for d in reversed(dugmeler):
+            d.set_valign(Gtk.Align.CENTER)
+            s.pack_end(d, False, False, 0)
+        return s
+
+    def kurulu_doldur(self):
+        k = self.sayfa["kurulu"]
+        self.bosalt(k)
+        satirlar, gorulen = [], set()
+        for u in self.kat.sor("1"):
+            for kay, h, var in (("flat", self.flat_adi(u), self.flatler), ("deb", u["deb"], self.debler)):
+                if h and h in var and (kay, h) not in gorulen:
+                    gorulen.add((kay, h))
+                    satirlar.append((u, kay, h))
+        for h, r in self.flatler.items():
+            if ("flat", h) not in gorulen:
+                satirlar.append(({"kimlik": h.lower(), "ad": r.get_appdata_name() or h, "ozet": r.get_appdata_summary() or "", "simge": "", "deb": "",
+                                  "flat": f"app/{h}/x86_64/{r.get_branch()}"}, "flat", h))
+        satirlar.sort(key=lambda x: (x[1] == "deb", katalog.sade(x[0]["ad"])))
+        k.add(yazi(_("{0} uygulama kurulu").format(len(satirlar)), 1.3, True))
+        for u, kay, h in satirlar:
+            a = Gtk.Button(label=_("Aç"))
+            a.connect("clicked", lambda *_x, u=u, kay=kay: self.calistir(u, kay))
+            if (kay, h) in self.bekleyen:
+                d = [Gtk.Label(label=self.bekleyen[kay, h])]
+            else:
+                d = [a, self.kaldir_dugmesi(u["ad"], kay, h)]
+            k.add(self.satir(u["ad"], u["ozet"], self.simge(u, 40), *d))
+        k.show_all()
+
+    # --- Güncellemeler: Flathub uygulamaları. Sistem paketleri Güncelleme Yöneticisi'nde
+    def guncel_doldur(self, tara=True):
+        k = self.sayfa["guncel"]
+        self.bosalt(k)
+        g = Gtk.Button(label=_("Aç"))
+        g.connect("clicked", lambda *_x: subprocess.Popen(["guncelleme-yoneticisi"], start_new_session=True))
+        k.add(self.satir(_("Sistem ve Debian uygulamaları"), _("Güncelleme Yöneticisi'nden güncellenir."),
+                         Gtk.Image.new_from_icon_name("system-software-update", Gtk.IconSize.DND), g))
+        bas = Gtk.Box(spacing=12, margin_top=8)
+        e = yazi(_("Flathub uygulamaları"), 1.25, True)
+        bas.pack_start(e, True, True, 0)
+        k.add(bas)
+        durum = yazi(_("Bakılıyor…"), soluk=True, wrap=True)
+        k.add(durum)
+        k.show_all()
+
+        def geldi(l, hata):
+            if durum.get_parent() is None:
+                return
+            if hata:
+                durum.set_text(_("Güncellemelere bakılamadı. İnternet bağlantını kontrol et."))
+                return
+            self.eski_liste = l
+            if ("flat", "*") in self.bekleyen:
+                durum.set_text(self.bekleyen["flat", "*"])
+                return
+            if not l:
+                durum.set_text(_("Hepsi güncel."))
+                return
+            durum.set_text(_("{0} güncelleme var").format(len(l)))
+            d = Gtk.Button(label=_("Hepsini güncelle"))
+            d.get_style_context().add_class("suggested-action")
+            d.connect("clicked", lambda *_x: self.ekle("guncelle", "flat", "*", _("Flathub uygulamaları"), [r.format_ref() for r in l]))
+            bas.pack_end(d, False, False, 0)
+            for r in l:
+                u = self.kat.bir(r.get_name())
+                ad = u["ad"] if u else r.get_appdata_name() or r.get_name()
+                res = self.simge(u, 32) if u else Gtk.Image.new_from_icon_name("package-x-generic", Gtk.IconSize.DND)
+                k.add(self.satir(ad, r.get_name() if not u else u["flat_surum"], res))
+            k.show_all()
+        arkada(self.flat.eskiler, geldi)
+
+    # --- Dışarıdan gelen .flatpakref
+    def ref_sor(self, yol):
+        f = GLib.KeyFile()
+        try:
+            f.load_from_file(yol, GLib.KeyFileFlags.NONE)
+            ad = f.get_string("Flatpak Ref", "Name")
+            url = f.get_string("Flatpak Ref", "Url")
+            with open(yol, "rb") as d:
+                veri = d.read(1_000_000)
+        except (GLib.Error, OSError):
+            self.uyar(_("Dosya okunamadı"), _("Bu geçerli bir .flatpakref dosyası değil."))
+            return
+        u = self.kat.bir(ad)
+        if u and u["flat"] and re.match(r"https://(dl\.)?flathub\.org/", url):
+            self.ayrinti(u)
+            return
+        self.git("kesfet")
+        self.sor(_("{0} kurulsun mu?").format(ad), _("Bu uygulama Flathub dışından geliyor: {0}\nSadece güvendiğin kaynaklardan kur.").format(url), _("Kur"),
+                 lambda: self.ekle("ref", "flat", ad, ad, veri))
+
+    # --- İş kuyruğu: aynı anda tek kurulum
+    def ekle(self, ne, kay, hedef, ad, ek=None):
+        self.bekleyen[kay, hedef] = _("Sırada")
+        self.kuyruk.put((ne, kay, hedef, ad, ek))
+        self.durum_yenile()
+
+    def durum_yenile(self):
+        s = self.yigin.get_visible_child_name()
+        if s == "ayrinti":
+            self.dugmeleri_yaz()
+        elif s == "kurulu":
+            self.kurulu_doldur()
+        elif s == "guncel":
+            self.guncel_doldur()
+
+    def isci(self):
+        while True:
+            ne, kay, hedef, ad, ek = self.kuyruk.get()
+            iptal = Gio.Cancellable() if kay == "flat" else None
+            fiil = {"kur": _("{0} kuruluyor"), "ref": _("{0} kuruluyor"), "kaldir": _("{0} kaldırılıyor"), "guncelle": _("{0} güncelleniyor")}[ne].format(ad)
+            GLib.idle_add(self.is_basladi, (kay, hedef), fiil, iptal)
+            hata = ""
+            try:
+                if kay == "deb":
+                    hata = self.deb_isle(ne, hedef)
+                else:
+                    self.flat_isle(ne, hedef, ek, iptal)
+            except GLib.Error as h:
+                hata = "iptal" if h.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED) or (iptal and iptal.is_cancelled()) else h.message
+            except Exception as h:
+                hata = str(h) or type(h).__name__
+            yeni = (deb_kurulular(), self.flat.kurulular())
+            GLib.idle_add(self.is_bitti, (kay, hedef), ne, ad, hata, yeni)
+
+    def ilerle(self, oran, metin=""):
+        def yaz():
+            self.bant_cubuk.set_fraction(max(0, min(oran, 1)))
+            return False
+        GLib.idle_add(yaz)
+
+    def deb_isle(self, ne, paket):
+        s = subprocess.Popen(["pkexec", YARDIMCI, ne, paket], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, errors="replace")
+        son = []
+        for x in s.stdout:
+            p = x.rstrip().split(":", 3)
+            if p[0] in ("dlstatus", "pmstatus") and len(p) == 4:
+                try:  # İndirme ilk yarı, kurulum ikinci yarı
+                    self.ilerle(float(p[2]) / 200 + (.5 if p[0] == "pmstatus" else 0))
+                except ValueError:
+                    pass
+            elif x.strip():
+                son = (son + [x.rstrip()])[-12:]
+        k = s.wait()
+        return "" if not k else "iptal" if k in (126, 127) else "\n".join(son) or _("Kurulum tamamlanamadı")
+
+    def flat_isle(self, ne, hedef, ek, iptal):
+        def hazirla(t):
+            if ne == "kur":
+                t.add_install("flathub", ek, None)
+            elif ne == "ref":
+                t.add_install_flatpakref(GLib.Bytes.new(ek))
+            elif ne == "guncelle":
+                for r in ek:
+                    t.add_update(r, None, None)
+            else:
+                t.set_include_unused_uninstall_ops(True)
+                t.add_uninstall(self.flatler[hedef].format_ref())
+        self.flat.islem(hazirla, self.ilerle, iptal)
+
+    def is_basladi(self, anahtar, fiil, iptal):
+        self.suren, self.iptal = anahtar, iptal
+        self.bekleyen[anahtar] = fiil
+        self.bant_yazi.set_text(fiil)
+        self.bant_cubuk.set_fraction(0)
+        self.bant_iptal.set_visible(iptal is not None)
+        self.bant.show()
+        self.durum_yenile()
+        return False
+
+    def is_bitti(self, anahtar, ne, ad, hata, yeni):
+        self.suren = self.iptal = None
+        self.bekleyen.pop(anahtar, None)
+        self.debler, self.flatler = yeni
+        self.bant.set_visible(not self.kuyruk.empty())
+        self.durum_yenile()
+        if hata and hata != "iptal":
+            if self.gizli:
+                self.present()
+                self.gizli = False
+            self.uyar(_("{0}: işlem tamamlanamadı").format(ad), hata[-900:])
+        elif self.gizli and not hata:
+            m = {"kaldir": _("{0} kaldırıldı"), "guncelle": _("{0} güncellendi")}.get(ne, _("{0} kuruldu")).format(ad)
+            subprocess.Popen(["notify-send", "-a", _("Yazılım Merkezi"), "-i", "system-software-install", m])
+        if self.gizli and self.kuyruk.empty() and not self.bekleyen:
+            self.destroy()
+        return False
+
+    def kapat(self, *_x):
+        """İş sürüyorsa pencere gizlenir, bitince program kapanır. Boştayken bellekte kalmaz."""
+        if self.bekleyen:
+            self.gizli = True
+            self.hide()
+            return True
+        return False
+
+
+def hedef_coz(arg):
+    a = arg[1:]
+    if not a:
+        return None
+    if a[0] == "--guncellemeler":
+        return ("guncel",)
+    if a[0].startswith(("--uygulama", "--ara", "--details", "--search")):
+        k, _e, v = a[0].partition("=")
+        v = v or (a[1] if len(a) > 1 else "")
+        return ("uygulama" if k in ("--uygulama", "--details") else "ara", v)
+    if a[0].startswith("appstream:"):
+        return ("uygulama", a[0].partition(":")[2].strip("/"))
+    if a[0].endswith(".flatpakref"):
+        return ("ref", Gio.File.new_for_commandline_arg(a[0]).get_path() or "")
+    return None
+
+
+def main():
+    uyg = Gtk.Application(application_id="org.dagitim.YazilimMerkezi", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+
+    def komut(u, k):
+        p = u.get_active_window() or next(iter(u.get_windows()), None) or Merkez(u)
+        p.gizli = False
+        p.present()
+        h = hedef_coz(k.get_arguments())
+        if h:
+            p.istek(*h)
+        return 0
+    uyg.connect("command-line", komut)
+    return uyg.run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

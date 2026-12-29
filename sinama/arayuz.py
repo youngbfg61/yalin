@@ -95,7 +95,7 @@ def hepsi():
     for ad, govde in {
         "pkexec": f'printf "{apt}\\n"; sleep 0.3; exit ${{SAHTE_KOD:-0}}',
         **{x: "exit 0" for x in ("xfce4-session-logout", "xfce4-keyboard-settings", "menulibre", "calamares-install-debian",
-                                "timeshift-launcher", "timeshift-gtk", "wineboot", "nmcli", "gnome-software", "nm-connection-editor", "system-config-printer",
+                                "timeshift-launcher", "timeshift-gtk", "wineboot", "nmcli", "yazilim-merkezi", "nm-connection-editor", "system-config-printer",
                                 "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver")},
     }.items():
         with open(f"{t}/{ad}", "w", encoding="utf-8") as f:
@@ -121,7 +121,8 @@ def hepsi():
         f.write(b"MZ" + b"\0" * 200)
     B, L = "/usr/bin/", "/usr/lib/dagitim/"
     isler = [(B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
-             (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "exe-ac", exe, "+wine"), (B + "exe-ac", "+wine"), (B + "baslarken",)]
+             (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "exe-ac", exe, "+wine"), (B + "exe-ac", "+wine"), (B + "baslarken",),
+             (B + "hakkinda",), (B + "yazilim-merkezi",), (B + "yazilim-merkezi", "--uygulama=org.gimp.GIMP"), (B + "yazilim-merkezi", "--ara=timeshift")]
     def bir(dil, kod, i):
         ev = tempfile.mkdtemp()
         w = i[-1] == "+wine"
@@ -152,7 +153,7 @@ def hepsi():
         f.seek(0)
         hepsi_ = f.read()
     for gerekli in ("yardimci deb ", "yardimci yukle", "yardimci denetle", "yardimci dil ", "yardimci saat-dilimi", "yardimci canli-dil",
-                    *(("yardimci wine", "wine /", "wine uninstaller", "wine winecfg", "gnome-software --details", "timeshift-launcher")
+                    *(("yardimci wine", "wine /", "wine uninstaller", "wine winecfg", "yazilim-merkezi --uygulama", "yardimci kur ", "yardimci kaldir ", "timeshift-launcher")
                       if os.path.exists("/usr/bin/exe-ac") else ())):
         if gerekli not in hepsi_:
             print("HİÇ ÇALIŞMADI:", gerekli)

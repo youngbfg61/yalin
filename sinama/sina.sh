@@ -106,6 +106,6 @@ y clear; t ret; y "wget 10.0.2.2:8000/deneme64.exe 10.0.2.2:8000/deneme32.exe"; 
 y "xdg-open deneme64.exe"; t ret; sleep 8; g 20-exe-sor; t tab tab ret; sleep 15; g 21-exe-hazirlik; sleep 60; g 22-exe
 t ret; sleep 3; t ret; sleep 4; y "wine deneme32.exe"; t ret; sleep 15; g 23-exe32; t ret; sleep 3
 echo "== Yazılım merkezi"
-t ctrl-c; y "gnome-software --mode overview"; t ret; sleep 90; g 24-yazilim
+t ctrl-c; y "yazilim-merkezi"; t ret; sleep 90; g 24-yazilim
 kapat 15; kill "$SUNUCU"
 exit $HATA

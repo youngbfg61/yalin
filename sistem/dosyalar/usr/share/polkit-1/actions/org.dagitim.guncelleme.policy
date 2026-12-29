@@ -83,4 +83,22 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/dagitim/guncelle-yardimci</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">wine</annotate>
   </action>
+  <action id="org.dagitim.guncelleme.kur">
+    <description>Install an app</description>
+    <description xml:lang="tr">Uygulama kur</description>
+    <message>Enter your password to install the app</message>
+    <message xml:lang="tr">Uygulamayı kurmak için parolanı gir</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/dagitim/guncelle-yardimci</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">kur</annotate>
+  </action>
+  <action id="org.dagitim.guncelleme.kaldir">
+    <description>Remove an app</description>
+    <description xml:lang="tr">Uygulama kaldır</description>
+    <message>Enter your password to remove the app</message>
+    <message xml:lang="tr">Uygulamayı kaldırmak için parolanı gir</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/dagitim/guncelle-yardimci</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">kaldir</annotate>
+  </action>
 </policyconfig>

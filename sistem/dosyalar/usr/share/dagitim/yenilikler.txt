@@ -1,6 +1,4 @@
-Artık her sürümün bir adı var. İlki Çınar.
-Yeni duvar kağıtları: Çınar ve Boğaz. Çınar'ın kendi teması da var.
-Yeni yazı tipleri: ekranda Inter, uçbirimde JetBrains Mono.
-2 GB bellekli bilgisayarlarda daha rahat: gereksiz parçalar açılmıyor, sıkıştırılmış bellek iki katına çıktı.
-Takılan bir program bilgisayarın kapanmasını artık uzun süre bekletmiyor.
-Kendi seçtiğin duvar kağıdına ve yazı tipine dokunulmadı. Eskileri Görünüm uygulamasında duruyor.
+Yepyeni Yazılım Merkezi: Debian ve Flathub uygulamaları tek listede, yazar yazmaz arar, kapatınca bellekte kalmaz.
+Flathub uygulamaları da artık tek düğmeyle güncellenir (Yazılım Merkezi > Güncellemeler).
+Yalın Hakkında: sürüm, bilgisayarının özeti ve yenilikler tek pencerede.
+Daha hızlı: açılış menüsü daha kısa bekler, masaüstü ve menüler daha çabuk gelir, eski disklerde takılma azalır.

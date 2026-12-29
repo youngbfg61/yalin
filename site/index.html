@@ -54,7 +54,7 @@ h1{font-size:clamp(40px,6.6vw,72px);line-height:1.02;font-weight:800;letter-spac
 <section class="kahraman" id="ust">
   <img class="sahne" id="sahne" src="img/d-cinar.webp" alt="">
   <div class="ic">
-    <nav aria-label="Ana menü"><a class="m" href="#ust"><img src="img/logo.svg" alt="">Yalın</a><a href="#icinde">İçindekiler</a><a href="#kurulum">Kurulum</a><a href="#destek">Güncelleme</a><a href="#sorular">Sorular</a></nav>
+    <nav aria-label="Ana menü"><a class="m" href="#ust"><img src="img/logo.svg" alt="">Yalın</a><a href="#icinde">İçindekiler</a><a href="#kurulum">Kurulum</a><a href="#destek">Güncelleme</a><a href="#hakkinda">Hakkında</a><a href="#sorular">Sorular</a></nav>
     <header>
       <h1>Sade ve Türkçe bir Linux masaüstü</h1>
       <p>Debian 13 üzerine kurulu. USB'den aç ve dene, beğenirsen diske kur.</p>
@@ -147,6 +147,10 @@ details{border-bottom:1px solid var(--cizgi)}summary{cursor:pointer;font-weight:
 .sss{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(20px,5vw,72px)}@media(max-width:820px){.sss{grid-template-columns:minmax(0,1fr)}}
 footer{background:var(--derin);color:#dbe4e1;padding:40px max(5vw,16px)}footer .ic{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center}footer img{width:44px}footer p{font-size:15px;max-width:74ch}
 </style>
+<section class="band" id="hakkinda"><div class="ic sss"><h2>Yalın hakkında</h2><div>
+  <p>Yalın'ı <strong>youngbfg61</strong> geliştiriyor. Para kazanmak için değil, kendi Linux'unu yapma hayaliyle başladı. Türkçe, sade ve eski bilgisayarda da çalışan bir masaüstü olsun istiyor.</p>
+  <p style="margin-top:14px">Kodu açık, GPL-3.0 lisanslı. Reklam ve ücret yok. <a href="https://github.com/youngbfg61/yalin">Kaynak koduna GitHub'dan bakabilirsin.</a></p>
+</div></div></section>
 <section class="band" id="sorular"><div class="ic sss"><h2>Sık sorulanlar</h2><div id="sss"></div></div></section>
 <footer><div class="ic"><img src="img/logo.svg" alt="Yalın"><p>Yalın bağımsız bir projedir. Debian tabanlıdır ama resmi bir Debian ürünü değildir. Debian, Software in the Public Interest'in; LibreOffice, Firefox ve NVIDIA kendi sahiplerinin markasıdır.</p></div></footer>
 
@@ -171,7 +175,7 @@ $("sec").addEventListener("click", e => { const b = e.target.closest("button"); 
 uygula();
 $("liste").innerHTML = [
  ["İnternet ve ofis","Firefox, LibreOffice Writer, Calc ve Impress. Türkçe arayüz ve yazım denetimi."],
- ["Uygulama kurma","Yazılım merkezinde Spotify, Discord, Steam gibi binlerce uygulama var. Ara ve kur ya da indirdiğin .deb dosyasına çift tıkla."],
+ ["Uygulama kurma","Yazılım Merkezi'nde Spotify, Discord, Steam gibi binlerce uygulama var. Ara ve kur ya da indirdiğin .deb dosyasına çift tıkla."],
  ["Windows uygulamaları",".exe dosyasına çift tıkla. Birçok program ve oyun Wine ile çalışır, hepsi değil."],
  ["Görünüm","Altı renk, koyu mod, on dört özgün duvar kağıdı ve dört menü stili. Panel, yazı ve pencere ayarları aynı uygulamada."],
  ["Bağlantı","Kablolu ağ, Wi-Fi, Bluetooth. Yazıcı ve tarayıcı desteği, yaygın sürücülerle."],

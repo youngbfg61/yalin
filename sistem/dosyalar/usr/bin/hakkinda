@@ -1,0 +1,129 @@
+#!/usr/bin/python3
+"""Yalın Hakkında: sürüm, bilgisayarın özeti, yenilikler, lisans."""
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+from ceviri import _  # noqa: E402
+
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
+
+
+def oku(yol):
+    try:
+        with open(yol, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def anahtarlar(yol):
+    return dict(re.findall(r'^(\w+)="?(.*?)"?$', oku(yol), re.M))
+
+
+def model():
+    d = "/sys/class/dmi/id/"
+    a, b = oku(d + "sys_vendor").strip(), oku(d + ("product_version" if "lenovo" in oku(d + "sys_vendor").lower() else "product_name")).strip()
+    bos = ("to be filled", "system product", "system manufacturer", "default string", "o.e.m")
+    a, b = ("" if any(x in s.lower() for x in bos) else s for s in (a, b))
+    return b if b.lower().startswith(a.lower()) else f"{a} {b}".strip()
+
+
+def ekran_karti():
+    try:
+        s = subprocess.run(["lspci"], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout
+    except OSError:
+        return ""
+    l = re.findall(r"^\S+ (?:VGA compatible controller|3D controller|Display controller): (.+?)(?: \(rev.*)?$", s, re.M)
+    return "\n".join(re.sub(r" (Corporation|Inc\.|Co\., Ltd\.)|Advanced Micro Devices, |\[AMD/ATI\] ", "", x) for x in l)
+
+
+B = anahtarlar("/usr/share/dagitim/surum")
+bellek = re.search(r"MemTotal:\s+(\d+)", oku("/proc/meminfo"))
+islemci = re.search(r"^model name\s*:\s*(.+)$", oku("/proc/cpuinfo"), re.M)
+disk = shutil.disk_usage("/")
+SURUM = f"{B['AD']} {B['SURUM']} {B.get('SURUM_ADI', '')}".strip()
+BILGI = [x for x in (
+    (_("Bilgisayar"), model()),
+    (_("İşlemci"), re.sub(r"\((R|TM)\)|\s+(CPU|Processor)(?=\s|$)|@.*", "", islemci[1]).strip() if islemci else ""),
+    (_("Bellek"), _("{0} GB").format(max(1, round(int(bellek[1]) / 1048576))) if bellek else ""),
+    (_("Ekran kartı"), ekran_karti()),
+    (_("Disk"), _("{0} boş, toplam {1}").format(GLib.format_size(disk.free), GLib.format_size(disk.total))),
+    (_("Temel"), f"Debian {oku('/etc/debian_version').strip()}"),
+    (_("Çekirdek"), f"Linux {platform.release()}"),
+) if x[1]]
+
+
+def yazi(metin, olcek=1.0, kalin=False, soluk=False, **k):
+    e = Gtk.Label(label=metin, wrap=True, **k)
+    n = Pango.AttrList()
+    n.insert(Pango.attr_scale_new(olcek))
+    if kalin:
+        n.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+    e.set_attributes(n)
+    if soluk:
+        e.get_style_context().add_class("dim-label")
+    return e
+
+
+def ac(*k):
+    try:
+        subprocess.Popen(k, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+p = Gtk.Window(title=_("{0} Hakkında").format(B["AD"]), window_position=Gtk.WindowPosition.CENTER)
+p.set_icon_from_file("/usr/share/dagitim/logo.svg")
+p.set_default_size(560, 0)
+p.set_resizable(False)
+dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=24)
+p.add(dis)
+dis.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size("/usr/share/dagitim/logo.svg", 88, 88)))
+dis.add(yazi(SURUM, 1.7, True, margin_top=8))
+dis.add(yazi(_("Debian üzerine kurulu, sade ve Türkçe bir masaüstü"), soluk=True))
+dis.add(yazi(_("Yapan: {0}").format(B.get("YAPAN", ""))))
+
+t = Gtk.Grid(column_spacing=18, row_spacing=7, margin_top=16, margin_bottom=16, halign=Gtk.Align.CENTER)
+for i, (ad, deger) in enumerate(BILGI):
+    t.attach(yazi(ad, soluk=True, xalign=1, valign=Gtk.Align.START), 0, i, 1, 1)
+    t.attach(yazi(deger, xalign=0, selectable=True, can_focus=False, max_width_chars=44), 1, i, 1, 1)
+dis.add(t)
+
+s = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+kopya = Gtk.Button(label=_("Bilgileri kopyala"))
+
+
+def kopyala(d):
+    c = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    c.set_text("\n".join([SURUM, *(f"{a}: {b}" for a, b in BILGI)]), -1)
+    c.store()
+    d.set_label(_("Kopyalandı"))
+
+
+kopya.connect("clicked", kopyala)
+yeni = Gtk.Button(label=_("Yenilikler"))
+yeni.connect("clicked", lambda *_x: ac("guncelleme-yoneticisi", "--yenilikler"))
+donanim = Gtk.Button(label=_("Donanım ayrıntıları"))
+donanim.connect("clicked", lambda *_x: ac("hardinfo2" if shutil.which("hardinfo2") else "hardinfo"))
+for d in (yeni, donanim, kopya):
+    if d is not donanim or shutil.which("hardinfo2") or shutil.which("hardinfo"):
+        s.add(d)
+dis.add(s)
+alt = Gtk.Box(spacing=4, halign=Gtk.Align.CENTER, margin_top=6)
+alt.add(Gtk.LinkButton(uri=B.get("SITE", ""), label=_("Web sitesi")))
+alt.add(Gtk.LinkButton(uri="https://www.gnu.org/licenses/gpl-3.0.html", label=_("Lisans: GPL-3.0")))
+dis.add(alt)
+p.connect("destroy", Gtk.main_quit)
+p.connect("key-press-event", lambda _w, o: o.keyval == Gdk.KEY_Escape and p.close())
+p.show_all()
+kopya.grab_focus()
+Gtk.main()

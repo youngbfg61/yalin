@@ -48,12 +48,12 @@ def olc(taban):
     m.resim("o2-writer")
     m.calistir("free -m; swapon --show; cat /proc/pressure/memory")
     kontrol("Firefox ve Writer açık", not m.calistir("pgrep soffice.bin && pgrep firefox | head -1")[0])
-    m.calistir("(gnome-software >/dev/null 2>&1 &) ; sleep 60", "genc", 90)
+    m.calistir("(yazilim-merkezi >/dev/null 2>&1 &) ; sleep 60", "genc", 90)
     m.resim("o3-merkez")
-    m.calistir("free -m; ps -eo pss,args --sort=-pss | cut -c1-100 | grep -iE 'software|packagekit' | head -5")
+    m.calistir("free -m; ps -eo pss,args --sort=-pss | cut -c1-100 | grep -iE 'software|packagekit|yazilim' | head -5")
     m.bas("alt+f4")
     time.sleep(20)
-    m.calistir("echo KAPANINCA; ps -eo pss,etimes,args --sort=-pss | cut -c1-100 | grep -iE 'software|packagekit' | head -5")
+    m.calistir("echo KAPANINCA; ps -eo pss,etimes,args --sort=-pss | cut -c1-100 | grep -iE 'software|packagekit|yazilim' | head -5")
     # Zorla: 12 ağır sekme daha
     m.calistir("for s in https://www.ntv.com.tr https://www.trthaber.com https://www.hurriyet.com.tr https://www.sahibinden.com https://www.trendyol.com "
                "https://www.youtube.com https://github.com https://www.hepsiburada.com https://www.bbc.com/turkce https://www.openstreetmap.org "
@@ -67,6 +67,111 @@ def olc(taban):
     m.calistir("timeout 30 thunar >/dev/null 2>&1 & sleep 5", "genc")
     m.resim("o5-dosyalar")
     print("yanıt süresi", round(time.time() - b, 1))
+    m.kapat()
+
+
+ERIS = r'''import sys,time
+import gi
+gi.require_version("Atspi","2.0")
+from gi.repository import Atspi
+def gez(n,d=0):
+    yield n
+    if d<40:
+        for i in range(n.get_child_count()):
+            c=n.get_child_at_index(i)
+            if c: yield from gez(c,d+1)
+for _ in range(int(sys.argv[2]) if len(sys.argv)>2 else 20):
+    m=Atspi.get_desktop(0)
+    for i in range(m.get_child_count()):
+        a=m.get_child_at_index(i)
+        if not a: continue
+        try:
+            pencere=[a.get_child_at_index(j) for j in range(a.get_child_count())]
+            for n in (x for w in reversed(pencere) if w for x in gez(w)):
+                if n.get_name()==sys.argv[1] and n.get_role_name() in ("push button","button","radio button","toggle button") and n.get_state_set().contains(Atspi.StateType.SHOWING):
+                    n.do_action(0); print("basıldı", a.get_name()); sys.exit(0)
+        except Exception as h: print(h)
+    time.sleep(1)
+sys.exit(1)
+'''
+
+
+def merkez(taban):
+    """1.3'ten yeni sürüme geç, yeni Yazılım Merkezi ile gerçek uygulama kur, aç, kaldır; hızı ve belleği eskisiyle karşılaştır."""
+    surum = os.environ["SURUM"]
+    acil = ("t0=$(date +%s%N); {0} >/dev/null 2>&1 & for i in $(seq 600); do xdotool search --onlyvisible --name '{1}' >/dev/null 2>&1 && break; sleep .05; done; "
+            "echo $(( ($(date +%s%N)-t0)/1000000 )) ms; sleep {2}; ps -eo pss,args --sort=-pss | grep -iE '[g]nome-software|[y]azilim-merkezi|[p]ackagekitd' | cut -c1-90")
+    m = Makine(taban, 2048)
+    m.hazir_bekle()
+    m.calistir("curl -sSf -o /tmp/eski.deb http://10.0.2.2:8000/onceki/eski.deb; apt-get -qq -o DPkg::Lock::Timeout=300 update; "
+               "DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/eski.deb xdotool gir1.2-atspi-2.0 2>&1 | tail -2", sure=900)
+    m.kapat()
+    m = Makine(taban, 2048)
+    giris(m, 60)
+    m.bas("alt+f4")
+    m.calistir("systemd-analyze | head -1; . /usr/share/dagitim/surum; echo $SURUM")
+    m.calistir(acil.format("gnome-software", "Yazılımlar", 60), "genc", 120)
+    m.calistir("pkill gnome-software; sleep 1; " + acil.format("gorunum", "Görünüm", 1) + "; pkill -f '[b]in/gorunum'", "genc")
+    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
+               "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -8", sure=1200)
+    kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == surum)
+    m.kapat()
+
+    m = Makine(taban, 2048)
+    giris(m, 60)
+    m.bas("alt+f4")
+    m.calistir("systemd-analyze | head -1; free -m | head -2")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.calistir(acil.format("gorunum", "Görünüm", 1) + "; pkill -f '[b]in/gorunum'", "genc")
+    m.calistir(acil.format("yazilim-merkezi", "Yazılım Merkezi", 45), "genc", 120)
+    m.resim("m1-kesfet")
+    m.calistir("sqlite3 -version >/dev/null 2>&1; python3 -c \"import sqlite3;b=sqlite3.connect('/home/genc/.cache/dagitim/katalog.db');print(b.execute('select count(*),sum(deb!=\\'\\'),sum(flat!=\\'\\'),sum(simge!=\\'\\') from uyg').fetchone(),b.execute('select * from bilgi where ad=\\'hata\\'').fetchone())\"")
+    n = oku(m, "python3 -c \"import sqlite3;b=sqlite3.connect('/home/genc/.cache/dagitim/katalog.db');print(b.execute('select count(*) from uyg where flat>1 or length(flat)>0').fetchone()[0])\"")
+    kontrol(f"Flathub listesi geldi ({n})", n.isdigit() and int(n) > 1000)
+    m.calistir("pkill -f '[b]in/yazilim-merkezi'; sleep 2; pgrep -af '[y]azilim-merkezi'", "genc")
+    m.calistir("cat > /usr/local/bin/bas <<'S'\n" + "python3 /usr/local/share/eris.py \"$@\"\nS\nchmod +x /usr/local/bin/bas; cat > /usr/local/share/eris.py <<'S'\n" + ERIS + "S\n"
+               "printf '#!/bin/sh\\nyazilim-merkezi --uygulama=org.gnome.Mines\\n' > /usr/local/bin/ma; printf '#!/bin/sh\\nyazilim-merkezi --uygulama=com.github.tchx84.Flatseal\\n' > /usr/local/bin/mb; chmod +x /usr/local/bin/m?")
+    m.calistir("gsettings set org.gnome.desktop.interface toolkit-accessibility true", "genc")
+    m.bas("ctrl+alt+t")
+    time.sleep(5)
+    # Debian paketi
+    m.yaz("setsid ma\n")
+    time.sleep(12)
+    m.resim("m2-ayrinti")
+    kontrol("Kur düğmesine basıldı (Debian)", not m.calistir("bas Kur", "genc")[0])
+    time.sleep(5)
+    m.resim("m3-parola")
+    m.yaz("deneme1\n")
+    m.calistir("for i in $(seq 90); do dpkg-query -W gnome-mines >/dev/null 2>&1 && ! pgrep -x apt-get >/dev/null && break; sleep 2; done; sleep 4", sure=240)
+    m.resim("m4-kuruldu")
+    kontrol("Debian uygulaması kuruldu", "ii" in oku(m, "dpkg-query -W -f '${db:Status-Abbrev}' gnome-mines"))
+    kontrol("Aç düğmesi çalıştı", not m.calistir("bas Aç && sleep 6 && pgrep -a gnome-mines", "genc")[0])
+    m.calistir("pkill gnome-mines; sleep 1; bas Kaldır; sleep 4", "genc")
+    m.resim("m5-kaldir")
+    m.calistir("bas Kaldır; sleep 4", "genc")
+    m.resim("m5b-kaldir")
+    m.yaz("deneme1\n")
+    time.sleep(25)
+    # Flathub
+    m.calistir("(DISPLAY=:0 mb >/dev/null 2>&1 &); sleep 8", "genc")
+    m.resim("m6-flathub")
+    kontrol("Kur düğmesine basıldı (Flathub)", not m.calistir("bas Kur", "genc")[0])
+    time.sleep(15)
+    m.resim("m7-iniyor")
+    m.calistir("for i in $(seq 150); do flatpak info com.github.tchx84.Flatseal >/dev/null 2>&1 && break; sleep 3; done; sleep 6", "genc", 500)
+    m.resim("m8-kuruldu")
+    kontrol("Flathub uygulaması kuruldu", "Flatseal" in oku(m, "flatpak list --app"))
+    kontrol("Flathub uygulaması açıldı", not m.calistir("bas Aç && sleep 15 && flatpak ps | grep Flatseal", "genc")[0])
+    m.resim("m9-acildi")
+    m.calistir("flatpak kill com.github.tchx84.Flatseal; bas Kurulu; sleep 4", "genc")
+    m.resim("m10-kurulu")
+    m.calistir("bas Güncellemeler; sleep 12", "genc")
+    m.resim("m11-guncel")
+    kontrol("Debian uygulaması kaldırıldı", "ii" not in oku(m, "dpkg-query -W -f '${db:Status-Abbrev}' gnome-mines 2>/dev/null"))
+    kontrol("Sistemi bozacak kaldırma reddediliyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci kaldir xfwm4")[0] == 3)
+    kontrol("Geçersiz ad reddediliyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci kur -- '-o=x'; /usr/lib/dagitim/guncelle-yardimci kur './a.deb'")[0] == 2)
+    m.calistir("xdotool search --onlyvisible --name 'Yazılım Merkezi' windowclose; sleep 3; echo KAPANINCA; pgrep -af '[y]azilim-merkezi'; (hakkinda >/dev/null 2>&1 &); sleep 4", "genc")
+    m.resim("m12-hakkinda")
     m.kapat()
 
 

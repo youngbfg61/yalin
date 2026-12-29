@@ -15,6 +15,19 @@ case "${1:-}" in
         exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
             --with-new-pkgs upgrade ;;
+    kur|kaldir)
+        # Yazılım Merkezi. Sadece depodaki bir paketin adı kabul edilir
+        P=${2:-}
+        printf '%s' "$P" | grep -Eqx '[a-z0-9][a-z0-9+.-]+' || { echo "Geçersiz paket adı" >&2; exit 2; }
+        if [ "$1" = kur ]; then
+            exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 --no-remove \
+                -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install "$P"
+        fi
+        # Masaüstünü ya da ağı götürecek bir kaldırma yapılmaz
+        if apt-get -s remove "$P" | grep -Eq '^Remv (__KOD__-temel|xfce4-panel|xfce4-session|xfwm4|xfdesktop4|thunar|lightdm|network-manager|sudo|pkexec|xserver-xorg-core|linux-image-amd64|grub-efi-amd64-signed|shim-signed|python3) '; then
+            echo "Bu paket kaldırılırsa sistem çalışmaz, kaldırılmadı." >&2; exit 3
+        fi
+        exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 remove "$P" ;;
     deb)
         # Dosyayı root'un klasörüne kopyala ki kurulum sırasında değiştirilemesin
         case "${2:-}" in /*.deb) ;; *) echo "Tam yolu verilmiş bir .deb gerekli" >&2; exit 2 ;; esac
@@ -107,5 +120,5 @@ S
         "$0" klavye "${3:-us}"
         "$0" dil "${2:-}"
         systemctl restart lightdm.service ;;
-    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wine|deb DOSYA" >&2; exit 2 ;;
+    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wine|deb DOSYA|kur PAKET|kaldir PAKET" >&2; exit 2 ;;
 esac

@@ -23,6 +23,8 @@ for d in blueman print-applet; do
     a=/etc/xdg/autostart/$d.desktop
     dpkg-divert --package __KOD__-temel --rename --divert "$a.asil" --add "$a" >/dev/null
 done
+# 1.4: ölçüm aracının açılışta beklenen servisi gereksiz (Donanım Bilgisi onsuz da çalışır)
+if [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt 1.4; then systemctl disable hardinfo2.service 2>/dev/null || true; fi
 # Bellek ayarları yeniden başlatmadan da geçerli olsun
 if [ -d /run/systemd/system ]; then sysctl -q -p /etc/sysctl.d/90-dagitim.conf || true; fi
 # Uygulama menüsü ve dosya türleri

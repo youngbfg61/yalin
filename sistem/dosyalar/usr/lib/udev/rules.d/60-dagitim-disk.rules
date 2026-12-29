@@ -1,0 +1,2 @@
+# Dönen diskte (HDD) bfq: arkada kopyalama sürerken masaüstü takılmasın. SSD'de çekirdeğin varsayılanı zaten hızlı
+ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"

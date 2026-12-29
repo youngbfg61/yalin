@@ -89,14 +89,14 @@ adim("preferences-desktop-theme", _("Görünüm"), _("Rengi, koyu modu, duvar ka
 adim("printer", _("Yazıcı"), _("Ağdaki ve USB'deki yazıcılar çoğunlukla kendiliğinden bulunur."), _("Yazıcılar"), "system-config-printer")
 adim("system-software-update", _("Güncellemeler"), _("Güvenlik güncellemeleri kendiliğinden gelir. Kalanı buradan kur."),
      _("Aç"), "guncelleme-yoneticisi")
-if shutil.which("gnome-software"):
+if shutil.which("yazilim-merkezi"):
     y = adim("system-software-install", _("Uygulamalar"),
              _("Sık kullanılanlar. Yazılım merkezinde açılır, ilk açılışta liste inerken biraz bekletebilir."), None)
     a = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=3,
                     column_spacing=6, row_spacing=6, margin_top=6, homogeneous=True)
     for ad, kod in UYGULAMALAR:
         d = Gtk.Button(label=ad)
-        d.connect("clicked", lambda _w, k=kod: calistir("gnome-software", f"--details={k}"))
+        d.connect("clicked", lambda _w, k=kod: calistir("yazilim-merkezi", f"--uygulama={k}"))
         a.add(d)
     y.add(a)
 adim("exe-ac", _("Windows programları"), _(".exe dosyaları için destek. Birçok program çalışır, hepsi değil."), _("Aç"), "exe-ac")

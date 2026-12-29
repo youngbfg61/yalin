@@ -19,7 +19,7 @@ KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
 YAZI = "Inter 10"
 ILK_DUVAR = "cinar"  # Kullanıcı seçene kadar gelen duvar kağıdı
-GORUNUM_SURUMU = "1.3"
+GORUNUM_SURUMU = "1.4"
 # (kanal, özellik): (tür, varsayılan)
 VARSAYILAN = {
     ("xsettings", "/Xft/DPI"): ("int", 96),
@@ -47,7 +47,18 @@ def komut(*a):
         return subprocess.CompletedProcess(a, 127, "", "")
 
 
+KANALLAR = {}  # Okunan ayarlar: her özellik için ayrı komut çalıştırmak pencereyi geç açar
+
+
+def kanal_oku(kanal):
+    if kanal not in KANALLAR:
+        s = komut("xfconf-query", "-c", kanal, "-l", "-v").stdout
+        KANALLAR[kanal] = {m[1]: m[2] for m in re.finditer(r"^(/\S+) *(.*)$", s, re.M)}
+    return KANALLAR[kanal]
+
+
 def yaz(kanal, ozellik, tur, deger):
+    KANALLAR.pop(kanal, None)
     if tur == "bool":
         deger = "true" if deger else "false"
     komut("xfconf-query", "-c", kanal, "-p", ozellik, "-n", "-t", tur, "-s", str(deger))
@@ -55,10 +66,9 @@ def yaz(kanal, ozellik, tur, deger):
 
 def oku(kanal, ozellik):
     tur, v = VARSAYILAN[kanal, ozellik]
-    s = komut("xfconf-query", "-c", kanal, "-p", ozellik)
-    if s.returncode:
+    s = kanal_oku(kanal).get(ozellik)
+    if s is None:
         return v
-    s = s.stdout.strip()
     try:
         return s == "true" if tur == "bool" else int(s) if tur in ("int", "uint") else s
     except ValueError:
@@ -124,10 +134,22 @@ def yeni_gorunum():
     isaret = os.path.join(AYAR, "dagitim-gorunum")
     try:
         with open(isaret, encoding="utf-8") as f:
-            if f.read().strip() == GORUNUM_SURUMU:
-                return
+            onceki = f.read().strip()
     except OSError:
-        pass
+        onceki = ""
+    if onceki == GORUNUM_SURUMU:
+        return
+    if not onceki:
+        yeni_yazi_ve_duvar()
+    # 1.4: 4 GB ve altında pencere animasyonları kapalı gelir, menüler beklemeden açılır (İnce ayar'dan açılır)
+    if os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") < 4.3e9:
+        ayarla("xsettings", "/Gtk/EnableAnimations", False)
+    os.makedirs(AYAR, exist_ok=True)
+    with open(isaret, "w", encoding="utf-8") as f:
+        f.write(GORUNUM_SURUMU)
+
+
+def yeni_yazi_ve_duvar():
     degisim = [("xsettings", "/Gtk/FontName", "DejaVu Sans 10", YAZI),
                ("xsettings", "/Gtk/MonospaceFontName", "DejaVu Sans Mono 10", "JetBrains Mono 10"),
                ("xfwm4", "/general/title_font", "DejaVu Sans Bold 9", VARSAYILAN["xfwm4", "/general/title_font"][1])]
@@ -142,9 +164,6 @@ def yeni_gorunum():
         if secili_duvar() == (f"{DUVAR}/orman{ek}.png", 5) and simdiki_tema() == ("orman", bool(ek)):
             duvar_uygula(f"{DUVAR}/{ILK_DUVAR}{ek}.png")
             break
-    os.makedirs(AYAR, exist_ok=True)
-    with open(isaret, "w", encoding="utf-8") as f:
-        f.write(GORUNUM_SURUMU)
 
 
 def menu_yolu():

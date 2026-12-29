@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Software Center
+Name[tr]=Yazılım Merkezi
+Comment=Find, install and remove apps
+Comment[tr]=Uygulama bul, kur ve kaldır
+Exec=yazilim-merkezi %U
+Icon=system-software-install
+StartupWMClass=yazilim-merkezi
+StartupNotify=true
+Keywords=software;store;install;flathub;app;yazılım;mağaza;uygulama;kur;indir;program;
+Categories=System;Settings;PackageManager;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+MimeType=application/vnd.flatpak.ref;x-scheme-handler/appstream;

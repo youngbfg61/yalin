@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: [olc, guncelle]
+        senaryo: [olc, guncelle, merkez]
     steps:
       - uses: actions/checkout@v5
       - run: sudo mkdir -p /mnt/taban; sudo chown "$USER" /mnt/taban
@@ -51,7 +51,9 @@ jobs:
           path: /mnt/taban
           key: taban-${{ env.TABAN }}-${{ hashFiles('sinama/taban.py') }}
           fail-on-cache-miss: true
-      - run: |
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf imagemagick >/dev/null
           # Yeni sürümü geçici anahtarla imzalanmış bir depoya koy, makine 10.0.2.2 üzerinden görür
@@ -60,6 +62,7 @@ jobs:
           gpg --export > sistem/anahtar/depo.gpg
           mkdir /tmp/depo; bash sistem/paket-yap.sh /tmp/depo; bash sistem/depo-yap.sh /tmp/depo
           cp sistem/anahtar/depo.gpg /tmp/depo/anahtar.gpg
+          mkdir /tmp/depo/onceki; gh release download v1.3 -p '*.deb' -O /tmp/depo/onceki/eski.deb
           python3 -m http.server 8000 -d /tmp/depo >/dev/null 2>&1 &
           . ./ayarlar.conf
           sudo SURUM="$SURUM" SURUM_ADI="$SURUM_ADI" python3 sinama/senaryo.py ${{ matrix.senaryo }} /mnt/taban/disk.qcow2
