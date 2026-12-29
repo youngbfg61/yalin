@@ -1,11 +1,11 @@
 name: Yayınla
-# Elle çalıştırılır. Her zaman: web sitesi + güncelleme deposu.
-# "Yeni sürüm" işaretlenirse önce son üretilen ISO, ayarlar.conf'taki sürümle Releases sayfasına konur.
+# Elle çalıştırılır: web sitesi + güncelleme deposu. ayarlar.conf'taki sürüm ilk kez yayınlanıyorsa
+# Releases sayfasına notlarıyla eklenir. ISO gerekmez: kurulu sistemler Güncelleme Yöneticisi'nden alır.
 on:
   workflow_dispatch:
     inputs:
-      surum:
-        description: "Yeni sürümün ISO'sunu da yayınla"
+      iso:
+        description: "Son üretilen ISO'yu da sürüme ekle (çoğu sürümde gerekmez)"
         type: boolean
         default: false
 permissions:
@@ -40,8 +40,8 @@ jobs:
           bash sistem/depo-yap.sh cikis/depo
           gpgv --keyring "$PWD/sistem/anahtar/depo.gpg" cikis/depo/InRelease
           docker run --rm -v "$PWD:/is:ro" -w /is debian:trixie bash sinama/depo-sina.sh cikis/depo sistem/anahtar/depo.gpg "$KOD-temel" "$SURUM"
-      - name: Yeni sürümü Releases sayfasına koy
-        if: inputs.surum
+      - name: ISO'yu al
+        if: inputs.iso
         run: |
           . ./ayarlar.conf
           id=$(gh run list -w iso.yml -b main -s success -L 1 --json databaseId -q '.[0].databaseId')
@@ -50,18 +50,34 @@ jobs:
           cd /mnt/iso
           [ -e "$KOD-$SURUM-amd64.iso" ] || { echo "::error::Son üretilen ISO $SURUM sürümü değil"; ls; exit 1; }
           sha256sum -c ./*.sha256
-          cd "$GITHUB_WORKSPACE"
-          gh release create "v$SURUM" /mnt/iso/* --target "$GITHUB_SHA" --latest --title "$AD $SURUM" --notes-file sistem/dosyalar/usr/share/dagitim/yenilikler.txt
       - name: İndirme düğmesi
         run: |
-          # Varsa son asıl sürüm, yoksa son deneme sürümü
-          e=$(gh release view --json tagName -q .tagName 2>/dev/null || gh release list -L 1 --exclude-drafts --json tagName -q '.[0].tagName')
-          [ -n "$e" ] || exit 0
-          i=$(gh release view "$e" --json assets -q '[.assets[].name | select(endswith(".iso"))][0]')
+          . ./ayarlar.conf
+          # ISO'su olan en yeni sürüm. Sonraki sürümler ona güncellemeyle gelir
+          if [ -d /mnt/iso ]; then e="v$SURUM"; i="$KOD-$SURUM-amd64.iso"
+          else
+            for e in $(gh release list -L 30 --exclude-drafts --exclude-pre-releases --json tagName -q '.[].tagName'); do
+              i=$(gh release view "$e" --json assets -q '[.assets[].name | select(endswith(".iso"))][0] // ""')
+              [ -z "$i" ] || break
+            done
+          fi
+          [ -n "$i" ] || { echo "::error::ISO'su olan sürüm yok"; exit 1; }
           s=$(echo "$i" | sed -E 's/^[a-z0-9]+-([0-9.]+)-amd64\.iso$/\1/')
-          sed -i "s#const DEPO = \"\", SURUM = \"\", ETIKET = \"\", ISO = \"\"#const DEPO = \"$GITHUB_REPOSITORY\", SURUM = \"$s\", ETIKET = \"$e\", ISO = \"$i\"#" cikis/index.html
-          grep 'const DEPO' cikis/index.html
+          sed -i "s#const DEPO = \"\", SURUM = \"\", ETIKET = \"\", ISO = \"\", SON = \"\"#const DEPO = \"$GITHUB_REPOSITORY\", SURUM = \"$s\", ETIKET = \"$e\", ISO = \"$i\", SON = \"$SURUM $SURUM_ADI\"#" cikis/index.html
+          grep "ISO = \"$i\", SON" cikis/index.html
+          echo "ISO_ETIKETI=$e" >> "$GITHUB_ENV"
       - uses: actions/upload-pages-artifact@v5
         with: { path: cikis }
       - id: site
         uses: actions/deploy-pages@v5
+      # En son: güncelleme gerçekten yayına girdikten sonra duyurulur
+      - name: Sürümü duyur
+        run: |
+          . ./ayarlar.conf
+          if gh release view "v$SURUM" >/dev/null 2>&1; then echo "v$SURUM zaten duyurulmuş"; exit 0; fi
+          { cat sistem/dosyalar/usr/share/dagitim/yenilikler.txt | sed 's/^/- /'
+            printf '\n**Yalın kuruluysa** ISO indirme: Güncelleme Yöneticisi > Denetle > Güncellemeleri kur.\n'
+            [ -d /mnt/iso ] || printf '\n**İlk kez kuracaksan** [%s ISO](https://github.com/%s/releases/tag/%s) dosyasını kur, sistem kendini %s sürümüne yükseltir.\n' "$ISO_ETIKETI" "$GITHUB_REPOSITORY" "$ISO_ETIKETI" "$SURUM"
+          } > /tmp/notlar.md
+          e=(cikis/depo/"$KOD-temel_${SURUM}_all.deb"); [ -d /mnt/iso ] && e=(/mnt/iso/*)
+          gh release create "v$SURUM" "${e[@]}" --target "$GITHUB_SHA" --latest --title "$AD $SURUM $SURUM_ADI" --notes-file /tmp/notlar.md

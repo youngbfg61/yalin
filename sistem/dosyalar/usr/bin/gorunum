@@ -11,13 +11,15 @@ VERI = "/usr/share/dagitim"
 DUVAR = "/usr/share/backgrounds/dagitim"
 sys.path.insert(0, VERI)
 sys.dont_write_bytecode = True
-from renkler import AILELER  # noqa: E402
+from renkler import AILELER, EK_DUVAR  # noqa: E402
 from ceviri import _  # noqa: E402
 
 AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "backgrounds")
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
-YAZI = "DejaVu Sans 10"
+YAZI = "Inter 10"
+ILK_DUVAR = "cinar"  # Kullanıcı seçene kadar gelen duvar kağıdı
+GORUNUM_SURUMU = "1.3"
 # (kanal, özellik): (tür, varsayılan)
 VARSAYILAN = {
     ("xsettings", "/Xft/DPI"): ("int", 96),
@@ -25,7 +27,7 @@ VARSAYILAN = {
     ("xsettings", "/Gtk/EnableAnimations"): ("bool", True),
     ("xsettings", "/Gtk/DecorationLayout"): ("string", "menu:minimize,maximize,close"),
     ("xfwm4", "/general/button_layout"): ("string", "O|HMC"),
-    ("xfwm4", "/general/title_font"): ("string", "DejaVu Sans Bold 9"),
+    ("xfwm4", "/general/title_font"): ("string", "Inter Semi-Bold 10"),
     ("xfwm4", "/general/use_compositing"): ("bool", True),
     ("xfwm4", "/general/workspace_count"): ("int", 1),
     ("xfce4-panel", "/panels/panel-1/position"): ("string", "p=8;x=0;y=0"),
@@ -107,7 +109,7 @@ def secili_duvar():
     except (OSError, IndexError, ValueError):
         pass
     kod, koyu = simdiki_tema()
-    return f"{DUVAR}/{kod or 'orman'}{'-koyu' if koyu else ''}.png", 5
+    return f"{DUVAR}/{ILK_DUVAR if kod in (None, 'orman') else kod}{'-koyu' if koyu else ''}.png", 5
 
 
 def saat_yolu():
@@ -115,6 +117,34 @@ def saat_yolu():
     s = komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins", "-l", "-v").stdout
     m = re.search(r"^(/plugins/plugin-\d+)\s+clock$", s, re.M)
     return m[1] if m else None
+
+
+def yeni_gorunum():
+    """Güncellemeyle gelen yeni varsayılanlar. Her kullanıcıda bir kez, sadece eski varsayılan duruyorsa."""
+    isaret = os.path.join(AYAR, "dagitim-gorunum")
+    try:
+        with open(isaret, encoding="utf-8") as f:
+            if f.read().strip() == GORUNUM_SURUMU:
+                return
+    except OSError:
+        pass
+    degisim = [("xsettings", "/Gtk/FontName", "DejaVu Sans 10", YAZI),
+               ("xsettings", "/Gtk/MonospaceFontName", "DejaVu Sans Mono 10", "JetBrains Mono 10"),
+               ("xfwm4", "/general/title_font", "DejaVu Sans Bold 9", VARSAYILAN["xfwm4", "/general/title_font"][1])]
+    saat = saat_yolu()
+    if saat:
+        degisim.append(("xfce4-panel", f"{saat}/digital-time-font", "DejaVu Sans 10", YAZI))
+    for kanal, ozellik, eski, yeni in degisim:
+        if komut("xfconf-query", "-c", kanal, "-p", ozellik).stdout.strip() == eski:
+            yaz(kanal, ozellik, "string", yeni)
+    # Duvar kağıdı: 1.2'nin ilk halinde duranlar yenisini alır, eskisi Görünüm'de durur
+    for ek in ("", "-koyu"):
+        if secili_duvar() == (f"{DUVAR}/orman{ek}.png", 5) and simdiki_tema() == ("orman", bool(ek)):
+            duvar_uygula(f"{DUVAR}/{ILK_DUVAR}{ek}.png")
+            break
+    os.makedirs(AYAR, exist_ok=True)
+    with open(isaret, "w", encoding="utf-8") as f:
+        f.write(GORUNUM_SURUMU)
 
 
 def menu_yolu():
@@ -293,7 +323,7 @@ def arayuz():
                                         min_children_per_line=2, homogeneous=True, column_spacing=6, row_spacing=6,
                                         activate_on_single_click=True, valign=Gtk.Align.START)
             self.duvarlar.connect("child-activated", lambda _w, c: duvar_uygula(c.yol, int(self.bicim.get_active_id())))
-            for kod in AILELER:
+            for kod in (*AILELER, *EK_DUVAR):
                 for ek in ("", "-koyu"):
                     self.duvar_karti(f"{DUVAR}/{kod}{ek}.png", f"{VERI}/onizleme/{kod}{ek}.png")
             for yol in sorted(glob.glob(f"{glob.escape(KISISEL)}/*")):
@@ -572,7 +602,7 @@ def arayuz():
                 self.menu_doldur()
             self.kod = "orman"
             tema_uygula("orman", False)
-            duvar_uygula(f"{DUVAR}/orman.png")
+            duvar_uygula(f"{DUVAR}/{ILK_DUVAR}.png")
             self.dolduruyor = True
             self.koyu.set_active(False)
             self.bicim.set_active_id("5")
@@ -588,6 +618,7 @@ def arayuz():
 if __name__ == "__main__":
     if "--oturum" in sys.argv:
         # Girişte çalışır: yeni takılan ekranlara da duvar kağıdını verir
+        yeni_gorunum()
         duvar_uygula(*secili_duvar())
     else:
         sys.exit(arayuz())

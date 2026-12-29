@@ -14,13 +14,16 @@ TUS = {" ": "spc", "-": "equal", ".": "slash", "i": "apostrophe", "\n": "ret"}  
 
 # Kurulu diske konan küçük aracı: gelen satırdaki komutu çalıştırır, sonucu geri yollar
 AJAN = '''#!/usr/bin/python3
-import json, subprocess
-with open("/dev/virtio-ports/sina", "r+b", buffering=0) as f:
+import json, os, subprocess, time
+while not os.path.exists("/dev/virtio-ports/sina"):
+    time.sleep(1)
+f = os.open("/dev/virtio-ports/sina", os.O_RDWR)
+if True:
     t = b""
     while True:
-        p = f.read(65536)
+        p = os.read(f, 65536)
         if not p:
-            import time; time.sleep(.2); continue
+            time.sleep(.2); continue
         t += p
         while b"\\n" in t:
             s, t = t.split(b"\\n", 1)
@@ -38,9 +41,9 @@ with open("/dev/virtio-ports/sina", "r+b", buffering=0) as f:
                 c, o = 124, h.stdout or b""
             y = json.dumps({"c": c, "o": o.decode(errors="replace")[-60000:]}).encode() + b"\\n"
             while y:
-                y = y[f.write(y):]
+                y = y[os.write(f, y):]
 '''
-BIRIM = "[Unit]\nDescription=Sinama\nConditionPathExists=/dev/virtio-ports/sina\n[Service]\nExecStart=/usr/local/sbin/sina-ajan\nRestart=always\n[Install]\nWantedBy=multi-user.target\n"
+BIRIM = "[Unit]\nDescription=Sinama\nStartLimitIntervalSec=0\n[Service]\nExecStart=/usr/local/sbin/sina-ajan\nRestart=always\nRestartSec=2\n[Install]\nWantedBy=multi-user.target\n"
 
 
 class Makine:
@@ -74,6 +77,8 @@ class Makine:
         s = socket.socket(socket.AF_UNIX)
         s.settimeout(sure)
         s.connect(f"{self.k}/{ad}")
+        if ad == "sina":
+            self.as_ = s
         return s.makefile("rw", encoding="utf-8")
 
     def qmp(self, komut, **a):
@@ -113,9 +118,10 @@ class Makine:
     def calistir(self, komut, kim="", sure=60, sessiz=False):
         """Kurulu sistemde komut. kim boşsa root. (çıkış kodu, çıktı)"""
         if self.a is None:
-            self.a = self._bagla("sina", 1200)
+            self.a = self._bagla("sina", 600)
         self.a.write(json.dumps({"k": komut, "u": kim, "s": sure}) + "\n")
         self.a.flush()
+        self.as_.settimeout(sure + 240)
         y = json.loads(self.a.readline())
         if not sessiz:
             print(f"$ {komut[:200]}\n{y['o'].rstrip()}\n[{y['c']}]", flush=True)
@@ -140,6 +146,29 @@ class Makine:
 
 
 SONUC = []
+
+
+def ajan_koy(ham):
+    """Kapalı diske sınama aracını yazar."""
+    loop = subprocess.run(["losetup", "-fP", "--show", ham], check=True, capture_output=True, text=True).stdout.strip()
+    time.sleep(1)
+    subprocess.run(["fsck.ext4", "-p", loop + "p2"], check=False)
+    os.makedirs("/mnt/kok", exist_ok=True)
+    subprocess.run(["mount", loop + "p2", "/mnt/kok"], check=True)
+    k = "/mnt/kok"
+    try:
+        with open(f"{k}/usr/local/sbin/sina-ajan", "w", encoding="utf-8") as f:
+            f.write(AJAN)
+        os.chmod(f"{k}/usr/local/sbin/sina-ajan", 0o755)
+        with open(f"{k}/etc/systemd/system/sina.service", "w", encoding="utf-8") as f:
+            f.write(BIRIM)
+        b = f"{k}/etc/systemd/system/multi-user.target.wants/sina.service"
+        if not os.path.lexists(b):
+            os.symlink("/etc/systemd/system/sina.service", b)
+        subprocess.run(["ls", "-la", f"{k}/etc/systemd/system/multi-user.target.wants", f"{k}/var/log/journal"], check=False)
+    finally:
+        subprocess.run(["umount", k], check=False)
+        subprocess.run(["losetup", "-d", loop], check=False)
 
 
 def kontrol(ad, tamam):

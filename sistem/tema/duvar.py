@@ -177,8 +177,138 @@ def komur(gece):
     return s
 
 
+def yaprak(x, y, o, aci, renk, damar):
+    """Beş loplu çınar yaprağı."""
+    d = []
+    uc = ((-90, 1), (-38, .92), (22, .66), (158, .66), (218, .92))
+    sira = sorted(uc)
+    n = len(sira)
+    for i, (a, b) in enumerate(sira):
+        def nk(aa, r):
+            t = math.radians(aa)
+            return f"{r * math.cos(t):.1f} {r * math.sin(t):.1f}"
+        d.append(("M" if not i else "L") + nk(a - 15, b * 66))
+        d.append("L" + nk(a - 9, b * 70) + "L" + nk(a, b * 100) + "L" + nk(a + 9, b * 70) + "L" + nk(a + 15, b * 66))
+        s = sira[(i + 1) % n][0] + (360 if i == n - 1 else 0)
+        d.append("L" + nk((a + s) / 2, 40 if i != 1 else 16))
+    cizgi = "".join(f"M0 14L{b * 74 * math.cos(math.radians(a)):.1f} {b * 74 * math.sin(math.radians(a)):.1f}" for a, b in uc)
+    return (f'<g transform="translate({x:.0f} {y:.0f}) rotate({aci:.0f}) scale({o:.2f})"><path d="{"".join(d)}Z" fill="{renk}" stroke="{renk}" '
+            f'stroke-width="8" stroke-linejoin="round"/><path d="{cizgi}M0 14L4 92" stroke="{damar}" stroke-width="4" stroke-linecap="round" fill="none"/></g>')
+
+
+def cinar(gece):
+    """Tepede tek başına ulu bir çınar, rüzgârda birkaç yaprak."""
+    r = random.Random(21)
+    if gece:
+        s = zemin(["#10151f", "#20303a", "#4b5644", "#8a7440"]) + yildizlar(r, 150, "#f6efd9", 620)
+        s += '<circle cx="1960" cy="330" r="80" fill="#f4ebcf"/>'
+        k = ["#4a5340", "#353f33", "#232c26", "#131a18"]
+        govde, tac = "#0d1312", ["#1b2620", "#26342a", "#364531", "#4d5836"]
+        dusen, damar = ["#c39a3a", "#a87a2c", "#d8b45a"], "#5a4418"
+    else:
+        s = zemin(["#cfe0dc", "#ecebd6", "#f8e7bd"]) + '<circle cx="1960" cy="560" r="135" fill="#fff7de"/>'
+        k = ["#c3c89c", "#9dab74", "#728653", "#465f3c"]
+        govde, tac = "#4d3a29", ["#5d6f34", "#82893a", "#b0a042", "#d5b650"]
+        dusen, damar = ["#c98a24", "#b5661f", "#d9ab3d"], "#7a4a17"
+    r = random.Random(21)
+    s += alan(tepe(900, 60, r), k[0]) + alan(tepe(1000, 50, r), k[1])
+    x0, y0 = 800, 1130
+    s += f'<path d="M-80 1230C260 1200 520 1130 {x0} {y0 - 8}C1120 1128 1500 1230 2640 1240V{Y}H-80Z" fill="{k[2]}"/>'
+    # gövde ve ana dallar
+    s += (f'<path d="M{x0 - 120} {y0 + 22}C{x0 - 58} {y0 - 30} {x0 - 52} {y0 - 150} {x0 - 60} {y0 - 290}L{x0 + 58} {y0 - 290}'
+          f'C{x0 + 48} {y0 - 150} {x0 + 62} {y0 - 36} {x0 + 136} {y0 + 24}Q{x0} {y0 - 14} {x0 - 120} {y0 + 22}Z" fill="{govde}"/>')
+    for dx, dy, w in ((-330, -470, 46), (-150, -610, 52), (90, -640, 50), (320, -490, 44), (-420, -350, 30), (420, -370, 30)):
+        s += f'<path d="M{x0} {y0 - 230}Q{x0 + dx * .3:.0f} {y0 + dy * .62:.0f} {x0 + dx} {y0 + dy}" stroke="{govde}" stroke-width="{w}" fill="none" stroke-linecap="round"/>'
+    # taç: arkadan öne, gölgeden ışığa dört kat
+    for kat, renk in enumerate(tac):
+        n = (46, 40, 30, 20)[kat]
+        for _ in range(n):
+            a, u = r.uniform(0, 6.28), math.sqrt(r.random())
+            px = x0 + math.cos(a) * u * (520 - kat * 34) + kat * 40
+            py = y0 - 560 + math.sin(a) * u * (285 - kat * 22) - kat * 42
+            if py > y0 - 350 and abs(px - x0) < 150:
+                continue
+            b = r.uniform(56, 100) - kat * 9
+            s += f'<path d="{oval(px, py, b, r)}" fill="{renk}"/>'
+    s += alan(tepe(1335, 30, r), k[3])
+    for x, y, o, a, c in ((1420, 760, .62, 25, 0), (1640, 930, .42, -40, 2), (1290, 1010, .36, 80, 1), (1980, 1010, .7, 150, 0),
+                          (2250, 800, .46, -15, 2), (1810, 700, .32, 60, 1), (2120, 1180, .4, 35, 2), (1500, 1190, .5, 200, 1)):
+        s += yaprak(x, y, o, a, dusen[c], damar)
+    return s
+
+
+def oval(x, y, b, r):
+    """Kenarı hafif dalgalı yaprak kümesi."""
+    n = 9
+    p = [(x + b * 1.18 * q * math.cos(i * 6.2832 / n), y + b * .86 * q * math.sin(i * 6.2832 / n)) for i in range(n) for q in (r.uniform(.86, 1.1),)]
+    o = [((p[i][0] + p[(i + 1) % n][0]) / 2, (p[i][1] + p[(i + 1) % n][1]) / 2) for i in range(n)]
+    return f"M{o[-1][0]:.0f} {o[-1][1]:.0f}" + "".join(f"Q{p[i][0]:.0f} {p[i][1]:.0f} {o[i][0]:.0f} {o[i][1]:.0f}" for i in range(n)) + "Z"
+
+
+def bogaz(gece):
+    """Boğaz: köprü, karşı kıyı, vapur, martılar."""
+    r = random.Random(34)
+    ufuk = 900
+    if gece:
+        s = zemin(["#0c1430", "#27305c", "#6b4a74", "#c9786a"]) + yildizlar(r, 120, "#f1ecff", 480)
+        uzak, yakin, su, su2, kopru, isik, on = "#4a3f68", "#2c2a4e", "#3a3a66", "#2b2d56", "#1a1c3c", "#ffd58a", "#0f1230"
+        govde, ust, mart = "#0f1230", "#cfc6d8", None
+    else:
+        s = zemin(["#a9cfe0", "#dbe6e2", "#f9e4cb"]) + '<circle cx="620" cy="610" r="115" fill="#fff6e2"/>'
+        uzak, yakin, su, su2, kopru, isik, on = "#a9bfc0", "#6f9690", "#7fb2c4", "#5d9ab2", "#8d4a3c", None, "#1f5670"
+        govde, ust, mart = "#21394a", "#fffaf0", "#ffffff"
+    r = random.Random(34)
+    s += alan(tepe(ufuk - 95, 46, r, dalga=(1.3, 2.9)), uzak)
+    t = tepe(ufuk - 28, 34, r, dalga=(1.0, 3.3))
+    s += alan(t, yakin)
+    # kıyıdaki evler
+    x = 20.0
+    while x < G:
+        w, h = r.uniform(26, 58), r.uniform(26, 62)
+        s += f'<path d="M{x:.0f} {ufuk}v{-h:.0f}l{w / 2:.0f} -14l{w / 2:.0f} 14V{ufuk}Z" fill="{yakin}"/>'
+        if isik:
+            for j in range(2):
+                if r.random() < .6:
+                    s += f'<rect x="{x + 7 + j * w * .42:.0f}" y="{ufuk - h + 12:.0f}" width="6" height="9" fill="{isik}" opacity=".85"/>'
+        x += w + r.choice([4, 8, 60, 150])
+    s += f'<rect y="{ufuk}" width="{G}" height="{Y - ufuk}" fill="{su}"/>'
+    # asma köprü
+    a, b, tepeler, tab = 820, 1980, ufuk - 400, ufuk - 130
+    s += f'<path d="M-20 {tab + 26}Q1400 {tab - 26} {G + 20} {tab + 26}" stroke="{kopru}" stroke-width="16" fill="none"/>'
+    for kx in (a, b):
+        s += (f'<path d="M{kx - 24} {ufuk + 14}L{kx - 15} {tepeler}h10L{kx - 8} {ufuk + 14}ZM{kx + 24} {ufuk + 14}L{kx + 15} {tepeler}h-10L{kx + 8} {ufuk + 14}Z" fill="{kopru}"/>'
+              + "".join(f'<rect x="{kx - 17}" y="{tepeler + q}" width="34" height="9" fill="{kopru}"/>' for q in (0, 90, 180)))
+    orta = (a + b) / 2
+    s += (f'<path d="M-20 {tab + 10}Q{a - 260} {tab - 40} {a} {tepeler + 4}Q{orta} {2 * (tab - 22) - tepeler} {b} {tepeler + 4}Q{b + 200} {tab - 40} {G + 20} {tab + 10}" '
+          f'stroke="{kopru}" stroke-width="6" fill="none"/>')
+    n = 30
+    for i in range(1, n):
+        u = i / n
+        kx = a + (b - a) * u
+        ky = (1 - u) ** 2 * (tepeler + 4) + 2 * u * (1 - u) * (2 * (tab - 22) - tepeler) + u * u * (tepeler + 4)
+        s += f'<path d="M{kx:.0f} {ky:.0f}V{tab}" stroke="{kopru}" stroke-width="2"/>'
+        if isik and i % 2:
+            s += f'<circle cx="{kx:.0f}" cy="{ky:.0f}" r="4" fill="{isik}"/>'
+    for i in range(26):
+        y = ufuk + 24 + i * 17
+        s += f'<rect x="{r.uniform(-100, G):.0f}" y="{y}" width="{r.uniform(90, 460):.0f}" height="4" rx="2" fill="{isik or "#ffffff"}" opacity="{r.uniform(.08, .28):.2f}"/>'
+    s += alan(tepe(1150, 10, r, dalga=(3.2, 7.1)), su2)
+    # vapur
+    s += (f'<g transform="translate(1180 1120)"><path d="M-250 0H262L226 58H-214Z" fill="{govde}"/><rect x="-196" y="-46" width="380" height="46" fill="{ust}"/>'
+          f'<rect x="-150" y="-86" width="280" height="40" fill="{ust}"/><rect x="70" y="-112" width="46" height="26" fill="{ust}"/>'
+          f'<path d="M-58-86L-50-158H-4L-8-86Z" fill="{"#c9574a" if gece else "#c4532f"}"/><path d="M-55-112L-53-128H-6L-7-112Z" fill="#f6d9a0"/>'
+          + "".join(f'<rect x="{-180 + i * 36}" y="-34" width="20" height="18" rx="3" fill="{isik or "#5d9ab2"}"/>' for i in range(10))
+          + "".join(f'<rect x="{-134 + i * 36}" y="-75" width="20" height="16" rx="3" fill="{isik or "#5d9ab2"}"/>' for i in range(7)) + '</g>')
+    s += f'<path d="M930 1182Q1180 1168 1440 1182T1900 1190" stroke="{ust}" stroke-width="6" fill="none" opacity=".5" stroke-linecap="round"/>'
+    s += alan(tepe(1300, 12, r, dalga=(2.4, 6.3)), on)
+    if mart:
+        for x, y, o in ((1560, 560, 1), (1690, 470, .7), (1430, 660, .6), (1800, 620, .5), (980, 690, .55)):
+            s += f'<path d="M{x - 62 * o:.0f} {y - 14 * o:.0f}Q{x - 26 * o:.0f} {y - 36 * o:.0f} {x} {y}Q{x + 26 * o:.0f} {y - 36 * o:.0f} {x + 62 * o:.0f} {y - 14 * o:.0f}" stroke="{mart}" stroke-width="{9 * o:.1f}" fill="none" stroke-linecap="round"/>'
+    return s
+
+
 if __name__ == "__main__":
-    for sahne in (orman, deniz, kiremit, erik, komur):
+    for sahne in (orman, deniz, kiremit, erik, komur, cinar, bogaz):
         for gece in (False, True):
             ad = sahne.__name__ + ("-koyu" if gece else "")
             with open(f"{sys.argv[1]}/{ad}.svg", "w", encoding="utf-8") as f:

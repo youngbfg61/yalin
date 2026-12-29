@@ -5,7 +5,7 @@
     <property name="IconThemeName" type="string" value="elementary-xfce"/>
   </property>
   <property name="Gtk" type="empty">
-    <property name="FontName" type="string" value="DejaVu Sans 10"/>
-    <property name="MonospaceFontName" type="string" value="DejaVu Sans Mono 10"/>
+    <property name="FontName" type="string" value="Inter 10"/>
+    <property name="MonospaceFontName" type="string" value="JetBrains Mono 10"/>
   </property>
 </channel>

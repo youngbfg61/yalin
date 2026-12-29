@@ -137,7 +137,7 @@ table{border-collapse:collapse;width:100%;margin-top:14px}td,th{text-align:left;
   <div class="uc">
     <div><h3>Güvenlik kendiliğinden kurulur</h3><p>Sistem her gün Debian'ın güvenlik deposuna bakar ve gerekenleri kurar.</p></div>
     <div><h3>Gerisi senin onayınla</h3><p>Güncelleme Yöneticisi yenilikleri listeler, sen tek düğmeyle kurarsın.</p></div>
-    <div><h3>Yeni sürüm için baştan kurmak yok</h3><p>Yalın 1.1 çıkınca bildirim gelir, sistemin olduğu yerde güncellenir.</p></div>
+    <div><h3>Yeni sürüm için baştan kurmak yok</h3><p>Yeni sürüm küçük bir paket olarak gelir. Bildirime basarsın, sistemin olduğu yerde güncellenir.</p></div>
   </div>
 </div></section>
 
@@ -152,7 +152,7 @@ footer{background:var(--derin);color:#dbe4e1;padding:40px max(5vw,16px)}footer .
 <script>
 {
 // GitHub deposu: yayın sırasında doldurulur. Boşsa indirme bağlantısı gösterilmez.
-const DEPO = "", SURUM = "", ETIKET = "", ISO = ""; // Yayınlarken doldurulur
+const DEPO = "", SURUM = "", ETIKET = "", ISO = "", SON = ""; // Yayınlarken doldurulur
 const $ = i => document.getElementById(i), kok = document.documentElement;
 const T = [["orman","Orman","#1f6f62"],["deniz","Deniz","#1d6396"],["kiremit","Kiremit","#a8431f"],["erik","Erik","#7a3b78"],["komur","Kömür","#46525e"]];
 let t = "orman", koyu = kok.dataset.theme ? kok.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
@@ -172,7 +172,7 @@ $("liste").innerHTML = [
  ["İnternet ve ofis","Firefox, LibreOffice Writer, Calc ve Impress. Türkçe arayüz ve yazım denetimi."],
  ["Uygulama kurma","Yazılım merkezinde Spotify, Discord, Steam gibi binlerce uygulama var. Ara ve kur ya da indirdiğin .deb dosyasına çift tıkla."],
  ["Windows uygulamaları",".exe dosyasına çift tıkla. Birçok program ve oyun Wine ile çalışır, hepsi değil."],
- ["Görünüm","Beş renk, koyu mod, on özgün duvar kağıdı ve dört menü stili. Panel, yazı ve pencere ayarları aynı uygulamada."],
+ ["Görünüm","Altı renk, koyu mod, on dört özgün duvar kağıdı ve dört menü stili. Panel, yazı ve pencere ayarları aynı uygulamada."],
  ["Bağlantı","Kablolu ağ, Wi-Fi, Bluetooth. Yazıcı ve tarayıcı desteği, yaygın sürücülerle."],
  ["Ekran kartları","AMD ve Intel hazır çalışır. NVIDIA sürücüsü isteğe bağlı kurulur, Thunderbolt kartlar için izin penceresi vardır."],
  ["Televizyon ve ikinci ekran","HDMI takınca seçim penceresi açılır. Miracast destekleyen televizyona Win+K ile kablosuz yansıtılır."],
@@ -192,7 +192,9 @@ if (/^[\w.-]+\/[\w.-]+$/.test(DEPO)) {
   const u = `https://github.com/${DEPO}/releases/tag/${ETIKET}`, deneme = !ETIKET.startsWith("v");
   const d = document.querySelector("[data-indir]"), m = document.querySelector("[data-indir-metin]");
   d.href = m.href = `https://github.com/${DEPO}/releases/download/${ETIKET}/${ISO}`; d.textContent = `Yalın ${SURUM} indir`; m.textContent = "Yalın ISO'sunu indir.";
-  $("durum").innerHTML = `${deneme ? "Deneme sürümü, önce USB'den canlı dene." : "64-bit bilgisayarlar için tek ISO."} <a href="${u}">Sürüm notları</a>`;
+  const yeni = SON && !SON.startsWith(SURUM + " ");
+  if (yeni) d.textContent = "Yalın'ı indir";
+  $("durum").innerHTML = `${deneme ? "Deneme sürümü, önce USB'den canlı dene." : yeni ? `ISO ${SURUM} ile kurulur, Güncelleme Yöneticisi sistemi ${SON} sürümüne yükseltir.` : "64-bit bilgisayarlar için tek ISO."} <a href="${yeni ? `https://github.com/${DEPO}/releases/latest` : u}">Sürüm notları</a>`;
 }
 }
 </script>

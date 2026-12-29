@@ -6,13 +6,13 @@ Debian 13 üzerine kurulu, sade masaüstü dağıtımı. JeOS mantığı: öneri
 
 ### [⬇️ Yalın'ı indir](https://youngbfg61.github.io/yalin)
 
-64-bit Intel ve AMD bilgisayarlar için tek ISO. Bütün sürümler ve notlar: [sürümler sayfası](https://github.com/youngbfg61/yalin/releases)
+64-bit Intel ve AMD bilgisayarlar için tek ISO. ISO ilk kurulum içindir, sonraki sürümler Güncelleme Yöneticisi'nden gelir. Bütün sürümler ve notlar: [sürümler sayfası](https://github.com/youngbfg61/yalin/releases)
 
 ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekiler silinir), bilgisayarı USB'den aç ve önce **Dene** ile bak. **Kur** seçeneğinde "Diski sil" dersen o diskteki her şey silinir.
 
 ## İçindekiler
 
-- **Masaüstü:** Xfce, Yalın temaları (5 renk, açık ve koyu), 10 özgün duvar kağıdı
+- **Masaüstü:** Xfce, Yalın temaları (6 renk, açık ve koyu), 14 özgün duvar kağıdı
 - **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), yazılım merkezi (Debian ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
 - **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Paket Kurucu (`.deb`)
@@ -58,13 +58,19 @@ Gizli anahtarı yedekle, kimseyle paylaşma, bu depoya koyma. Kaybolursa kurulu 
 Actions > **Yayınla** > Run workflow. Site https://youngbfg61.github.io/yalin adresinde, depo altındaki `/depo` klasöründe açılır. İndirme düğmesi son sürüme, asıl sürüm yoksa deneme sürümüne gider.
 
 ### Her sürümde
-1. `ayarlar.conf` içinde `SURUM` değerini artır, `sistem/dosyalar/usr/share/dagitim/yenilikler.txt` dosyasına neler değiştiğini yaz ve `main` dalına gönder.
-2. ISO kendiliğinden üretilir ve sanal makinede sınanır. Actions sayfasında ikisi de yeşil olsun.
-3. Actions > **Yayınla** > Run workflow, **"Yeni sürümün ISO'sunu da yayınla"** kutusunu işaretle.
+Yeni ISO gerekmez.
 
-Sonuç: kurulu sistemlerde "yeni sürüm çıktı" bildirimi görünür, Releases sayfasında yeni ISO ve notlar yayınlanır.
+1. `ayarlar.conf` içinde `SURUM` değerini artır, `SURUM_ADI` için bir ağaç adı seç, `sistem/dosyalar/usr/share/dagitim/yenilikler.txt` dosyasına neler değiştiğini yaz ve `main` dalına gönder.
+2. Sınamalar kendiliğinden başlar: yayındaki ISO sanal makineye kurulur, yeni sürüme güncellenir, önceki haline döndürülür, 2 GB bellekle denenir. Actions sayfasında hepsi yeşil olsun.
+3. Actions > **Yayınla** > Run workflow.
 
-`sistem/paketler/` listesine eklenen bir uygulama sadece yeni ISO'ya girer. Eski kullanıcılara da gitsin istiyorsan `sistem/paket-yap.sh` içindeki `Depends` satırına ekle.
+Sonuç: kurulu sistemlerde "yeni sürüm çıktı" bildirimi görünür, Releases sayfasında notlar yayınlanır, sitedeki indirme düğmesi ISO'su olan en yeni sürümde kalır.
+
+Yeni ISO sadece ilk kurulum değişecekse gerekir (yeni Debian ara sürümü, sihirbaz, yeni donanım). O zaman Actions > ISO üret, bitince Yayınla'da ISO kutusunu işaretle.
+
+Kurulu sistemde kullanıcının kendi seçtiği ayarlar değiştirilmez. Yeni bir varsayılan (yazı tipi, duvar kağıdı) `gorunum` içindeki `yeni_gorunum` ile bir kez ve sadece eski varsayılan duruyorsa uygulanır.
+
+`sistem/paketler/` listesine eklenen bir uygulama sadece yeni ISO'ya girer. Güncellemeyle gitsin istiyorsan `sistem/paket-yap.sh` içindeki `Depends` satırına ekle.
 
 ## Güncelleme ve destek süresi
 
@@ -133,3 +139,7 @@ VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 - Hile koruması olan oyunlar, yeni Microsoft Office ve Adobe sürümleri ile sürücü kuran Windows programları çoğunlukla çalışmaz.
 - Sadece 64-bit Intel/AMD bilgisayarlar içindir.
 - Dağıtmadan önce Debian'ın marka kurallarına ve paket lisanslarına bak. Bu sistem resmi bir Debian ürünü değildir.
+
+## Lisans
+
+Yalın'ın kendi kodu ve çizimleri [GPL-3.0](LICENSE) lisanslıdır. Sistemle gelen diğer yazılımlar kendi lisanslarını korur.

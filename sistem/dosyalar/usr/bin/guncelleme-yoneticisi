@@ -39,6 +39,11 @@ def surum():
         return dict(re.findall(r'^(\w+)="(.*)"$', f.read(), re.M))
 
 
+def tam_surum(b):
+    """Sürüm numarası ve adı: "1.3 Çınar"."""
+    return f"{b['SURUM']} {b.get('SURUM_ADI', '')}".strip()
+
+
 def bildir(baslik, metin, dugme):
     """Bildirim gösterir, düğmeye basıldıysa True döner."""
     s = subprocess.run(
@@ -62,7 +67,7 @@ def yenilik_bildir():
     os.makedirs(ayar, exist_ok=True)
     with open(isaret, "w", encoding="utf-8") as f:
         f.write(b["SURUM"])
-    if onceki and bildir(_("{0} {1} kuruldu").format(b['AD'], b['SURUM']), _("Yeni sürümde neler değişti?"), _("Yenilikler")):
+    if onceki and bildir(_("{0} {1} kuruldu").format(b['AD'], tam_surum(b)), _("Yeni sürümde neler değişti?"), _("Yenilikler")):
         subprocess.Popen([sys.executable, os.path.abspath(__file__), "--yenilikler"])
 
 
@@ -74,7 +79,7 @@ def yenilikler():
     with open(f"{VERI}/yenilikler.txt", encoding="utf-8") as f:
         metin = f.read().strip()
     d = Gtk.MessageDialog(message_type=Gtk.MessageType.INFO, buttons=Gtk.ButtonsType.NONE,
-                          title=_("Yenilikler"), text=f"{b['AD']} {b['SURUM']}", secondary_text=metin)
+                          title=_("Yenilikler"), text=f"{b['AD']} {tam_surum(b)}", secondary_text=metin)
     d.add_button(_("Kapat"), Gtk.ResponseType.CLOSE)
     d.run()
 

@@ -9,9 +9,9 @@ fi
 KOD_ADI=$(. /usr/lib/os-release.debian && echo "$VERSION_CODENAME")
 NO=$(. /usr/lib/os-release.debian && echo "$VERSION_ID")
 cat > /usr/lib/os-release.yeni <<S
-PRETTY_NAME="__AD__ __SURUM__"
+PRETTY_NAME="__AD__ __SURUM__ __SURUM_ADI__"
 NAME="__AD__"
-VERSION="__SURUM__"
+VERSION="__SURUM__ (__SURUM_ADI__)"
 VERSION_ID="$NO"
 VERSION_CODENAME=$KOD_ADI
 ID=debian

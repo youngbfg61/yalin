@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: [olc]
+        senaryo: [olc, guncelle]
     steps:
       - uses: actions/checkout@v5
       - run: sudo mkdir -p /mnt/taban; sudo chown "$USER" /mnt/taban
@@ -54,4 +54,12 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf imagemagick >/dev/null
-          sudo python3 sinama/senaryo.py ${{ matrix.senaryo }} /mnt/taban/disk.qcow2
+          # Yeni sürümü geçici anahtarla imzalanmış bir depoya koy, makine 10.0.2.2 üzerinden görür
+          sudo apt-get install -y -qq librsvg2-bin apt-utils grub-common fonts-dejavu-core >/dev/null
+          gpg --batch --passphrase '' --quick-gen-key "Sinama <sina@localhost>" ed25519 sign 1d
+          gpg --export > sistem/anahtar/depo.gpg
+          mkdir /tmp/depo; bash sistem/paket-yap.sh /tmp/depo; bash sistem/depo-yap.sh /tmp/depo
+          cp sistem/anahtar/depo.gpg /tmp/depo/anahtar.gpg
+          python3 -m http.server 8000 -d /tmp/depo >/dev/null 2>&1 &
+          . ./ayarlar.conf
+          sudo SURUM="$SURUM" SURUM_ADI="$SURUM_ADI" python3 sinama/senaryo.py ${{ matrix.senaryo }} /mnt/taban/disk.qcow2
