@@ -17,6 +17,7 @@
 [data-t=deniz]{--derin:#0f2a40;--v1:#1d6396;--v2:#86c1ea;--z1:#eef4f7;--z2:#0a1c2b;--g1:#c9dee2;--g2:#103049}
 [data-t=kiremit]{--derin:#351a13;--v1:#a8431f;--v2:#f0a283;--z1:#fbf0e4;--z2:#22110d;--g1:#f8dfc0;--g2:#43203a}
 [data-t=erik]{--derin:#2b1830;--v1:#7a3b78;--v2:#dba5d8;--z1:#f7eff6;--z2:#1c1020;--g1:#e6c4d6;--g2:#2a1b40}
+[data-t=cinar]{--derin:#2a2612;--v1:#7d6414;--v2:#e6c766;--z1:#f7f4e8;--z2:#19170c;--g1:#e6e8cf;--g2:#2b3627}
 [data-t=komur]{--derin:#1c2126;--v1:#46525e;--v2:#b6c4d1;--z1:#f0f2f3;--z2:#13171b;--g1:#e8ecee;--g2:#191e22}
 *{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:16px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Onest,system-ui,sans-serif;overflow-x:clip}
@@ -34,7 +35,7 @@ img{max-width:100%;display:block}a{color:inherit}p{max-width:62ch}.s{color:var(-
 <style>
 .kahraman{position:relative;isolation:isolate;padding:18px max(5vw,16px) clamp(48px,6vw,88px);overflow:hidden}
 .sahne{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
-[data-t=erik] #sahne{transform:scaleX(-1)}
+[data-t=erik] #sahne,[data-t=cinar] #sahne{transform:scaleX(-1)}
 .kahraman::after{content:"";position:absolute;inset:0 0 auto;height:min(600px,62%);z-index:-1;--g:light-dark(var(--g1),var(--g2));background:linear-gradient(90deg,var(--g) 30%,transparent 72%);-webkit-mask:linear-gradient(#0000,#000 14%,#000 80%,#0000);mask:linear-gradient(#0000,#000 14%,#000 80%,#0000);opacity:.93}
 @media(max-width:640px){.kahraman::after{background:var(--g);opacity:.8}}
 nav{display:flex;align-items:center;gap:6px 22px;font-weight:500}nav a{text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline;text-underline-offset:5px}
@@ -51,7 +52,7 @@ h1{font-size:clamp(40px,6.6vw,72px);line-height:1.02;font-weight:800;letter-spac
 @media(max-width:640px){nav a:not(.m){display:none}.sec button{padding:6px}.sec .ad{font-size:15px;padding-right:4px}}
 </style>
 <section class="kahraman" id="ust">
-  <img class="sahne" id="sahne" src="img/d-orman.webp" alt="">
+  <img class="sahne" id="sahne" src="img/d-cinar.webp" alt="">
   <div class="ic">
     <nav aria-label="Ana menü"><a class="m" href="#ust"><img src="img/logo.svg" alt="">Yalın</a><a href="#icinde">İçindekiler</a><a href="#kurulum">Kurulum</a><a href="#destek">Güncelleme</a><a href="#sorular">Sorular</a></nav>
     <header>
@@ -61,7 +62,7 @@ h1{font-size:clamp(40px,6.6vw,72px);line-height:1.02;font-weight:800;letter-spac
       <p class="not" id="durum">İlk ISO hazırlanıyor.</p>
     </header>
     <div class="sec" role="group" aria-label="Yalın teması seç" id="sec"></div>
-    <div class="ekran"><img id="masa" src="img/orman.webp" width="1440" height="900" alt="Yalın masaüstü ve Görünüm uygulaması, Orman teması"></div>
+    <div class="ekran"><img id="masa" src="img/cinar.webp" width="1440" height="900" alt="Yalın masaüstü ve Görünüm uygulaması, Çınar teması"></div>
   </div>
 </section>
 
@@ -154,8 +155,8 @@ footer{background:var(--derin);color:#dbe4e1;padding:40px max(5vw,16px)}footer .
 // GitHub deposu: yayın sırasında doldurulur. Boşsa indirme bağlantısı gösterilmez.
 const DEPO = "", SURUM = "", ETIKET = "", ISO = "", SON = ""; // Yayınlarken doldurulur
 const $ = i => document.getElementById(i), kok = document.documentElement;
-const T = [["orman","Orman","#1f6f62"],["deniz","Deniz","#1d6396"],["kiremit","Kiremit","#a8431f"],["erik","Erik","#7a3b78"],["komur","Kömür","#46525e"]];
-let t = "orman", koyu = kok.dataset.theme ? kok.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+const T = [["orman","Orman","#1f6f62"],["deniz","Deniz","#1d6396"],["kiremit","Kiremit","#a8431f"],["erik","Erik","#7a3b78"],["cinar","Çınar","#7d6414"],["komur","Kömür","#46525e"]];
+let t = "cinar", koyu = kok.dataset.theme ? kok.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
 $("sec").innerHTML = T.map(([k,a,r]) => `<button type="button" data-k="${k}" aria-label="${a}"><i style="--r:${r}"></i><span class="ad">${a}</span></button>`).join("")
   + `<button type="button" id="koyu"><i style="--r:linear-gradient(135deg,#f4ead2 50%,#101c2a 50%)"></i><span class="ad">Koyu</span></button>`;
 const uygula = () => {
