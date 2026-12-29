@@ -79,8 +79,8 @@ jobs:
           . ./ayarlar.conf
           if gh release view "v$SURUM" >/dev/null 2>&1; then echo "v$SURUM zaten duyurulmuş"; exit 0; fi
           { cat sistem/dosyalar/usr/share/dagitim/yenilikler.txt | sed 's/^/- /'
-            printf '\n**Yalın kuruluysa** ISO indirme: Güncelleme Yöneticisi > Denetle > Güncellemeleri kur.\n'
-            [ -d /mnt/iso ] || printf '\n**İlk kez kuracaksan** [%s ISO](https://github.com/%s/releases/tag/%s) dosyasını kur, sistem kendini %s sürümüne yükseltir.\n' "$ISO_ETIKETI" "$GITHUB_REPOSITORY" "$ISO_ETIKETI" "$SURUM"
+            printf '\n**Yalın kuruluysa** ISO indirmene gerek yok: Güncelleme Yöneticisi > Denetle > Güncellemeleri kur.\n'
+            [ -d /mnt/iso ] || printf '\n**İlk kez kuracaksan** [%s ISO](https://github.com/%s/releases/tag/%s) dosyasını kur, Güncelleme Yöneticisi %s sürümüne yükseltir.\n' "$ISO_ETIKETI" "$GITHUB_REPOSITORY" "$ISO_ETIKETI" "$SURUM"
           } > /tmp/notlar.md
           e=(cikis/depo/"$KOD-temel_${SURUM}_all.deb"); [ -d /mnt/iso ] && e=(/mnt/iso/*)
           gh release create "v$SURUM" "${e[@]}" --target "$GITHUB_SHA" --latest --title "$AD $SURUM $SURUM_ADI" --notes-file /tmp/notlar.md
