@@ -137,6 +137,20 @@ class Flat:
         except GLib.Error:
             return {}
 
+    def inecek(self, ref):
+        """İnecek boyut. Uygulamanın ortamı henüz kurulu değilse o da sayılır."""
+        k, F = self.kurulum(), self.F
+        _s, top, _k = k.fetch_remote_size_sync("flathub", F.Ref.parse(ref), None)
+        try:
+            m = GLib.KeyFile()
+            m.load_from_bytes(k.fetch_remote_metadata_sync("flathub", F.Ref.parse(ref), None), GLib.KeyFileFlags.NONE)
+            o = "runtime/" + m.get_string("Application", "runtime")
+            if o not in {r.format_ref() for r in k.list_installed_refs_by_kind(F.RefKind.RUNTIME, None)}:
+                top += k.fetch_remote_size_sync("flathub", F.Ref.parse(o), None)[1]
+        except GLib.Error:
+            pass
+        return top
+
     def eskiler(self):
         """Güncellemesi olan uygulamalar ve ortamlar."""
         if not self.F:
@@ -170,7 +184,7 @@ class Flat:
             durum["top"] = max(1, len(t.get_operations()))
             return True
 
-        def yeni(_t, op, p, _tur):
+        def yeni(_t, _islem, p):
             i = durum["n"]
             durum["n"] += 1
             p.set_update_frequency(250)
@@ -681,10 +695,7 @@ class Merkez(Gtk.ApplicationWindow):
             if kay == "deb":
                 v, b, _e = deb_bilgi(u["deb"])
                 return v, b
-            _t, ad, mim, dal = ref.split("/")
-            F = self.flat.F
-            s, inen, _k = self.flat.kurulum().fetch_remote_size_sync("flathub", F.Ref.parse(ref), None)
-            return u["flat_surum"], boyut(inen)
+            return u["flat_surum"], boyut(self.flat.inecek(ref))
 
         def yazdir(s, hata):
             if self.acik is not u or self.kaynak.get_active_id() != kay:
