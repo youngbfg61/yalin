@@ -2,10 +2,10 @@ name: ISO üret
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'surum-*']
     paths: ['derle.sh', 'ayarlar.conf', 'sistem/**', '.github/workflows/iso.yml']
 concurrency:
-  group: iso
+  group: iso-${{ github.ref_name }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -35,3 +35,9 @@ jobs:
           name: derleme-gunlugu
           path: derleme/derleme.log
           if-no-files-found: ignore
+  sina:
+    needs: iso
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/sina.yml

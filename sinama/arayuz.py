@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 SURE = 90
 
@@ -86,7 +87,7 @@ def hepsi():
     for ad, govde in {
         "pkexec": f'printf "{apt}\\n"; sleep 0.3; exit ${{SAHTE_KOD:-0}}',
         **{x: "exit 0" for x in ("xfce4-session-logout", "xfce4-keyboard-settings", "menulibre", "calamares-install-debian",
-                                "timeshift-gtk", "gnome-software", "nm-connection-editor", "system-config-printer",
+                                "timeshift-launcher", "timeshift-gtk", "wineboot", "nmcli", "gnome-software", "nm-connection-editor", "system-config-printer",
                                 "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver")},
     }.items():
         with open(f"{t}/{ad}", "w", encoding="utf-8") as f:
@@ -100,29 +101,28 @@ def hepsi():
     B, L = "/usr/bin/", "/usr/lib/dagitim/"
     isler = [(B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
              (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "baslarken",)]
-    bozuk = 0
-    for dil in ("tr_TR.UTF-8", "en_US.UTF-8"):
-        for kod in ("0", "1", "126"):
-            for i in isler:
-                if not os.path.exists(i[0]):
-                    continue
-                ev = tempfile.mkdtemp()
-                ort = {**os.environ, "PATH": t + ":" + os.environ["PATH"], "HOME": ev, "XDG_CONFIG_HOME": ev + "/.config", "LANG": dil,
-                       "LC_ALL": dil, "SAHTE_KOD": kod, "SINAMA_RESIM": resim, "DAGITIM_KONUM": "http://127.0.0.1:9/", "GIO_USE_VFS": "local"}
-                try:
-                    s = subprocess.run(["dbus-run-session", "--", sys.executable, os.path.abspath(__file__), "--tek", *i],
-                                       env=ort, capture_output=True, text=True, timeout=SURE)
-                    c, k = s.stdout + s.stderr, s.returncode
-                except subprocess.TimeoutExpired as h:
-                    c, k = f"{h.stdout} {h.stderr} ZAMAN AŞIMI", 1
-                kotu = k != 0 or "Traceback" in c
-                bozuk += kotu
-                print("BOZUK" if kotu else "tamam", dil[:2], kod, *map(os.path.basename, i), c.count("  bas:"), "düğme", flush=True)
-                if kotu:
-                    print(c[-3000:])
-                elif dil[:2] == "en":  # İngilizce ekranda Türkçe düğme kalmasın
-                    for x in {y for y in c.splitlines() if y.startswith("  bas:") and set(y) & set("ğışİŞĞ")}:
-                        print("   çevrilmemiş:", x)
+    def bir(dil, kod, i):
+        ev = tempfile.mkdtemp()
+        ort = {**os.environ, "PATH": t + ":" + os.environ["PATH"], "HOME": ev, "XDG_CONFIG_HOME": ev + "/.config", "LANG": dil,
+               "LC_ALL": dil, "SAHTE_KOD": kod, "SINAMA_RESIM": resim, "DAGITIM_KONUM": "http://127.0.0.1:9/", "GIO_USE_VFS": "local"}
+        try:
+            s = subprocess.run(["dbus-run-session", "--", sys.executable, os.path.abspath(__file__), "--tek", *i],
+                               env=ort, capture_output=True, text=True, timeout=SURE)
+            c, k = s.stdout + s.stderr, s.returncode
+        except subprocess.TimeoutExpired as h:
+            c, k = f"{h.stdout} {h.stderr} ZAMAN AŞIMI", 1
+        kotu = k != 0 or "Traceback" in c
+        satir = [" ".join(["BOZUK" if kotu else "tamam", dil[:2], kod, *map(os.path.basename, i), str(c.count("  bas:")), "düğme"])]
+        if kotu:
+            satir.append(c[-3000:])
+        elif dil[:2] == "en":  # İngilizce ekranda Türkçe düğme kalmasın
+            satir += sorted({"   çevrilmemiş:" + y for y in c.splitlines() if y.startswith("  bas:") and set(y) & set("ğışİŞĞ")})
+        print("\n".join(satir), flush=True)
+        return kotu
+
+    isler = [i for i in isler if os.path.exists(i[0])]
+    with ThreadPoolExecutor(6) as h:
+        bozuk = sum(h.map(lambda x: bir(*x), [(d, k, i) for d in ("tr_TR.UTF-8", "en_US.UTF-8") for k in ("0", "1", "126") for i in isler]))
     with open(f"{t}/cagrilar", encoding="utf-8") as f:
         print("Çağrılanlar:", *sorted(set(f.read().splitlines())), sep="\n  ")
     sys.exit(1 if bozuk else 0)

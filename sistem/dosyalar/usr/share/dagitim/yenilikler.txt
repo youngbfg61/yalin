@@ -1,2 +1,5 @@
-Yeni Yalın sürümleri artık Güncelleme Yöneticisi'nden gelir, ISO'yu yeniden indirmek gerekmez.
-Kurulumda bilgisayarın donanım saati de ayarlanır.
+Windows uygulamaları: .exe dosyasına çift tıkla, gerekirse Wine tek tıkla kurulur.
+Güncellemeden önce geri dönüş noktası alınır, sorun çıkarsa sistem önceki haline döner.
+Yazılım merkezinde Flathub: Spotify, Discord, Steam ve çok daha fazlası.
+Windows'un yanına kurulumda açılış menüsünde iki sistem de görünür.
+İlk girişte Başlarken penceresi.

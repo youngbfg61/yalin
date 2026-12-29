@@ -1,0 +1,41 @@
+#!/bin/sh
+# Güncellemeden önce Timeshift ile geri dönüş noktası alır. guncelle-yardimci root olarak çağırır.
+# Kişisel dosyalar (/home) ve Flathub uygulamaları kapsam dışıdır. Son iki güncelleme noktası saklanır.
+# Çıkış: 0 alındı, 4 yer yok, 5 alınamadı. "@anlik-..." satırlarını Güncelleme Yöneticisi okur.
+export LC_ALL=C.UTF-8
+NOT="Güncelleme öncesi"
+command -v timeshift >/dev/null && command -v python3 >/dev/null || { echo "@anlik-hata"; exit 5; }
+echo "@anlik-basladi"
+A=/etc/timeshift/timeshift.json
+if [ ! -s "$A" ]; then
+    U=$(findmnt -no UUID /)
+    [ -n "$U" ] || { echo "@anlik-hata"; exit 5; }
+    python3 - "$U" "$A" <<'P' || { echo "@anlik-hata"; exit 5; }
+import json, sys
+with open("/etc/timeshift/default.json", encoding="utf-8") as f:
+    a = json.load(f)
+a.update(backup_device_uuid=sys.argv[1], do_first_run="false", btrfs_mode="false",
+         exclude=["/var/lib/flatpak/**", "/var/cache/apt/archives/**"])
+with open(sys.argv[2], "w", encoding="utf-8") as f:
+    json.dump(a, f, indent=2)
+P
+fi
+# Yer: ilk nokta sistemin tam kopyasıdır, sonrakiler sadece değişenleri tutar
+BOS=$(df -B1M --output=avail / | tail -1)
+if ls -d /timeshift/snapshots/*/localhost >/dev/null 2>&1; then
+    GEREK=5000
+else
+    GEREK=$(($(du -sxB1M --exclude=/var/lib/flatpak /usr /var /etc /opt /boot 2>/dev/null | awk '{t += $1} END {print t}') + 5000))
+fi
+if [ "$BOS" -lt "$GEREK" ]; then echo "@anlik-yer:$GEREK:$BOS"; exit 4; fi
+timeshift --create --scripted --rsync --quiet --tags O --comments "$NOT" 2>&1 | tr '\r' '\n' | grep -v '^ *$'
+SON=$(timeshift --list --scripted 2>/dev/null | awk -v n="$NOT" '/^[0-9]+ +>/ && index($0, n) {print $3}' | sort)
+YENI=$(echo "$SON" | tail -1)
+# Gerçekten az önce mi alındı?
+if [ -z "$YENI" ] || [ ! -e "/timeshift/snapshots/$YENI/info.json" ] || [ -z "$(find "/timeshift/snapshots/$YENI/info.json" -mmin -30)" ]; then
+    echo "@anlik-hata"; exit 5
+fi
+echo "$SON" | head -n -2 | while read -r ad; do
+    [ -n "$ad" ] && timeshift --delete --scripted --snapshot "$ad" >/dev/null 2>&1
+done
+echo "@anlik-tamam:$YENI"

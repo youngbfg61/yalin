@@ -29,6 +29,9 @@ if [ -d /run/live/medium ]; then
     fi
 fi
 
+# İlk girişte kısa tur
+if [ ! -d /run/live/medium ] && [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/dagitim-baslarken" ]; then baslarken & fi
+
 # Yetki penceresi genelde kendi başlar. Başlamadıysa parola isteyen işler çalışmaz, biz açalım.
 pgrep -u "$(id -u)" -f 'lxpolkit|polkit-mate-auth|polkit-gnome-auth' >/dev/null && exit 0
 for a in /usr/bin/lxpolkit /usr/libexec/polkit-mate-authentication-agent-1 \

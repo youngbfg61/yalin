@@ -2,6 +2,7 @@
 """Güncelleme Yöneticisi: APT için sade bir arayüz."""
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -13,6 +14,7 @@ from ceviri import _  # noqa: E402
 
 YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
 VERI = "/usr/share/dagitim"
+ANLIK_YOK = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dagitim-anlik-yok")
 INST = re.compile(r"^Inst (\S+) (?:\[([^\]]+)\] )?\((\S+) ([^\[\)]*)")
 
 
@@ -142,6 +144,19 @@ def arayuz():
             self.ayrinti.add(gunluk)
             kutu.pack_start(self.ayrinti, False, False, 0)
 
+            # Kurmadan önce geri dönüş noktası (Timeshift)
+            self.anlik = Gtk.CheckButton(label=_("Kurmadan önce geri dönüş noktası al"), active=not os.path.exists(ANLIK_YOK))
+            self.anlik.set_tooltip_text(_("Güncelleme bir şeyi bozarsa sistemi önceki haline döndürebilirsin. Kişisel dosyalarına dokunmaz."))
+            self.anlik.connect("toggled", self.anlik_degisti)
+            self.anlik_notu = ""
+            geri = Gtk.Button(label=_("Önceki hale dön…"))
+            geri.connect("clicked", lambda *_x: subprocess.Popen(["timeshift-launcher"]))
+            satir = Gtk.Box(spacing=8)
+            satir.pack_start(self.anlik, True, True, 0)
+            satir.pack_end(geri, False, False, 0)
+            if shutil.which("timeshift"):
+                kutu.pack_start(satir, False, False, 0)
+
             dugmeler = Gtk.Box(spacing=8, halign=Gtk.Align.END)
             self.d_denetle = Gtk.Button(label=_("Denetle"))
             self.d_kur = Gtk.Button(label=_("Güncellemeleri kur"))
@@ -164,8 +179,30 @@ def arayuz():
                 self.aciklama.set_text(_("İşlem sürüyor. Bitince pencereyi kapatabilirsin."))
             return self.mesgul
 
+        def anlik_degisti(self, *_x):
+            if self.anlik.get_active():
+                if os.path.exists(ANLIK_YOK):
+                    os.remove(ANLIK_YOK)
+            else:
+                os.makedirs(os.path.dirname(ANLIK_YOK), exist_ok=True)
+                with open(ANLIK_YOK, "w", encoding="utf-8"):
+                    pass
+
+        def anlik_geldi(self, olay):
+            if olay == "@anlik-basladi":
+                self.durum(_("Geri dönüş noktası alınıyor…"), _("İlk seferinde birkaç dakika sürebilir. Bilgisayarı kapatma."))
+                return
+            if olay.startswith("@anlik-tamam"):
+                self.anlik_notu = _("Geri dönüş noktası alındı.")
+            elif olay.startswith("@anlik-yer"):
+                self.anlik_notu = _("Diskte yer az olduğu için geri dönüş noktası alınamadı.")
+            else:
+                self.anlik_notu = _("Geri dönüş noktası alınamadı.")
+            self.durum(_("Kuruluyor…"), self.anlik_notu + " " + _("Bilgisayarı kapatma. Bu birkaç dakika sürebilir."))
+
         def kilitle(self, acik):
             self.mesgul = acik
+            self.anlik.set_sensitive(not acik)
             self.d_denetle.set_sensitive(not acik)
             self.d_kur.set_sensitive(not acik and len(self.depo) > 0)
             self.cubuk.set_visible(acik)
@@ -177,6 +214,9 @@ def arayuz():
             self.metin.scroll_to_iter(tampon.get_end_iter(), 0, False, 0, 0)
 
         def satir_geldi(self, satir):
+            if satir.startswith("@anlik-"):
+                self.anlik_geldi(satir)
+                return
             parca = satir.split(":", 3)
             if parca[0] in ("dlstatus", "pmstatus") and len(parca) == 4:
                 try:
@@ -186,13 +226,13 @@ def arayuz():
             elif satir.strip():
                 self.yaz(satir)
 
-        def calistir(self, komut, bitince):
+        def calistir(self, bitince, *komut):
             self.kilitle(True)
 
             def is_parcacigi():
                 try:
                     surec = subprocess.Popen(
-                        ["pkexec", YARDIMCI, komut], stdin=subprocess.DEVNULL,
+                        ["pkexec", YARDIMCI, *komut], stdin=subprocess.DEVNULL,
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                         text=True, errors="replace")
                     for satir in surec.stdout:
@@ -251,10 +291,11 @@ def arayuz():
                 else:
                     self.listele((_("Sistem güncel"), _("Kurulacak yeni güncelleme yok.")))
 
-            self.calistir("denetle", bitti)
+            self.calistir(bitti, "denetle")
 
         def kur(self):
             cekirdek = self.cekirdek
+            self.anlik_notu = ""
             self.durum(_("Kuruluyor…"), _("Bilgisayarı kapatma. Bu birkaç dakika sürebilir."))
 
             def bitti(kod):
@@ -267,10 +308,11 @@ def arayuz():
                     self.ayrinti.set_expanded(True)
                 else:
                     self.listele((_("Güncellemeler kuruldu"),
-                                  _("Yeni çekirdeğe geçmek için bilgisayarı yeniden başlat.")
-                                  if cekirdek else _("Sistem güncel.")))
+                                  " ".join(filter(None, (self.anlik_notu,
+                                                         _("Yeni çekirdeğe geçmek için bilgisayarı yeniden başlat.")
+                                                         if cekirdek else _("Sistem güncel."))))))
 
-            self.calistir("yukle", bitti)
+            self.calistir(bitti, "yukle", *(["anlik"] if self.anlik.get_active() and shutil.which("timeshift") else []))
 
     uyg = Gtk.Application(application_id="org.dagitim.Guncelleme",
                           flags=Gio.ApplicationFlags.FLAGS_NONE)

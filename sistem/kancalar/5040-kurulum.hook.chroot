@@ -29,7 +29,7 @@ cat > /etc/calamares/modules/partition.conf <<'S'
 efi:
     mountPoint: "/boot/efi"
     recommendedSize: 512MiB
-    minimumSize: 100MiB
+    minimumSize: 32MiB
     label: "EFI"
 userSwapChoices: [ none, small, suspend ]
 initialPartitioningChoice: none

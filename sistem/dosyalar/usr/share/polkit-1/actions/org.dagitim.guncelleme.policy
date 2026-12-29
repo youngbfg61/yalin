@@ -74,4 +74,13 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/dagitim/guncelle-yardimci</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">canli-dil</annotate>
   </action>
+  <action id="org.dagitim.guncelleme.wine">
+    <description>Install Windows app support</description>
+    <description xml:lang="tr">Windows uygulama desteğini kur</description>
+    <message>Enter your password to install Windows app support</message>
+    <message xml:lang="tr">Windows uygulama desteğini kurmak için parolanı gir</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/dagitim/guncelle-yardimci</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">wine</annotate>
+  </action>
 </policyconfig>

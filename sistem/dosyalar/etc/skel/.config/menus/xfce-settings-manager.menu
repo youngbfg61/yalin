@@ -57,6 +57,7 @@
       <Filename>hakkinda.desktop</Filename>
       <Filename>guncelleme-yoneticisi.desktop</Filename>
       <Filename>org.gnome.Software.desktop</Filename>
+      <Filename>exe-ac.desktop</Filename>
       <Filename>gparted.desktop</Filename>
       <Filename>org.gnome.DiskUtility.desktop</Filename>
       <Filename>timeshift-gtk.desktop</Filename>

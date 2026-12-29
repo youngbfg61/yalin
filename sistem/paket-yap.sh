@@ -40,6 +40,7 @@ Version: $SURUM
 Architecture: all
 Maintainer: $AD <$KOD@localhost>
 Depends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, pkexec, apt, libnotify-bin, unattended-upgrades, plymouth, plymouth-themes, x11-xserver-utils, xfconf
+Recommends: timeshift, flatpak, gnome-software-plugin-flatpak, xdg-desktop-portal-gtk
 Section: misc
 Priority: optional
 Homepage: $SITE

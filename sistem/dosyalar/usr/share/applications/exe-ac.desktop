@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Apps
+Name[tr]=Windows Uygulamaları
+Comment=Open .exe and .msi files
+Comment[tr]=.exe ve .msi dosyalarını aç
+Exec=exe-ac %f
+Icon=exe-ac
+Keywords=windows;wine;exe;msi;program;
+Categories=System;
+MimeType=application/x-ms-dos-executable;application/vnd.microsoft.portable-executable;application/x-msdownload;application/x-dosexec;application/x-msi;application/x-ms-shortcut;application/x-bat;
+StartupNotify=true

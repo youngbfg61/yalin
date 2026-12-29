@@ -5,6 +5,10 @@ CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc
 cp /usr/share/dagitim/sources.list "$CHROOT/etc/apt/sources.list"
 rm -f "$CHROOT/etc/xdg/autostart/calamares-desktop-icon.desktop"
 rm -rf "$CHROOT/usr/lib/dagitim/grub" "$CHROOT/usr/lib/live/config/1190-dagitim" "$CHROOT/etc/lightdm/lightdm.conf.d/99-canli.conf"
+# Windows donanım saatini yerel saat sayar. Aynı bilgisayarda iki sistemin saati birbirini bozmasın
+if grep -qi windows "$CHROOT/boot/grub/grub.cfg" 2>/dev/null; then
+    if [ -s "$CHROOT/etc/adjtime" ]; then sed -i 's/^UTC$/LOCAL/' "$CHROOT/etc/adjtime"; else printf '0.0 0 0.0\n0\nLOCAL\n' > "$CHROOT/etc/adjtime"; fi
+fi
 # UEFI: sihirbaz diske imzasız GRUB koyar, Secure Boot açık bilgisayar bunu reddeder.
 # İmzalı zinciri (shim > GRUB) yerleştir. BOOT klasörü, bilgisayar kaydı unutsa da açılsın diye.
 if [ -d /sys/firmware/efi ]; then

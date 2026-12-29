@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Getting Started
+Name[tr]=Başlarken
+Comment=First steps after installing
+Comment[tr]=Kurulumdan sonraki ilk adımlar
+Exec=baslarken
+Icon=/usr/share/dagitim/logo.svg
+Keywords=welcome;tour;tur;karşılama;
+Categories=System;
+StartupNotify=true
