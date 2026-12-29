@@ -17,7 +17,7 @@ def tek(yol, *arg):
     import gi
     gi.require_version("Gtk", "3.0")
     from gi.repository import GLib, Gtk
-    basilan, tur = set(), [0]
+    basilan, tur, bos = set(), [0], [0]
 
     def gez(w, liste):
         liste.append(w)
@@ -38,14 +38,17 @@ def tek(yol, *arg):
         hepsi = []
         for p in ust:
             gez(p, hepsi)
+        # Pencereyi kapatan düğmeler en sona kalsın
+        kapatan = ("Vazgeç", "Cancel", "Kapat", "Close", "Bitti", "Done", "Dene", "Try", "Kur", "Install")
+        hepsi.sort(key=lambda w: isinstance(w, Gtk.Button) and w.get_label() in kapatan)
         for w in hepsi:
-            ad = (type(w).__name__, w.get_label() if isinstance(w, Gtk.Button) else "", id(w))
-            if ad in basilan or not w.is_sensitive():
+            ad = (type(w).__name__, w.get_label() if isinstance(w, Gtk.Button) else "", hash(w))
+            if ad in basilan or not w.is_sensitive() or isinstance(w, Gtk.Scrollbar):
                 continue
             if isinstance(w, Gtk.Stack):
                 for c in w.get_children():
-                    if (id(w), id(c)) not in basilan:
-                        basilan.add((id(w), id(c)))
+                    if (hash(w), hash(c)) not in basilan:
+                        basilan.add((hash(w), hash(c)))
                         w.set_visible_child(c)
                         return True
             if not w.get_mapped():
@@ -65,10 +68,11 @@ def tek(yol, *arg):
                 return True
             if isinstance(w, Gtk.Button) and not isinstance(w, Gtk.FontButton):
                 basilan.add(ad)
-                print("  bas:", ad[1] or ad[0], flush=True)
+                print("  bas:", ad[1] or ad[0], "|", w.get_toplevel().get_title(), flush=True)
                 w.clicked()
                 return True
-        if tur[0] > 25:
+        bos[0] += 1
+        if bos[0] > 12:
             for p in ust:
                 p.close()
             GLib.timeout_add(1500, lambda: os._exit(0))
@@ -91,27 +95,38 @@ def hepsi():
                                 "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver")},
     }.items():
         with open(f"{t}/{ad}", "w", encoding="utf-8") as f:
-            f.write(f"#!/bin/sh\necho \"$(basename $0) $*\" >> {t}/cagrilar\n{govde}\n")
+            f.write(f"#!/bin/sh\necho \"$(basename \"$0\") $*\" >> {t}/cagrilar\n{govde}\n")
         os.chmod(f"{t}/{ad}", 0o755)
     resim = "/usr/share/dagitim/calamares/logo.png"
-    deb = os.environ["SINAMA_DEB"]
+    os.makedirs(f"{t}/p/DEBIAN")
+    with open(f"{t}/p/DEBIAN/control", "w", encoding="utf-8") as f:
+        f.write("Package: deneme-paket\nVersion: 1.0\nArchitecture: all\nMaintainer: Deneme <a@b.c>\nDescription: Deneme\n Uzun aciklama.\n")
+    deb = f"{t}/deneme paket.deb"
+    subprocess.run(["dpkg-deb", "-b", f"{t}/p", deb], check=True, stdout=subprocess.DEVNULL)
+    # Wine taklidi ayrı klasörde: exe-ac hem kuruluyken hem değilken denensin
+    os.makedirs(f"{t}/wine")
+    for x in ("wine", "wineboot"):
+        os.rename(f"{t}/{x}", f"{t}/wine/{x}")
     exe = f"{t}/Deneme Kurulumu.exe"
     with open(exe, "wb") as f:
         f.write(b"MZ" + b"\0" * 200)
     B, L = "/usr/bin/", "/usr/lib/dagitim/"
     isler = [(B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
-             (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "baslarken",)]
+             (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "exe-ac", exe, "+wine"), (B + "exe-ac", "+wine"), (B + "baslarken",)]
     def bir(dil, kod, i):
         ev = tempfile.mkdtemp()
-        ort = {**os.environ, "PATH": t + ":" + os.environ["PATH"], "HOME": ev, "XDG_CONFIG_HOME": ev + "/.config", "LANG": dil,
+        w = i[-1] == "+wine"
+        ort = {**os.environ, "PATH": (f"{t}/wine:" if w else "") + t + ":" + os.environ["PATH"], "HOME": ev, "XDG_CONFIG_HOME": ev + "/.config", "LANG": dil,
                "LC_ALL": dil, "SAHTE_KOD": kod, "SINAMA_RESIM": resim, "DAGITIM_KONUM": "http://127.0.0.1:9/", "GIO_USE_VFS": "local"}
         try:
-            s = subprocess.run(["dbus-run-session", "--", sys.executable, os.path.abspath(__file__), "--tek", *i],
+            s = subprocess.run(["dbus-run-session", "--", sys.executable, os.path.abspath(__file__), "--tek", *(i[:-1] if w else i)],
                                env=ort, capture_output=True, text=True, timeout=SURE)
             c, k = s.stdout + s.stderr, s.returncode
         except subprocess.TimeoutExpired as h:
             c, k = f"{h.stdout} {h.stderr} ZAMAN AŞIMI", 1
         kotu = k != 0 or "Traceback" in c
+        if os.environ.get("SINAMA_AYRINTI"):
+            print("\n".join([f"-- {dil[:2]} {kod} {i}", *(x for x in c.splitlines() if x.startswith("  bas:"))]), flush=True)
         satir = [" ".join(["BOZUK" if kotu else "tamam", dil[:2], kod, *map(os.path.basename, i), str(c.count("  bas:")), "düğme"])]
         if kotu:
             satir.append(c[-3000:])
@@ -124,7 +139,15 @@ def hepsi():
     with ThreadPoolExecutor(6) as h:
         bozuk = sum(h.map(lambda x: bir(*x), [(d, k, i) for d in ("tr_TR.UTF-8", "en_US.UTF-8") for k in ("0", "1", "126") for i in isler]))
     with open(f"{t}/cagrilar", encoding="utf-8") as f:
-        print("Çağrılanlar:", *sorted(set(f.read().splitlines())), sep="\n  ")
+        print("Çağrılanlar:", *sorted({x[:110] for x in f.read().splitlines()}), sep="\n  ")
+        f.seek(0)
+        hepsi_ = f.read()
+    for gerekli in ("yardimci deb ", "yardimci yukle", "yardimci denetle", "yardimci dil ", "yardimci saat-dilimi", "yardimci canli-dil",
+                    *(("yardimci wine", "wine /", "wine uninstaller", "wine winecfg", "gnome-software --details", "timeshift-launcher")
+                      if os.path.exists("/usr/bin/exe-ac") else ())):
+        if gerekli not in hepsi_:
+            print("HİÇ ÇALIŞMADI:", gerekli)
+            bozuk += 1
     sys.exit(1 if bozuk else 0)
 
 
