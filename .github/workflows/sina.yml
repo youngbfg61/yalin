@@ -1,14 +1,15 @@
 name: ISO sına
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['sinama/**', '.github/workflows/sina.yml']
+  workflow_run:
+    workflows: ["ISO üret"]
+    types: [completed]
 permissions:
   contents: read
   actions: read
 jobs:
   sina:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
