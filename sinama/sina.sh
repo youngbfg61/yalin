@@ -13,7 +13,7 @@ ac() { # ac usb|disk
         -drive "if=pflash,format=raw,unit=0,readonly=on,file=$KOD" -drive "if=pflash,format=raw,unit=1,file=$D/vars" \
         -vga std -device qemu-xhci -device usb-tablet "${U[@]}" -device intel-hda -device hda-duplex \
         -drive "if=none,id=d,format=raw,cache=unsafe,file=$D/disk" -device virtio-blk-pci,drive=d,bootindex=2 \
-        -display none -monitor "unix:$D/mon,server,nowait" -nic user & PID=$!
+        -serial "file:$D/seri" -display none -monitor "unix:$D/mon,server,nowait" -nic user & PID=$!
     sleep 2
 }
 m() { echo "$1" | socat - "unix-connect:$D/mon" >/dev/null; }
@@ -36,8 +36,10 @@ y "calamares-install-debian"; t ret; sleep 25; g 04-sihirbaz
 t alt-s; sleep 4; g 05-konum; t alt-s; sleep 3; g 06-klavye; t alt-s; sleep 8
 t tab tab tab; sleep 1; t up spc; sleep 4; g 07-disk
 t alt-s; sleep 3; y genc; t tab tab tab; y deneme1; t tab; y deneme1; sleep 2; g 08-kullanici
-t alt-s; sleep 4; g 09-ozet; t alt-k; sleep 3; t alt-k; sleep 60; g 10-kurulum
-for i in $(seq 1 "${DAKIKA:-9}"); do sleep 60; done; g 11-bitti
+t alt-s; sleep 4; g 09-ozet; t alt-k; sleep 3; t alt-k; sleep 60; g 10-kurulum; sleep 30; g 10b-kurulum
+for i in $(seq 1 "${DAKIKA:-7}"); do sleep 60; done; g 11-bitti
+t ctrl-alt-t; sleep 5; y "sudo cp /root/.cache/calamares/session.log /dev/tty"; t shift-s; y 0; t ret; sleep 4; g 11b-gunluk
+echo "@@GUNLUK"; grep -aiE 'qml|slide|error|warn|fail' "$D/seri" | cut -c1-300 | tail -60; echo "@@GUNLUKSON"
 kapat 1
 echo "== Diskten aç"
 ac disk; sleep 60; g 12-giris; y deneme1; t ret; sleep 30; g 13-masaustu

@@ -21,3 +21,8 @@ rm -f /etc/xdg/autostart/redshift-gtk.desktop
 grep -rhoE '[A-Za-z0-9._-]+\.desktop' /etc/skel/.config /etc/xdg/mimeapps.list | sort -u | while read -r d; do
     [ -e "/usr/share/applications/$d" ] || [ -e "/usr/local/share/applications/$d" ] || echo "EKSIK UYGULAMA: $d"
 done
+# Panelde adı geçen eklentilerden biri eksikse her girişte hata penceresi çıkar
+P=/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+for e in $(sed -n 's/.*name="plugin-[0-9]*" type="string" value="\([^"]*\)".*/\1/p' "$P" | sort -u); do
+    [ -e "/usr/share/xfce4/panel/plugins/$e.desktop" ] || { echo "Panel eklentisi yok: $e" >&2; exit 1; }
+done

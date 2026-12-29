@@ -1,0 +1,26 @@
+name: Deneme sürümü yayınla
+# "deneme-1" gibi bir etiket gönderilince son üretilen ISO'yu Releases sayfasına koyar. Orada süresi dolmaz.
+on:
+  push:
+    tags: ["deneme-*"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Son ISO'yu al
+        run: |
+          id=$(gh run list -w iso.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          sudo mkdir -p /mnt/iso; sudo chown "$USER" /mnt/iso
+          gh run download "$id" -n iso -D /mnt/iso
+          cd /mnt/iso && sha256sum -c ./*.sha256
+      - name: Yayınla
+        run: |
+          . ./ayarlar.conf
+          gh release create "$GITHUB_REF_NAME" /mnt/iso/* --prerelease --title "$AD $SURUM deneme sürümü (${GITHUB_REF_NAME#deneme-})" --notes-file .github/deneme-notu.md
