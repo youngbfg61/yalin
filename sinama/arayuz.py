@@ -104,9 +104,9 @@ def hepsi():
     deb = f"{t}/deneme paket.deb"
     subprocess.run(["dpkg-deb", "-b", f"{t}/p", deb], check=True, stdout=subprocess.DEVNULL)
     # Wine taklidi ayrı klasörde: exe-ac hem kuruluyken hem değilken denensin
-    os.makedirs(f"{t}/wine")
+    os.makedirs(f"{t}/wdiz")
     for x in ("wine", "wineboot"):
-        os.rename(f"{t}/{x}", f"{t}/wine/{x}")
+        os.rename(f"{t}/{x}", f"{t}/wdiz/{x}")
     exe = f"{t}/Deneme Kurulumu.exe"
     with open(exe, "wb") as f:
         f.write(b"MZ" + b"\0" * 200)
@@ -116,7 +116,7 @@ def hepsi():
     def bir(dil, kod, i):
         ev = tempfile.mkdtemp()
         w = i[-1] == "+wine"
-        ort = {**os.environ, "PATH": (f"{t}/wine:" if w else "") + t + ":" + os.environ["PATH"], "HOME": ev, "XDG_CONFIG_HOME": ev + "/.config", "LANG": dil,
+        ort = {**os.environ, "PATH": (f"{t}/wdiz:" if w else "") + t + ":" + os.environ["PATH"], "HOME": ev, "XDG_CONFIG_HOME": ev + "/.config", "LANG": dil,
                "LC_ALL": dil, "SAHTE_KOD": kod, "SINAMA_RESIM": resim, "DAGITIM_KONUM": "http://127.0.0.1:9/", "GIO_USE_VFS": "local"}
         try:
             s = subprocess.run(["dbus-run-session", "--", sys.executable, os.path.abspath(__file__), "--tek", *(i[:-1] if w else i)],
