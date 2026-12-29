@@ -1,9 +1,7 @@
 name: ISO üret
+# Sadece elle: ISO ilk kurulum içindir. Yeni sürümler paketle, Güncelleme Yöneticisi'nden gider
 on:
   workflow_dispatch:
-  push:
-    branches: [main, 'surum-*']
-    paths: ['derle.sh', 'ayarlar.conf', 'sistem/**', '.github/workflows/iso.yml']
 concurrency:
   group: iso-${{ github.ref_name }}
   cancel-in-progress: true

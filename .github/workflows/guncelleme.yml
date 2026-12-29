@@ -1,0 +1,57 @@
+name: Güncellemeyi sına
+# Yayındaki ISO'yu kurar (disk saklanır), sonra güncellemeyi ve kurulu sistemi onun üstünde dener. ISO üretmez.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'surum-*']
+    paths: ['ayarlar.conf', 'sistem/**', 'sinama/makine.py', 'sinama/taban.py', 'sinama/senaryo.py', '.github/workflows/guncelleme.yml']
+concurrency:
+  group: guncelleme-${{ github.ref_name }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  TABAN: v1.2
+jobs:
+  taban:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - id: o
+        uses: actions/cache@v5
+        with:
+          path: /mnt/taban
+          key: taban-${{ env.TABAN }}-${{ hashFiles('sinama/taban.py') }}
+          lookup-only: true
+      - if: steps.o.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo mkdir -p /mnt/taban /mnt/iso; sudo chown "$USER" /mnt/taban /mnt/iso
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf imagemagick >/dev/null
+          gh release download "$TABAN" -p '*.iso*' -D /mnt/iso
+          (cd /mnt/iso && sha256sum -c ./*.sha256)
+          sudo python3 sinama/taban.py /mnt/iso/*.iso /mnt/taban/disk.qcow2
+          sudo chown -R "$USER" /mnt/taban; ls -lh /mnt/taban
+  sina:
+    needs: taban
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        senaryo: [olc]
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo mkdir -p /mnt/taban; sudo chown "$USER" /mnt/taban
+      - uses: actions/cache/restore@v5
+        with:
+          path: /mnt/taban
+          key: taban-${{ env.TABAN }}-${{ hashFiles('sinama/taban.py') }}
+          fail-on-cache-miss: true
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf imagemagick >/dev/null
+          sudo python3 sinama/senaryo.py ${{ matrix.senaryo }} /mnt/taban/disk.qcow2
