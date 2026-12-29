@@ -18,8 +18,8 @@ jobs:
           echo "=== boyut flatpak"; apt-get install -s flatpak gnome-software gnome-software-plugin-flatpak xdg-desktop-portal-gtk | grep -c ^Inst
           apt-get install --assume-no flatpak gnome-software-plugin-flatpak xdg-desktop-portal-gtk 2>&1 | grep -E 'Need to get|space'
           dpkg --add-architecture i386; apt-get update -qq
-          for p in "wine wine64 wine32:i386" "wine wine64 wine32:i386 winetricks winbind" "wine wine64"; do echo "=== $p"; apt-get install --assume-no --no-install-recommends $p 2>&1 | grep -E 'Need to get|space|Err|Depends'; done
-          apt-cache policy wine winetricks timeshift | grep -E '^[a-z]|Cand'
+          for p in "wine wine64"; do echo "=== $p"; apt-get install --assume-no --no-install-recommends $p 2>&1 | grep -E 'Need to get|space|Err|Depends' || true; done
+          set +e; apt-cache policy wine winbind timeshift | grep -E '^[a-z]|Cand'
           apt-get install -y -qq --no-install-recommends wine wine64 wine32:i386 xvfb xauth gcc-mingw-w64-x86-64-win32 gcc-mingw-w64-i686-win32 timeshift file shared-mime-info xdg-utils desktop-file-utils >/tmp/k 2>&1 || tail /tmp/k
           echo "=== wine dosyalari"; dpkg -L wine wine64 | grep -E 'applications|mime|README|bin/'; for f in $(dpkg -L wine wine64| grep '\.desktop$'); do echo "-- $f"; cat $f; done; zcat -f /usr/share/doc/wine/README.debian* | head -120
           echo "=== mime"; cd /tmp; printf '#include <windows.h>\n#include <stdio.h>\nint main(){FILE*f=fopen("Z:\\\\tmp\\\\cikti.txt","a");fprintf(f,"merhaba %%d\\n",(int)sizeof(void*)*8);fclose(f);return 0;}\n' > a.c
