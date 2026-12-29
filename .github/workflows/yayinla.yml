@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       iso:
-        description: "Son üretilen ISO'yu da sürüme ekle (çoğu sürümde gerekmez)"
+        description: "ISO da ekle (boş bırak, sadece yeni ISO ürettiysen işaretle)"
         type: boolean
         default: false
 permissions:
@@ -46,9 +46,12 @@ jobs:
           . ./ayarlar.conf
           id=$(gh run list -w iso.yml -b main -s success -L 1 --json databaseId -q '.[0].databaseId')
           sudo mkdir -p /mnt/iso; sudo chown "$USER" /mnt/iso
-          gh run download "$id" -n iso -D /mnt/iso
+          [ -z "$id" ] || gh run download "$id" -n iso -D /mnt/iso || true
+          # Kutu yanlışlıkla işaretlendiyse yayın durmasın: bu sürümün ISO'su yoksa ISO'suz devam
+          if [ ! -e "/mnt/iso/$KOD-$SURUM-amd64.iso" ]; then
+            echo "::warning::$SURUM için üretilmiş ISO yok, ISO'suz yayınlanıyor"; sudo rm -rf /mnt/iso; exit 0
+          fi
           cd /mnt/iso
-          [ -e "$KOD-$SURUM-amd64.iso" ] || { echo "::error::Son üretilen ISO $SURUM sürümü değil"; ls; exit 1; }
           sha256sum -c ./*.sha256
       - name: İndirme düğmesi
         run: |
