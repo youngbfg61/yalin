@@ -2,6 +2,14 @@
 
 Debian 13 üzerine kurulu, sade masaüstü dağıtımı. JeOS mantığı: önerilen ek paketler kurulmaz, listede ne varsa o ve bağımlılıkları gelir.
 
+## İndir
+
+### [⬇️ Yalın 1.0 ISO'sunu indir](https://github.com/youngbfg61/yalin/releases/download/deneme-1/yalin-1.0-amd64.iso)
+
+1,5 GB, 64-bit Intel ve AMD bilgisayarlar için. Bütün sürümler ve notlar: [indirme sayfası](https://github.com/youngbfg61/yalin/releases)
+
+Bu bir deneme sürümüdür. ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekiler silinir), bilgisayarı USB'den aç ve önce **Dene** ile bak. **Kur** seçeneğinde "Diski sil" dersen o diskteki her şey silinir.
+
 ## İçindekiler
 
 - **Masaüstü:** Xfce, Yalın temaları (5 renk, açık ve koyu), 10 özgün duvar kağıdı
