@@ -141,9 +141,10 @@ class Makine:
         try:
             b = time.time()
             self.s.wait(120)
-            print(f"Kapanma {time.time() - b:.0f} sn", flush=True)
+            b = time.time() - b
+            kontrol(f"Kapanma 40 saniyeden kısa ({b:.0f})", b < 40)
         except subprocess.TimeoutExpired:
-            print("Kapanma uzun sürdü, zorla kapatıldı", flush=True)
+            kontrol("Kendi kendine kapandı", False)
             self.s.kill()
             self.s.wait()
 
