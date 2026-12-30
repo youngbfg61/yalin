@@ -35,7 +35,7 @@ img{max-width:100%;display:block}a{color:inherit}p{max-width:62ch}.s{color:var(-
 <style>
 .kahraman{position:relative;isolation:isolate;padding:18px max(5vw,16px) clamp(48px,6vw,88px);overflow:hidden}
 .sahne{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
-[data-t=erik] #sahne,[data-t=cinar] #sahne{transform:scaleX(-1)}
+[data-t=erik] #sahne,[data-t=cinar] #sahne,[data-t=orman] #sahne{transform:scaleX(-1)}
 .kahraman::after{content:"";position:absolute;inset:0 0 auto;height:min(600px,62%);z-index:-1;--g:light-dark(var(--g1),var(--g2));background:linear-gradient(90deg,var(--g) 30%,transparent 72%);-webkit-mask:linear-gradient(#0000,#000 14%,#000 80%,#0000);mask:linear-gradient(#0000,#000 14%,#000 80%,#0000);opacity:.93}
 @media(max-width:640px){.kahraman::after{background:var(--g);opacity:.8}}
 nav{display:flex;align-items:center;gap:6px 22px;font-weight:500}nav a{text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline;text-underline-offset:5px}
@@ -52,7 +52,7 @@ h1{font-size:clamp(40px,6.6vw,72px);line-height:1.02;font-weight:800;letter-spac
 @media(max-width:640px){nav a:not(.m){display:none}.sec button{padding:6px}.sec .ad{font-size:15px;padding-right:4px}}
 </style>
 <section class="kahraman" id="ust">
-  <img class="sahne" id="sahne" src="img/d-cinar.webp" alt="">
+  <img class="sahne" id="sahne" src="img/d-orman.webp" alt="">
   <div class="ic">
     <nav aria-label="Ana menü"><a class="m" href="#ust"><img src="img/logo.svg" alt="">Yalın</a><a href="#icinde">İçindekiler</a><a href="#kurulum">Kurulum</a><a href="#destek">Güncelleme</a><a href="#hakkinda">Hakkında</a><a href="#sorular">Sorular</a></nav>
     <header>
@@ -62,7 +62,7 @@ h1{font-size:clamp(40px,6.6vw,72px);line-height:1.02;font-weight:800;letter-spac
       <p class="not" id="durum">İlk ISO hazırlanıyor.</p>
     </header>
     <div class="sec" role="group" aria-label="Yalın teması seç" id="sec"></div>
-    <div class="ekran"><img id="masa" src="img/cinar.webp" width="1440" height="900" alt="Yalın masaüstü ve Görünüm uygulaması, Çınar teması"></div>
+    <div class="ekran"><img id="masa" src="img/orman.webp" width="1440" height="900" alt="Yalın masaüstü ve Görünüm uygulaması, Orman teması"></div>
   </div>
 </section>
 
@@ -160,7 +160,7 @@ footer{background:var(--derin);color:#dbe4e1;padding:40px max(5vw,16px)}footer .
 const DEPO = "", SURUM = "", ETIKET = "", ISO = "", SON = ""; // Yayınlarken doldurulur
 const $ = i => document.getElementById(i), kok = document.documentElement;
 const T = [["orman","Orman","#1f6f62"],["deniz","Deniz","#1d6396"],["kiremit","Kiremit","#a8431f"],["erik","Erik","#7a3b78"],["cinar","Çınar","#7d6414"],["komur","Kömür","#46525e"]];
-let t = "cinar", koyu = kok.dataset.theme ? kok.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+let t = "orman", koyu = kok.dataset.theme ? kok.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
 $("sec").innerHTML = T.map(([k,a,r]) => `<button type="button" data-k="${k}" aria-label="${a}"><i style="--r:${r}"></i><span class="ad">${a}</span></button>`).join("")
   + `<button type="button" id="koyu"><i style="--r:linear-gradient(135deg,#f4ead2 50%,#101c2a 50%)"></i><span class="ad">Koyu</span></button>`;
 const uygula = () => {

@@ -178,8 +178,9 @@ def merkez(taban):
     # Eski sürüme indirilen uygulama günlük servisle kendiliğinden güncelleniyor mu?
     kontrol("Flathub zamanlayıcısı açık", oku(m, "systemctl is-enabled dagitim-flathub.timer; systemctl is-active dagitim-flathub.timer").split() == ["enabled", "active"])
     U = "io.github.flattool.Warehouse"
-    eski = oku(m, f"flatpak remote-info --system --log flathub {U} | grep -E '^ *Commit:' | sed -n 2p | awk '{{print $2}}'")
+    eski = oku(m, f"LC_ALL=C.UTF-8 flatpak remote-info --system --log flathub {U} | grep -E '^ *Commit:' | sed -n 2p | awk '{{print $2}}'")
     m.calistir(f"flatpak update --system -y --noninteractive --commit={eski} {U}", sure=300)
+    time.sleep(1)
     kontrol("Uygulama eski sürüme indirildi", eski and oku(m, f"flatpak info --system -c {U}") == eski)
     m.calistir("systemctl start dagitim-flathub.service; journalctl -u dagitim-flathub.service --no-pager | tail -8", sure=600)
     kontrol("Uygulama kendiliğinden güncellendi", oku(m, f"flatpak info --system -c {U}") not in ("", eski))

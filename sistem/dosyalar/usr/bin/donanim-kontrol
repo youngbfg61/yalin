@@ -72,7 +72,7 @@ def eksik(d, *ipucu):
 
 
 def internet(_d):
-    s = komut("nmcli", "networking", "connectivity", "check").strip()
+    s = komut("nmcli", "networking", "connectivity", "check").strip() or komut("nmcli", "networking", "connectivity").strip()
     if s == "full":
         return IYI, _("Bağlı"), ""
     if s in ("limited", "portal"):
