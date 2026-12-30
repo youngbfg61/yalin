@@ -520,6 +520,11 @@ def guncelle(taban):
             time.sleep(30)
             if i % 3 == 2:
                 m.resim(f"r1-donuyor{i:02}")
+                try:
+                    m.calistir("uptime; systemctl list-jobs --no-pager | head -20; ps -eo pid,ppid,stat,etimes,args | grep -vE '\\[|sina-ajan' | tail -45; ls -t /var/log/timeshift | head -2; tail -15 /var/log/timeshift/$(ls -t /var/log/timeshift | head -1)", sure=20)
+                except (OSError, ValueError) as h:
+                    print("araç yok:", h, flush=True)
+                    break
         m.a = None
         m.kapat()
         m = Makine(taban, 2048)

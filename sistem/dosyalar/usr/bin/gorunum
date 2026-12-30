@@ -152,10 +152,10 @@ def yeni_gorunum():
         varsayilan_duvar("cinar")
         varsayilan_duvar("sedir")
     # 1.5: yüksek panel, tarihli saat, ortada açılan pencereler. Sadece eski varsayılan duruyorsa
-    if kanal_oku("xfce4-panel").get("/panels/panel-1/size") == "40":
+    if kanal_oku("xfce4-panel").get("/panels/panel-1/size") == "40" and duzen_oku() == "klasik":
         ayarla("xfce4-panel", "/panels/panel-1/size", 44)
     saat = saat_yolu()
-    if saat and kanal_oku("xfce4-panel").get(f"{saat}/digital-layout") == "3":
+    if saat and onceki in ("", "1.3", "1.4") and duzen_oku() == "klasik" and kanal_oku("xfce4-panel").get(f"{saat}/digital-layout") == "3":
         for oz, tur, deger in (("digital-layout", "uint", 1), ("digital-date-format", "string", TARIH),
                                ("digital-date-font", "string", "Inter 8")):
             yaz("xfce4-panel", f"{saat}/{oz}", tur, deger)

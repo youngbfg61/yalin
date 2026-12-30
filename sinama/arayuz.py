@@ -14,7 +14,9 @@ SURE = 130
 
 def tek(yol, *arg):
     import runpy
+    import faulthandler
     import gi
+    faulthandler.dump_traceback_later(SURE - 25, exit=True)
     gi.require_version("Gtk", "3.0")
     from gi.repository import GLib, Gtk
     basilan, tur, bos = set(), [0], [0]
