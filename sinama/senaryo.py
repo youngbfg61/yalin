@@ -331,16 +331,31 @@ def takil(taban):
     m = Makine(taban, 4096)
     giris(m, 60)
     m.bas("alt+f4")
-    for h in ("0", "1"):
-        m.calistir(f"export YALIN_HIZLI={h}; (yalin-ai >/dev/null 2>&1 &); sleep 4; for i in 1 2 3; do t0=$(date +%s%N); timeout 20 yalin-ai --sor 'hesap makinesini aç'; echo $? $(( ($(date +%s%N)-t0)/1000000 )) ms; sleep 3; pgrep -c galculator; pkill galculator; done", "genc", 120)
-        m.calistir("for p in $(pgrep -x yalin-ai) $(pgrep -f '^/usr/bin/python3 /usr/bin/yalin-ai'); do echo PID $p; gdb -p $p -batch -ex 'thread apply all bt 25' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-150; done", sure=120)
-        m.calistir("killall yalin-ai; pkill -f '[b]in/yalin-ai'; sleep 1", "genc")
-    m.bas("meta_l")
-    time.sleep(3)
-    m.yaz("hesap\n")
-    time.sleep(4)
-    kontrol("Başlat'tan uygulama açılıyor", not m.calistir("pgrep galculator", "genc")[0])
-    m.resim("k1")
+    iz = "for p in $(pgrep -f '^/usr/bin/python3 /usr/lib/dagitim/hazir'); do echo PID $p $(cat /proc/$p/comm) $(cat /proc/$p/task/*/comm | tr '\\n' ' '); done"
+    m.calistir(iz)
+    for i in range(6):
+        m.bas("meta_l")
+        time.sleep(2.5)
+        m.yaz("hesap")
+        time.sleep(1.5)
+        if i in (0, 3):
+            m.resim(f"k{i}")
+        m.yaz("\n")
+        time.sleep(4)
+        if not kontrol(f"Başlat'tan uygulama açılıyor {i}", not m.calistir("pgrep galculator", "genc")[0]):
+            m.resim(f"k-kaldi{i}")
+            m.calistir(iz)
+            m.calistir("for p in $(cat /run/user/1000/yalin-baslat.pid); do gdb -p $p -batch -ex 'thread apply all bt 40' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-170; done; tail -20 /home/genc/.xsession-errors", sure=90)
+        m.calistir("pkill galculator; sleep 1", "genc")
+    for i in range(2):
+        m.calistir("apt-get install -y gnome-mines 2>&1 | tail -1", sure=300)
+        time.sleep(12)
+        if not kontrol(f"Masaüstüne geldi {i}", "Mines" in oku(m, "ls /home/genc/Masaüstü")):
+            m.calistir("cat /home/genc/.config/dagitim-masaustu.json | cut -c1-1500; gdb -p $(cat /run/user/1000/yalin-baslat.pid) -batch -ex 'thread apply all bt 40' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-170; tail -20 /home/genc/.xsession-errors", sure=90)
+        m.calistir("apt-get purge -y gnome-mines 2>&1 | tail -1", sure=200)
+        time.sleep(12)
+        kontrol(f"Masaüstünden gitti {i}", "Mines" not in oku(m, "ls /home/genc/Masaüstü"))
+        m.calistir("cat /home/genc/.config/dagitim-masaustu.json | tr ',' '\\n' | grep -iE 'mines|ekled' ; tail -5 /home/genc/.xsession-errors")
     m.kapat()
 
 
