@@ -12,10 +12,10 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 
 ## İçindekiler
 
-- **Masaüstü:** Xfce üzerinde kendi Başlat ekranı ve rıhtımı, kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), 16 özgün duvar kağıdı
+- **Masaüstü:** Xfce üzerinde kendi Başlat ekranı ve rıhtımı, kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), 18 özgün duvar kağıdı
 - **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Debian ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
-- **Yalın AI:** Türkçe yaz ya da Win+Y'ye basıp söyle. Uygulama açar, ayar değiştirir, ses, internet ve yavaşlık sorununa bakar, hatırlatır, nasıl yapılacağını anlatır. Hazır komutları tanıyan kurallı bir yardımcıdır, sohbet robotu değildir. İnternetsiz çalışır
+- **Yalın AI:** Türkçe yaz ya da Win+Y'ye basıp söyle. Uygulama açar, ayar değiştirir, ses, internet ve yavaşlık sorununa bakar, hatırlatır, nasıl yapılacağını anlatır. Hazır komutları tanıyan kurallı bir yardımcıdır, sohbet robotu değildir. İnternetsiz çalışır. “Çalışma modu deyince Writer'ı aç” gibi yeni komutlar öğrenir, öğrendikleri `~/.local/share/yalin-ai/hafiza.json` dosyasında kalır. Yol tarifi ve web araması tarayıcıda açılır
 - **Windows'tan Taşın:** aynı bilgisayardaki Windows'tan belge, fotoğraf ve yer imi alır, Windows'a yazmaz
 - **Telefonunu Bağla:** karekodla dosya gönderip alma, telefonu fare ve sunum kumandası yapma (aynı Wi-Fi, Android ve iPhone)
 - **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Yazılım Merkezi, Donanım Kontrolü, Yalın Hakkında, Paket Kurucu (`.deb`)
@@ -131,6 +131,8 @@ VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 | Ctrl + Alt + T | Uçbirim |
 
 ## Bilinmesi gerekenler
+
+- Akıcı pencereler (picom) sadece uygun Intel, AMD ve NVIDIA ekran kartlarında açılır, iki kez çökerse kendiliğinden kapanır. Görünüm > İnce ayar'dan kapatılabilir. Şimdiye kadar sanal makinede denendi.
 
 - Kablosuz yansıtma için televizyonun Miracast, Wi-Fi kartının Wi-Fi Direct desteklemesi gerekir. Program hâlâ deneme aşamasındadır, her televizyonla çalışmayabilir. 0.96 sürümü açılışta bazen çöktüğü için `ekran-yansit` onu yeniden açar. Ses televizyona gitmezse Ayarlar > Ses'ten "Network-Displays" çıkışını seç.
 - Yalın AI'nın kulağı ayrı pakettir (`yalin-ses`, yaklaşık 45 MB), mikrofona ilk basışta kurulur. Vosk'un küçük Türkçe modelini kullanır, gürültülü yerde yanlış duyabilir. Kapatma ve yeniden başlatmayı her zaman sorar.
