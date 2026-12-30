@@ -1,0 +1,31 @@
+name: Dil modeli dene
+on:
+  workflow_dispatch:
+  push:
+    branches: ['surum-*']
+    paths: ['sinama/model.py', '.github/workflows/model.yml']
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        m: ['Qwen3.5-2B', 'Qwen3.5-4B', 'gemma-4-E2B-it', 'gemma-3-4b-it']
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R ggml-org/llama.cpp -p '*bin-ubuntu-x64.tar.gz' -D /tmp/l
+          mkdir /tmp/ll; tar xf /tmp/l/*.tar.gz -C /tmp/ll; b=$(find /tmp/ll -name llama-server | head -1); export LD_LIBRARY_PATH=$(dirname $b)
+          for k in unsloth bartowski ggml-org; do
+            for r in "$k/${{ matrix.m }}-GGUF" "$k/google_${{ matrix.m }}-GGUF" "$k/Qwen_${{ matrix.m }}-GGUF"; do
+              f=$(curl -sSf "https://huggingface.co/api/models/$r/tree/main" 2>/dev/null | python3 -c 'import sys,json;l=[(x["path"],x["size"]) for x in json.load(sys.stdin) if "Q4_K_M" in x["path"] and "mmproj" not in x["path"]];print(l[0][0] if l else "")' || true)
+              [ -n "$f" ] && break 2
+            done
+          done
+          echo "MODEL $r $f"; curl -sSfL -o /tmp/m.gguf "https://huggingface.co/$r/resolve/main/$f"; ls -la /tmp/m.gguf; mv /tmp/m.gguf "/tmp/${{ matrix.m }}.gguf"; nproc
+          python3 sinama/model.py $b "/tmp/${{ matrix.m }}.gguf"
