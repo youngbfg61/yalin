@@ -3,6 +3,7 @@
   <!-- Xfce'nin kendi kısayollarına eklenir. Win+P (kablolu ikinci ekran) Xfce'de hazır gelir -->
   <property name="commands" type="empty">
     <property name="default" type="empty">
+      <property name="&lt;Super&gt;y" type="string" value="yalin-ai --dinle"/>
       <property name="&lt;Super&gt;k" type="string" value="ekran-yansit"/>
       <property name="&lt;Super&gt;i" type="string" value="xfce4-settings-manager"/>
       <!-- Türkçe Q klavyede İ harfinin yanındaki I tuşu -->

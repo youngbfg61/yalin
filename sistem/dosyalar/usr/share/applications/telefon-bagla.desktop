@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Connect Your Phone
+Name[tr]=Telefonunu Bağla
+Comment=Send files and use your phone as a remote, no app needed
+Comment[tr]=Uygulama kurmadan dosya gönder al, telefonu kumanda yap
+Exec=telefon-bagla
+Icon=phone
+Keywords=phone;android;iphone;transfer;telefon;fotoğraf;aktar;kumanda;karekod;
+Categories=Network;Utility;

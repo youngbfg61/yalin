@@ -1,0 +1,277 @@
+#!/usr/bin/python3
+"""Windows'tan Taşın: diskteki Windows'tan belgeleri, fotoğrafları ve yer imlerini alır. Windows'a hiçbir şey yazmaz."""
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+import tasin  # noqa: E402
+from ceviri import _  # noqa: E402
+
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk, Pango  # noqa: E402
+
+ADLAR = {"masaustu": (_("Masaüstü"), "user-desktop"), "belgeler": (_("Belgeler"), "folder-documents"), "resimler": (_("Resimler"), "folder-pictures"), "muzik": (_("Müzik"), "folder-music"),
+         "videolar": (_("Videolar"), "folder-videos"), "indirilenler": (_("İndirilenler"), "folder-download")}
+
+
+def boyut(b):
+    return GLib.format_size(int(b))
+
+
+def yazi(m, olcek=1.0, kalin=False, soluk=False, **k):
+    e = Gtk.Label(label=m, xalign=0, wrap=True, **k)
+    n = Pango.AttrList()
+    n.insert(Pango.attr_scale_new(olcek))
+    if kalin:
+        n.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+    e.set_attributes(n)
+    if soluk:
+        e.get_style_context().add_class("dim-label")
+    return e
+
+
+def arkada(is_, bitince):
+    def calis():
+        try:
+            s, h = is_(), None
+        except Exception as x:
+            s, h = None, x
+        GLib.idle_add(lambda: bitince(s, h) and False)
+    threading.Thread(target=calis, daemon=True).start()
+
+
+class Pencere(Gtk.Window):
+    def __init__(self):
+        super().__init__(title=_("Windows'tan Taşın"), window_position=Gtk.WindowPosition.CENTER)
+        self.set_default_size(620, 600)
+        self.set_icon_name("system-users")
+        self.bagli, self.dur, self.suren = [], False, False
+        k = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.ic = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=20)
+        k.add(self.ic)
+        self.alt = Gtk.Box(spacing=8, margin=12, halign=Gtk.Align.END)
+        dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        dis.pack_start(k, True, True, 0)
+        dis.pack_end(self.alt, False, False, 0)
+        self.add(dis)
+        self.connect("delete-event", self.kapat)
+        self.connect("destroy", lambda *_x: (self.birak(), Gtk.main_quit()))
+        self.basla()
+        self.show_all()
+
+    def birak(self):
+        for a in self.bagli:
+            tasin.coz(a)
+
+    def kapat(self, *_x):
+        if self.suren:
+            self.dur = True
+            return True
+        return False
+
+    def sayfa(self, baslik, metin="", *dugmeler):
+        for c in [*self.ic.get_children(), *self.alt.get_children()]:
+            c.destroy()
+        self.ic.add(yazi(baslik, 1.5, True))
+        if metin:
+            self.ic.add(yazi(metin, soluk=True))
+        for i, (ad, is_) in enumerate(dugmeler):
+            d = Gtk.Button(label=ad)
+            if i == len(dugmeler) - 1:
+                d.get_style_context().add_class("suggested-action")
+            d.connect("clicked", lambda _d, is_=is_: is_())
+            self.alt.add(d)
+        self.show_all()
+
+    def basla(self):
+        l = tasin.bolumler()
+        acik = [x for x in l if x[3] != "bitlocker"]
+        if not l:
+            self.sayfa(_("Windows diski bulunamadı"), _("Windows başka bir bilgisayardaysa dosyalarını USB belleğe kopyalayıp buradan alabilirsin. Diski USB kutusuyla taktıysan Yenile'ye bas."),
+                       (_("Kapat"), self.close), (_("Yenile"), self.basla))
+        elif not acik:
+            self.sayfa(_("Windows diski şifreli"), _("Disk BitLocker ile kilitli. Windows'u aç, Ayarlar > Gizlilik ve güvenlik > Cihaz şifreleme'yi kapat, bitmesini bekle, sonra burayı yeniden aç."),
+                       (_("Kapat"), self.close), (_("Yenile"), self.basla))
+        else:
+            self.sayfa(_("Windows'tan Taşın"), _("Belgelerini, fotoğraflarını ve tarayıcı yer imlerini Yalın'a kopyalar. Windows'a hiçbir şey yazılmaz, oradaki dosyaların yerinde kalır."),
+                       (_("Kapat"), self.close), (_("Windows'u bul"), lambda: self.ara(acik)))
+
+    def ara(self, l):
+        self.sayfa(_("Windows aranıyor…"), _("Diski okumak için parolan istenebilir."))
+        d = Gtk.Spinner(height_request=40)
+        d.start()
+        self.ic.add(d)
+        d.show()
+
+        def is_():
+            hepsi, hata = [], ""
+            for aygit, _e, _b, bag in l:
+                try:
+                    kok = bag or tasin.bagla(aygit)
+                    if not bag:
+                        self.bagli.append(aygit)
+                    hepsi += [(kok, ev) for ev in tasin.kullanicilar(kok)]
+                except (RuntimeError, OSError) as h:
+                    hata = str(h)
+            return hepsi, hata
+
+        def geldi(s, h):
+            hepsi, hata = s or ([], str(h))
+            if not hepsi:
+                self.sayfa(_("Windows kullanıcısı bulunamadı"), _("Disk açılamadı: {0}").format(hata) if hata else _("Bu diskte Windows kullanıcı klasörü yok."), (_("Kapat"), self.close), (_("Yeniden dene"), self.basla))
+            elif len(hepsi) == 1:
+                self.sec(*hepsi[0])
+            else:
+                self.sayfa(_("Hangisi sensin?"), _("Windows'ta birden çok kullanıcı var."))
+                for kok, ev in hepsi:
+                    b = Gtk.Button(label=os.path.basename(ev))
+                    b.connect("clicked", lambda _b, kok=kok, ev=ev: self.sec(kok, ev))
+                    self.ic.add(b)
+                self.show_all()
+        arkada(is_, geldi)
+
+    def sec(self, kok, ev):
+        self.sayfa(_("Merhaba {0}, neleri alayım?").format(os.path.basename(ev)), _("Dosyalar kendi klasörlerinin içinde “Windows'tan” adıyla durur."),
+                   (_("Kapat"), self.close), (_("Taşı"), lambda: self.tasi(ev, yi["l"])))
+        son = self.alt.get_children()[-1]
+        son.set_sensitive(False)
+        self.sec_kutu, self.boylar, yi = {}, {}, {"l": {}}
+        self.yer = yazi("", soluk=True)
+
+        def topla(*_x):
+            t = sum(self.boylar.get(k, 0) for k, c in self.sec_kutu.items() if c.get_active())
+            bos = shutil.disk_usage(os.path.expanduser("~")).free
+            sigar = t < bos - 1e9
+            self.yer.set_text(_("{0} kopyalanacak, diskte {1} boş.").format(boyut(t), boyut(bos)) + ("" if sigar else " " + _("Yer yetmiyor, bazılarını kaldır.")))
+            son.set_sensitive(sigar and self.hazir and (t > 0 or bool(yi["l"]) and self.yim.get_active()))
+        self.hazir = False
+        for k, (ad, simge) in ADLAR.items():
+            s = Gtk.Box(spacing=12)
+            c = Gtk.CheckButton()
+            c.set_active(k != "indirilenler")
+            c.get_accessible().set_name(ad)
+            c.connect("toggled", topla)
+            self.sec_kutu[k] = c
+            b = yazi(_("Bakılıyor…"), soluk=True)
+            s.pack_start(c, False, False, 0)
+            s.pack_start(Gtk.Image.new_from_icon_name(simge, Gtk.IconSize.DND), False, False, 0)
+            s.pack_start(yazi(ad, kalin=True), True, True, 0)
+            s.pack_end(b, False, False, 0)
+            self.ic.add(s)
+
+            def olctu(r, _h, k=k, b=b, c=c):
+                n, by = r or (0, 0)
+                self.boylar[k] = by
+                b.set_text(_("{0} dosya, {1}").format(n, boyut(by)) if n else _("Boş"))
+                c.set_sensitive(bool(n))
+                if not n:
+                    c.set_active(False)
+                self.hazir = len(self.boylar) == len(ADLAR)
+                topla()
+            arkada(lambda k=k: tasin.olc(ev, k), olctu)
+        s = Gtk.Box(spacing=12)
+        self.yim = Gtk.CheckButton(sensitive=False)
+        self.yim.get_accessible().set_name(_("Yer imleri"))
+        self.yim.connect("toggled", topla)
+        s.pack_start(self.yim, False, False, 0)
+        s.pack_start(Gtk.Image.new_from_icon_name("user-bookmarks", Gtk.IconSize.DND), False, False, 0)
+        s.pack_start(yazi(_("Yer imleri"), kalin=True), True, True, 0)
+        ye = yazi(_("Bakılıyor…"), soluk=True)
+        s.pack_end(ye, False, False, 0)
+        self.ic.add(s)
+        self.ic.add(self.yer)
+        alt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8)
+        self.ic.add(alt)
+
+        def yim_geldi(l, _h):
+            yi["l"] = l or {}
+            ye.set_text(", ".join(f"{t}: {tasin.say(x)}" for t, x in yi["l"].items()) or _("Yok"))
+            self.yim.set_sensitive(bool(l))
+            self.yim.set_active(bool(l))
+            topla()
+        arkada(lambda: tasin.yer_imleri(ev), yim_geldi)
+
+        def prog_geldi(l, _h):
+            if not l:
+                return
+            alt.add(yazi(_("Programlarının Yalın'daki karşılığı"), 1.15, True))
+            for w, y, i in l:
+                s = Gtk.Box(spacing=10)
+                s.pack_start(yazi(w if w == y else f"{w}  →  {y}"), True, True, 0)
+                if i:
+                    b = Gtk.Button(label=_("Yazılım Merkezi'nde aç"))
+                    b.connect("clicked", lambda _b, i=i: subprocess.Popen(["yazilim-merkezi", f"--uygulama={i}"], start_new_session=True))
+                    s.pack_end(b, False, False, 0)
+                alt.add(s)
+            alt.show_all()
+        arkada(lambda: tasin.programlar(kok, ev), prog_geldi)
+        self.show_all()
+
+    def tasi(self, ev, yer_im):
+        kodlar = [k for k, c in self.sec_kutu.items() if c.get_active()]
+        yi = yer_im if self.yim.get_active() else {}
+        toplam = max(1, sum(self.boylar[k] for k in kodlar))
+        self.dur, self.suren = False, True
+
+        def vazgec():
+            self.dur = True
+        self.sayfa(_("Taşınıyor…"), _("Bitene kadar bilgisayarı kapatma."), (_("Durdur"), vazgec))
+        c = Gtk.ProgressBar(show_text=True)
+        ad = yazi("", soluk=True, ellipsize=Pango.EllipsizeMode.MIDDLE)
+        ad.set_line_wrap(False)
+        self.ic.add(c)
+        self.ic.add(ad)
+        self.show_all()
+        d = {"b": 0, "ad": "", "t": time.time()}
+
+        def ilerle(b, a):
+            d["b"] += b
+            d["ad"] = a
+
+        def ciz():
+            if not self.suren:
+                return False
+            o = min(1, d["b"] / toplam)
+            c.set_fraction(o)
+            g = time.time() - d["t"]
+            k = g * (1 - o) / o if o > .02 and g > 3 else 0
+            c.set_text(f"%{o * 100:.0f}" + ("  " + (_("yaklaşık {0} dakika").format(round(k / 60)) if k > 90 else _("bir dakikadan az")) if k else ""))
+            ad.set_text(d["ad"])
+            return True
+        GLib.timeout_add(250, ciz)
+
+        def is_():
+            s = tasin.kopyala(ev, kodlar, ilerle, lambda: self.dur)
+            y = f = None
+            if yi and not self.dur:
+                y = os.path.join(tasin.hedef("belgeler"), "Yer imleri.html")
+                tasin.html_yaz(yi, y)
+                f = tasin.firefoxa_aktar(y)
+            return s, y, f
+        arkada(is_, self.bitti)
+
+    def bitti(self, s, hata):
+        self.suren = False
+        if hata:
+            self.sayfa(_("Yarıda kaldı"), _("Diskte yer bitti. Yer açıp yeniden başlat, kopyalananlar atlanır.") if getattr(hata, "errno", 0) == 28 else str(hata), (_("Kapat"), self.close), (_("Yeniden dene"), self.basla))
+            return
+        (yeni, ayni, olmayan), y, f = s
+        self.sayfa(_("Durduruldu") if self.dur else _("Tamam, hepsi burada"), _("{0} dosya kopyalandı.").format(yeni) + (" " + _("{0} dosya zaten vardı.").format(ayni) if ayni else ""),
+                   (_("Dosyaları aç"), lambda: subprocess.Popen(["thunar", tasin.hedef("belgeler") if os.path.isdir(tasin.hedef("belgeler")) else os.path.expanduser("~")], start_new_session=True)), (_("Bitti"), self.close))
+        if y:
+            self.ic.add(yazi(_("Yer imlerin Firefox'u açınca gelecek.") if f else
+                             _("Yer imlerin Belgeler klasöründeki “Yer imleri.html” dosyasında. Firefox'ta Ctrl+Shift+O'ya bas, İçe Aktar ve Yedekle > HTML'den yer imlerini içe aktar de.")))
+        if olmayan:
+            self.ic.add(yazi(_("{0} dosya okunamadı. OneDrive'da yalnızca internette duran dosyalar böyle olur, onları tarayıcıdan indir:").format(len(olmayan))))
+            self.ic.add(yazi("\n".join(olmayan[:12]) + ("\n…" if len(olmayan) > 12 else ""), soluk=True, selectable=True))
+        self.show_all()
+
+
+Pencere()
+Gtk.main()

@@ -35,6 +35,14 @@ case "${1:-}" in
             kapat) exec systemctl disable --now dagitim-flathub.timer ;;
             *) exit 2 ;;
         esac ;;
+    telefon)
+        # Telefonunu Bağla açıkken 8765 yalnız yerel ağa açık. Program kapanınca (girdi biter) yeniden kapanır
+        kural() { for a in 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12; do ufw $1 allow proto tcp from "$a" to any port 8765 >/dev/null 2>&1 || true; done; }
+        command -v ufw >/dev/null || exit 0
+        trap 'kural delete' EXIT
+        trap 'exit 0' INT TERM HUP
+        kural ""
+        cat >/dev/null ;;
     donanim)
         # Donanım Kontrolü için: sadece eksik donanım yazılımlarının adı ve disklerin sağlık sonucu
         journalctl -k -b --no-pager -o cat 2>/dev/null | sed -nE 's/.*(firmware: failed to load|Direct firmware load for) ([A-Za-z0-9_.\/-]+).*/FW \2/p' | sort -u | head -20
@@ -136,5 +144,5 @@ S
         "$0" klavye "${3:-us}"
         "$0" dil "${2:-}"
         systemctl restart lightdm.service ;;
-    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wine|deb DOSYA|kur PAKET|kaldir PAKET|flathub-oto ac/kapat|donanim" >&2; exit 2 ;;
+    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wine|deb DOSYA|kur PAKET|kaldir PAKET|flathub-oto ac/kapat|donanim|telefon" >&2; exit 2 ;;
 esac

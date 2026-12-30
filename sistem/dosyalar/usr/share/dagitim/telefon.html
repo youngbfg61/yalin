@@ -1,0 +1,43 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="referrer" content="no-referrer"><title>Yalın</title><style>
+:root{color-scheme:light dark;--v:#1f7a66;--z:light-dark(#eef1ee,#141c1d);--k:light-dark(#fff,#1f2a2b);--y:light-dark(#1b2325,#e9efed);--s:light-dark(#5c6a6b,#9fb0ae)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:var(--z);color:var(--y);font:17px/1.45 system-ui,sans-serif;padding:16px 16px calc(84px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:4px 0 14px}h2{font-size:18px;margin:22px 0 8px}p{margin:6px 0;color:var(--s)}.g{display:none}.g.ac{display:block}
+button,.d{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:12px 16px;border:0;border-radius:14px;background:var(--k);color:var(--y);font:inherit;font-weight:600;text-decoration:none}
+.a{background:var(--v);color:#fff}button:active{opacity:.7}nav{position:fixed;inset:auto 0 0;display:flex;gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--k);box-shadow:0 -1px 0 #8883}
+nav button{min-height:48px;background:none;font-size:15px}nav button[aria-selected=true]{background:color-mix(in srgb,var(--v) 18%,transparent);color:light-dark(#145447,#8fd8c5)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}li{background:var(--k);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere}progress{width:100%;height:8px;accent-color:var(--v)}
+textarea{width:100%;min-height:90px;border:1px solid #8885;border-radius:14px;background:var(--k);color:var(--y);font:inherit;padding:12px}
+#ped{height:44vh;border-radius:20px;background:var(--k);display:grid;place-items:center;color:var(--s);touch-action:none;user-select:none;-webkit-user-select:none;text-align:center;padding:20px}.u{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+#bekle{text-align:center;padding-top:20vh}</style></head><body>
+<div id="bekle"><h1>Bilgisayarda onay ver</h1><p>Yalın ekranında çıkan “İzin ver”e bas.</p></div>
+<main id="ana" hidden>
+<section class="g ac" id="g-gonder"><h1>Bilgisayara gönder</h1><label class="d a">Fotoğraf ya da dosya seç<input id="dosya" type="file" multiple hidden></label><ul id="giden" style="margin-top:12px"></ul>
+<h2>Metin gönder</h2><textarea id="metin" placeholder="Bağlantı, not, adres…" aria-label="Metin"></textarea><button id="metinyolla" style="margin-top:8px">Bilgisayarın panosuna kopyala</button><p id="mdurum" role="status"></p></section>
+<section class="g" id="g-al"><h1>Bilgisayardan al</h1><p id="bos">Bilgisayardaki pencereye dosya sürükle, burada görünsün.</p><ul id="gelen"></ul></section>
+<section class="g" id="g-kumanda"><h1>Kumanda</h1><div id="ped">Parmağını gezdir: fare<br>Dokun: tıkla · İki parmak: kaydır</div>
+<div class="u"><button data-k="sol">Tıkla</button><button data-k="cift">Çift tıkla</button><button data-k="sag">Sağ tık</button><button data-k="geri">◀ Önceki</button><button data-k="oynat">Oynat</button><button data-k="ileri">Sonraki ▶</button><button data-k="kis">Ses −</button><button data-k="sus">Sustur</button><button data-k="ac">Ses +</button></div>
+<h2>Yazı yaz</h2><textarea id="klavye" placeholder="Buraya yazdığın bilgisayara gider" aria-label="Klavye" style="min-height:56px"></textarea><div class="u"><button data-k="sil">Sil</button><button data-k="kapat">Esc</button><button data-k="giris">Enter</button></div></section>
+</main>
+<nav id="nav" hidden><button data-g="gonder" aria-selected="true">Gönder</button><button data-g="al">Al</button><button data-g="kumanda" id="nk">Kumanda</button></nav>
+<script>
+const $=i=>document.getElementById(i),K=location.pathname.replace(/\/$/,""),kb=b=>b>1e9?(b/1e9).toFixed(1)+" GB":b>1e6?(b/1e6).toFixed(1)+" MB":Math.ceil(b/1e3)+" kB";
+const post=(y,g)=>fetch(K+y,{method:"POST",body:g,headers:{"X-Yalin":"1"}});
+let onay=false,son="";
+async function durum(){try{const r=await fetch(K+"/durum",{cache:"no-store"});const d=await r.json();
+ if(d.onay!==onay){onay=d.onay;$("bekle").hidden=onay;$("ana").hidden=$("nav").hidden=!onay}
+ $("nk").hidden=!d.kumanda;const j=JSON.stringify(d.dosyalar);if(j!==son){son=j;$("bos").hidden=d.dosyalar.length>0;$("gelen").replaceChildren(...d.dosyalar.map(f=>{const l=document.createElement("li"),a=document.createElement("a");a.className="d a";a.href=K+"/indir/"+f.no;a.setAttribute("download",f.ad);a.textContent="İndir";const b=document.createElement("div");b.textContent=f.ad+" · "+kb(f.boyut);b.style.marginBottom="8px";l.append(b,a);return l}))}
+ }catch(e){$("bekle").hidden=false;$("ana").hidden=$("nav").hidden=true;onay=false;$("bekle").innerHTML="<h1>Bağlantı kapandı</h1><p>Bilgisayarda Telefonunu Bağla'yı açıp karekodu yeniden okut.</p>"}
+ setTimeout(durum,onay?2500:1200)}durum();
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-selected",x===b));document.querySelectorAll(".g").forEach(s=>s.classList.toggle("ac",s.id==="g-"+b.dataset.g));scrollTo(0,0)});
+$("dosya").onchange=async e=>{for(const f of [...e.target.files]){const l=document.createElement("li"),p=document.createElement("progress"),t=document.createElement("div");p.max=1;p.value=0;t.textContent=f.name+" · "+kb(f.size);l.append(t,p);$("giden").prepend(l);
+ await new Promise(ok=>{const x=new XMLHttpRequest;x.open("POST",K+"/yukle?ad="+encodeURIComponent(f.name));x.setRequestHeader("X-Yalin","1");x.upload.onprogress=v=>p.value=v.loaded/v.total;x.onloadend=()=>{p.remove();t.textContent=(x.status===200?"✓ ":"✗ ")+f.name+(x.status===200?" gönderildi":x.status===507?": bilgisayarda yer yok":" gönderilemedi");ok()};x.send(f)})}e.target.value=""};
+$("metinyolla").onclick=async()=>{const m=$("metin").value;if(!m)return;const r=await post("/pano",m);$("mdurum").textContent=r.ok?"Kopyalandı. Bilgisayarda Ctrl+V ile yapıştır.":"Gönderilemedi.";if(r.ok)$("metin").value=""};
+const yol=o=>post("/kumanda",JSON.stringify(o)).catch(()=>{});
+document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>yol({t:b.dataset.k}));
+let dx=0,dy=0,ky=0,yolda=false;async function bosalt(){if(yolda)return;yolda=true;while(Math.abs(dx)+Math.abs(dy)>=1||Math.abs(ky)>=12){const a=Math.trunc(dx),b=Math.trunc(dy),c=Math.trunc(ky/12);dx-=a;dy-=b;ky-=c*12;await yol({t:"git",x:a,y:b,k:c})}yolda=false}
+const ped=$("ped");let p0=null,hareket=0,bas=0,cok=0;
+ped.addEventListener("touchstart",e=>{e.preventDefault();p0=[e.touches[0].clientX,e.touches[0].clientY];if(e.touches.length===1){hareket=0;bas=Date.now();cok=0}cok=Math.max(cok,e.touches.length)},{passive:false});
+ped.addEventListener("touchmove",e=>{e.preventDefault();const x=e.touches[0].clientX-p0[0],y=e.touches[0].clientY-p0[1];p0=[e.touches[0].clientX,e.touches[0].clientY];hareket+=Math.abs(x)+Math.abs(y);if(e.touches.length>1)ky+=y;else{const h=1.4+Math.min(2,Math.hypot(x,y)/12);dx+=x*h;dy+=y*h}bosalt()},{passive:false});
+ped.addEventListener("touchend",e=>{e.preventDefault();if(!e.touches.length&&hareket<8&&Date.now()-bas<350)yol({t:cok>1?"sag":"sol"});else if(e.touches.length)p0=[e.touches[0].clientX,e.touches[0].clientY]},{passive:false});
+$("klavye").addEventListener("input",e=>{const m=e.target.value;e.target.value="";if(m)yol({t:"yaz",m})});
+</script></body></html>

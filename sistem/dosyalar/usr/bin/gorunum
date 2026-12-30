@@ -19,7 +19,7 @@ KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
 YAZI = "Inter 10"
 ILK_DUVAR = "sedir"  # Kullanıcı seçene kadar gelen duvar kağıdı
-GORUNUM_SURUMU = "1.5"
+GORUNUM_SURUMU = "1.6"
 TARIH = "\u2002%d.%m.%Y\u2002"  # Boşluklar saati panelin kenarından ayırır
 UCBIRIM = (("color-background", "string", "#182225"), ("color-foreground", "string", "#e4eae8"), ("color-cursor", "string", "#7bd0ca"),
            ("color-palette", "string", "#263238;#e0665b;#5fb58a;#d9b25f;#5b9bd1;#b382c9;#4fb3ad;#d5dcda;#54666d;#f08a80;#82d1a9;#efcf85;#86bbe8;#cfa3e0;#7bd0ca;#ffffff"))
@@ -154,6 +154,10 @@ def yeni_gorunum():
         for oz, tur, deger in (("digital-layout", "uint", 1), ("digital-date-format", "string", TARIH),
                                ("digital-date-font", "string", "Inter 8")):
             yaz("xfce4-panel", f"{saat}/{oz}", tur, deger)
+    tuslar = kanal_oku("xfce4-keyboard-shortcuts")
+    if not any(t.endswith("/<Super>y") for t in tuslar):  # Win+Y: Yalın AI
+        yer = "custom" if any(t.startswith("/commands/custom/") for t in tuslar) else "default"
+        yaz("xfce4-keyboard-shortcuts", f"/commands/{yer}/<Super>y", "string", "yalin-ai --dinle")
     if "/color-background" not in kanal_oku("xfce4-terminal"):
         for oz, tur, deger in UCBIRIM:
             yaz("xfce4-terminal", f"/{oz}", tur, deger)
@@ -161,7 +165,7 @@ def yeni_gorunum():
         yaz("xfwm4", "/general/placement_ratio", "int", 100)
         yaz("xfwm4", "/general/placement_mode", "string", "center")
     # 1.4: 4 GB ve altında pencere animasyonları kapalı gelir, menüler beklemeden açılır (İnce ayar'dan açılır)
-    if onceki != "1.4" and os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") < 4.3e9:
+    if onceki not in ("1.4", "1.5") and os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") < 4.3e9:
         ayarla("xsettings", "/Gtk/EnableAnimations", False)
     os.makedirs(AYAR, exist_ok=True)
     with open(isaret, "w", encoding="utf-8") as f:
@@ -657,7 +661,16 @@ def arayuz():
 
 
 if __name__ == "__main__":
-    if "--oturum" in sys.argv:
+    if "--mod" in sys.argv:
+        # Yalın AI: gorunum --mod koyu|acik. Hazır duvar kağıdı da moda uyar, kullanıcının kendi resmine dokunulmaz
+        koyu = sys.argv[-1] == "koyu"
+        kod, _k = simdiki_tema()
+        tema_uygula(kod or "orman", koyu)
+        yol, bicim = secili_duvar()
+        ad = os.path.basename(yol).removesuffix(".png").removesuffix("-koyu")
+        if os.path.dirname(yol) == DUVAR and os.path.exists(f"{DUVAR}/{ad}{'-koyu' if koyu else ''}.png"):
+            duvar_uygula(f"{DUVAR}/{ad}{'-koyu' if koyu else ''}.png", bicim)
+    elif "--oturum" in sys.argv:
         # Girişte çalışır: yeni takılan ekranlara da duvar kağıdını verir
         yeni_gorunum()
         duvar_uygula(*secili_duvar())

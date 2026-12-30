@@ -1,0 +1,252 @@
+#!/usr/bin/python3
+"""Yalın AI: Türkçe yaz ya da söyle, yapsın. İnternetsiz çalışır.
+Kullanım: yalin-ai [--dinle | --sor METİN]"""
+import os
+import subprocess
+import sys
+import threading
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+import ai  # noqa: E402
+
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
+
+SIMGE = "/usr/share/dagitim/yalin-ai.svg"
+YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
+DINLE = os.environ.get("YALIN_DINLE", "/usr/lib/dagitim/dinle")
+KULAK = "/usr/lib/yalin-ses/libvosk.so"
+ORNEK = ("Sesim çıkmıyor", "Bilgisayar neden yavaş?", "Karanlık moda geç", "Yazıcı nasıl kurulur?", "10 dakika sonra çayı hatırlat", "Neler yapabilirsin?")
+CSS = b"""
+.balon { padding: 10px 14px; border-radius: 16px; }
+.ben { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; border-bottom-right-radius: 4px; }
+.o { background-color: alpha(@theme_fg_color, .07); border-bottom-left-radius: 4px; }
+button.mik { border-radius: 24px; min-width: 40px; min-height: 40px; padding: 2px; }
+button.mik.dinliyor { background-image: none; background-color: #d1453b; border-color: #d1453b; color: #ffffff; }
+.duyulan { font-style: italic; }
+"""
+
+
+class Pencere(Gtk.ApplicationWindow):
+    def __init__(self, uyg):
+        super().__init__(application=uyg, title="Yalın AI", window_position=Gtk.WindowPosition.CENTER)
+        self.set_default_size(560, 640)
+        self.set_icon_from_file(SIMGE)
+        s = Gtk.CssProvider()
+        s.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), s, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.dinleyen, self.sesli, self.son, self.mesgul = None, False, None, False
+        dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.add(dis)
+        self.kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.akis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=16)
+        self.kay.add(self.akis)
+        self.akis.connect("size-allocate", lambda *_x: GLib.idle_add(self.asagi))
+        dis.pack_start(self.kay, True, True, 0)
+
+        self.giris_kutusu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=20)
+        self.giris_kutusu.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(SIMGE, 72, 72)))
+        b = Gtk.Label(label="Merhaba, ne yapalım?")
+        n = Pango.AttrList()
+        n.insert(Pango.attr_scale_new(1.5))
+        n.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+        b.set_attributes(n)
+        self.giris_kutusu.add(b)
+        a = Gtk.Label(label="Yaz ya da mikrofona basıp söyle. Söylediklerin bu bilgisayardan çıkmaz.", wrap=True, justify=Gtk.Justification.CENTER)
+        a.get_style_context().add_class("dim-label")
+        self.giris_kutusu.add(a)
+        f = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=2, homogeneous=True, column_spacing=8, row_spacing=8, margin_top=8)
+        for o in ORNEK:
+            d = Gtk.Button(label=o)
+            d.connect("clicked", lambda _d, o=o: self.sor(o))
+            f.add(d)
+        self.giris_kutusu.add(f)
+        self.akis.add(self.giris_kutusu)
+
+        alt = Gtk.Box(spacing=8, margin=12)
+        dis.pack_end(alt, False, False, 0)
+        self.mik = Gtk.Button.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.LARGE_TOOLBAR)
+        self.mik.set_tooltip_text("Konuş (Win+Y)")
+        self.mik.get_accessible().set_name("Konuş")
+        self.mik.get_style_context().add_class("mik")
+        self.mik.connect("clicked", lambda *_x: self.dinle_degis())
+        self.girdi = Gtk.Entry(placeholder_text="Ne yapmamı istersin?")
+        self.girdi.connect("activate", self.gonder)
+        g = Gtk.Button(label="Gönder")
+        g.get_style_context().add_class("suggested-action")
+        g.connect("clicked", self.gonder)
+        alt.pack_start(self.mik, False, False, 0)
+        alt.pack_start(self.girdi, True, True, 0)
+        alt.pack_start(g, False, False, 0)
+        self.connect("key-press-event", self.tus)
+        self.connect("destroy", lambda *_x: self.dinlemeyi_kes())
+        dis.show_all()
+        self.girdi.grab_focus()
+
+    def tus(self, _w, o):
+        if o.keyval == Gdk.KEY_Escape:
+            if self.dinleyen:
+                self.dinlemeyi_kes()
+            else:
+                self.close()
+            return True
+        return False
+
+    def asagi(self):
+        a = self.kay.get_vadjustment()
+        a.set_value(a.get_upper() - a.get_page_size())
+        return False
+
+    def balon(self, metin, ben=False):
+        e = Gtk.Label(label=metin, wrap=True, xalign=0, selectable=not ben, can_focus=False, max_width_chars=46)
+        e.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        k = Gtk.Box(halign=Gtk.Align.END if ben else Gtk.Align.START)
+        k.get_style_context().add_class("balon")
+        k.get_style_context().add_class("ben" if ben else "o")
+        k.add(e)
+        self.akis.add(k)
+        k.show_all()
+        return e
+
+    def yanitla(self, y):
+        self.balon(y.metin)
+        self.son = y
+        if y.dugmeler:
+            f = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=min(2, len(y.dugmeler)), column_spacing=6, row_spacing=6, halign=Gtk.Align.START)
+            for i, (ad, is_) in enumerate(y.dugmeler):
+                d = Gtk.Button(label=ad)
+                if not i:
+                    d.get_style_context().add_class("suggested-action")
+                d.connect("clicked", lambda _d, is_=is_: self.arkada(lambda: ai.yap(is_)))
+                f.add(d)
+            self.akis.add(f)
+            f.show_all()
+
+    def arkada(self, is_):
+        def calis():
+            try:
+                s = is_()
+            except Exception as h:
+                s = ai.Yanit(f"Yapamadım ({type(h).__name__}).", iyi=False)
+            GLib.idle_add(bitti, s)
+
+        def bitti(s):
+            for y in s if isinstance(s, list) else [s] if s else []:
+                self.yanitla(y)
+            # Sesli konuşmada soru sorduysa yanıtı da dinle
+            if self.sesli and self.son and self.son.dugmeler and any(x in self.son.metin for x in ("mı?", "mi?", "mu?", "mü?")):
+                self.dinle()
+            else:
+                self.sesli = False
+            return False
+        threading.Thread(target=calis, daemon=True).start()
+
+    def gonder(self, *_x):
+        m = self.girdi.get_text().strip()
+        self.girdi.set_text("")
+        if m:
+            self.sor(m)
+
+    def sor(self, metin):
+        if self.giris_kutusu.get_parent():
+            self.akis.remove(self.giris_kutusu)
+        self.balon(metin, True)
+        s = ai.sade(metin).removeprefix("yalin ").strip(" .!")
+        onceki, self.son = self.son, None
+        if onceki and onceki.dugmeler and s in ("evet", "tamam", "olur", "evet kapat", "kapat", "yap", "ac", "ara", "tabii", "onayla"):
+            self.arkada(lambda: ai.yap(onceki.dugmeler[0][1]))
+            return
+        if onceki and s in ("hayir", "vazgec", "yok", "istemiyorum", "bosver", "iptal", "gerek yok"):
+            self.yanitla(ai.Yanit("Tamam, dokunmuyorum."))
+            self.sesli = False
+            return
+        self.arkada(lambda: ai.coz(metin))
+
+    # --- Kulak
+    def dinle_degis(self):
+        if self.dinleyen:
+            self.dinlemeyi_kes()
+        else:
+            self.dinle()
+
+    def dinlemeyi_kes(self):
+        if self.dinleyen:
+            s, self.dinleyen = self.dinleyen, None
+            s.terminate()
+        self.mik.get_style_context().remove_class("dinliyor")
+        self.girdi.set_placeholder_text("Ne yapmamı istersin?")
+
+    def dinle(self):
+        if self.dinleyen:
+            return
+        if not os.path.exists(KULAK) and "YALIN_DINLE" not in os.environ:
+            if self.giris_kutusu.get_parent():
+                self.akis.remove(self.giris_kutusu)
+            self.yanitla(ai.Yanit("Seni duyabilmem için ses paketini bir kez kurmam gerek (yaklaşık 45 MB). Sonrası internetsiz çalışır.", [("Kulağını kur", self.kulak_kur)]))
+            return
+        self.girdi.set_text("")
+        self.girdi.set_placeholder_text("Hazırlanıyor…")
+        self.mik.get_style_context().add_class("dinliyor")
+        s = self.dinleyen = subprocess.Popen([DINLE], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+
+        def oku():
+            for x in s.stdout:
+                t, _b, m = x.rstrip("\n").partition(" ")
+                GLib.idle_add(self.duydu, s, t, m)
+            s.wait()
+            GLib.idle_add(self.duydu, s, "bitti", "")
+        threading.Thread(target=oku, daemon=True).start()
+
+    def duydu(self, s, tur, metin):
+        if s is not self.dinleyen:
+            return False
+        if tur == "hazir":
+            self.girdi.set_placeholder_text("Dinliyorum, söyle…")
+        elif tur == "ara":
+            self.girdi.set_text(metin)
+        else:
+            self.dinlemeyi_kes()
+            self.girdi.set_text("")
+            if tur == "son" and metin:
+                self.sesli = True
+                self.sor(metin)
+            elif tur == "son":
+                self.sesli = False
+                self.yanitla(ai.Yanit("Bir şey duymadım. Mikrofona basıp yeniden söyle."))
+            elif tur == "hata":
+                self.sesli = False
+                self.yanitla(ai.Yanit(f"Dinleyemedim: {metin}.", [("Ses ayarları", ["pavucontrol", "--tab=4"]), ("Donanım Kontrolü", ["donanim-kontrol"])]))
+        return False
+
+    def kulak_kur(self):
+        GLib.idle_add(self.balon, "Kuruyorum, bir dakika sürebilir…")
+        r = subprocess.run(["pkexec", YARDIMCI, "kur", "yalin-ses"], capture_output=True, text=True)
+        if r.returncode in (126, 127):
+            return ai.Yanit("Tamam, kurmadım. Yazarak devam edebiliriz.")
+        if r.returncode:
+            return ai.Yanit("Kurulamadı. İnternetini kontrol et, Güncelleme Yöneticisi'nde Denetle'ye bas, sonra yeniden dene.", [("Güncelleme Yöneticisi", ["guncelleme-yoneticisi"])])
+        GLib.timeout_add(600, lambda: self.dinle() and False)
+        return ai.Yanit("Hazırım! Söyle, dinliyorum.")
+
+
+def main():
+    uyg = Gtk.Application(application_id="org.dagitim.YalinAI", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+
+    def komut(u, k):
+        p = next(iter(u.get_windows()), None) or Pencere(u)
+        p.present_with_time(Gtk.get_current_event_time() or Gdk.CURRENT_TIME)
+        a = k.get_arguments()[1:]
+        if "--dinle" in a:
+            p.dinle_degis()
+        elif a[:1] == ["--sor"] and len(a) > 1:
+            p.sor(" ".join(a[1:]))
+        return 0
+    uyg.connect("command-line", komut)
+    return uyg.run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

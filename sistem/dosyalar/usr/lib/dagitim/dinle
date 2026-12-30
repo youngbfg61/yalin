@@ -1,0 +1,80 @@
+#!/usr/bin/python3
+"""Mikrofonu dinler, konuşmayı yazıya çevirir. İnternet kullanmaz, ses diske yazılmaz.
+Kullanım: dinle [DOSYA.wav]    Çıktı satırları: hazir | ara METİN | son METİN | hata METİN"""
+import array
+import ctypes
+import json
+import subprocess
+import sys
+import time
+import wave
+
+KLASOR = "/usr/lib/yalin-ses"
+HIZ = 16000
+
+
+def yaz(tur, metin=""):
+    print(tur, metin, flush=True)
+
+
+try:
+    v = ctypes.CDLL(f"{KLASOR}/libvosk.so")
+except OSError:
+    yaz("hata", "ses paketi kurulu değil")
+    sys.exit(3)
+for ad, don, *arg in (("vosk_model_new", ctypes.c_void_p, ctypes.c_char_p), ("vosk_recognizer_new", ctypes.c_void_p, ctypes.c_void_p, ctypes.c_float),
+                      ("vosk_recognizer_accept_waveform", ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int),
+                      ("vosk_recognizer_partial_result", ctypes.c_char_p, ctypes.c_void_p), ("vosk_recognizer_result", ctypes.c_char_p, ctypes.c_void_p),
+                      ("vosk_recognizer_final_result", ctypes.c_char_p, ctypes.c_void_p), ("vosk_set_log_level", None, ctypes.c_int)):
+    f = getattr(v, ad)
+    f.restype, f.argtypes = don, arg
+v.vosk_set_log_level(-1)
+model = v.vosk_model_new(f"{KLASOR}/tr".encode())
+if not model:
+    yaz("hata", "ses modeli açılamadı")
+    sys.exit(3)
+
+mik = None
+if len(sys.argv) > 1:
+    w = wave.open(sys.argv[1])
+    HIZ, oku = w.getframerate(), lambda: w.readframes(HIZ // 10)
+else:
+    try:
+        mik = subprocess.Popen(["parec", "--format=s16le", f"--rate={HIZ}", "--channels=1", "--latency-msec=60", "--client-name=Yalın AI"],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        yaz("hata", "mikrofon açılamadı")
+        sys.exit(4)
+
+    def oku():
+        return mik.stdout.read(HIZ // 10 * 2)
+t = v.vosk_recognizer_new(model, float(HIZ))
+yaz("hazir")
+soz, onceki, bas, enyuksek = "", "", time.time(), 0
+while True:
+    b = oku()
+    if not b:
+        soz = (soz + " " + json.loads(v.vosk_recognizer_final_result(t))["text"]).strip()
+        if mik and not enyuksek:
+            yaz("hata", "mikrofondan ses gelmiyor")
+            sys.exit(4)
+        break
+    enyuksek = max(enyuksek, max(map(abs, array.array("h", b[:len(b) // 2 * 2])), default=0))
+    if v.vosk_recognizer_accept_waveform(t, b, len(b)):  # Cümle bitti (kısa sessizlik)
+        soz = (soz + " " + json.loads(v.vosk_recognizer_result(t))["text"]).strip()
+        if soz and mik:
+            break
+    else:
+        a = json.loads(v.vosk_recognizer_partial_result(t))["partial"]
+        if a and a != onceki:
+            onceki = a
+            yaz("ara", (soz + " " + a).strip())
+    if mik and time.time() - bas > (12 if onceki or soz else 7):
+        soz = (soz + " " + json.loads(v.vosk_recognizer_final_result(t))["text"]).strip()
+        break
+if mik:
+    mik.kill()
+    if not soz and enyuksek < 200:
+        yaz("hata", "mikrofondan ses gelmiyor")
+        sys.exit(4)
+yaz("son", soz)

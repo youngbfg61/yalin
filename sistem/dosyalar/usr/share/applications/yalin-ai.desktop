@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Yalın AI
+Comment=Turkish voice and text assistant, works offline
+Comment[tr]=Yaz ya da söyle, yapsın. İnternetsiz çalışır
+Exec=yalin-ai
+Icon=/usr/share/dagitim/yalin-ai.svg
+StartupWMClass=yalin-ai
+Keywords=ai;assistant;voice;help;yardım;asistan;yapay zeka;sesli;komut;sor;
+Categories=Utility;System;
+Actions=dinle;
+
+[Desktop Action dinle]
+Name=Talk
+Name[tr]=Konuş
+Exec=yalin-ai --dinle
