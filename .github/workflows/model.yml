@@ -19,7 +19,10 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download -R ggml-org/llama.cpp -p '*bin-ubuntu-x64.tar.gz' -D /tmp/l
+          for t in $(gh release list -R ggml-org/llama.cpp -L 25 --json tagName -q '.[].tagName'); do
+            gh release download "$t" -R ggml-org/llama.cpp -p '*bin-ubuntu-x64.tar.gz' -D /tmp/l 2>/dev/null && { echo "llama $t"; break; }
+          done
+          ls /tmp/l || gh release view -R ggml-org/llama.cpp --json assets -q '.assets[].name'
           mkdir /tmp/ll; tar xf /tmp/l/*.tar.gz -C /tmp/ll; b=$(find /tmp/ll -name llama-server | head -1); export LD_LIBRARY_PATH=$(dirname $b)
           for k in unsloth bartowski ggml-org; do
             for r in "$k/${{ matrix.m }}-GGUF" "$k/google_${{ matrix.m }}-GGUF" "$k/Qwen_${{ matrix.m }}-GGUF"; do
