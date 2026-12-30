@@ -1,0 +1,9 @@
+[Unit]
+Description=Flathub uygulamalarını her gün güncelle
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30min
+OnBootSec=20min
+[Install]
+WantedBy=timers.target

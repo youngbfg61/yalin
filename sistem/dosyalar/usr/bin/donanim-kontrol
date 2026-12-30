@@ -1,0 +1,405 @@
+#!/usr/bin/python3
+"""Donanım Kontrolü: Wi-Fi, ses, ekran kartı, pil, disk... Neyin çalışmadığını ve ne yapılacağını söyler.
+Kullanım: donanim-kontrol [--metin]"""
+import glob
+import math
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import wave
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+from ceviri import _  # noqa: E402
+
+YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
+KOK = os.environ.get("DONANIM_KOK", "")  # Sınamada örnek /sys ağacı
+ORTAM = {**os.environ, "LC_ALL": "C.UTF-8"}
+IYI, DIKKAT, KOTU, YOK = "iyi", "dikkat", "kotu", "yok"
+
+
+def oku(yol):
+    try:
+        with open(KOK + yol, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def bul(kalip):
+    return sorted(x[len(KOK):] for x in glob.glob(KOK + kalip))
+
+
+def komut(*k, sure=15):
+    try:
+        return subprocess.run(k, capture_output=True, text=True, errors="replace", env=ORTAM, timeout=sure).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def surucu(aygit):
+    y = f"{KOK}{aygit}/driver"
+    return os.path.basename(os.path.realpath(y)) if os.path.exists(y) else ""
+
+
+def pci(*siniflar):
+    """[(yol, ad, sürücü)]: sınıf kodu verilenlerle başlayan PCI aygıtları."""
+    s = []
+    for y in bul("/sys/bus/pci/devices/*"):
+        if oku(f"{y}/class").startswith(tuple("0x" + x for x in siniflar)):
+            ad = re.sub(r"^\S+ [^:]+: |\s*\(rev.*", "", komut("lspci", "-s", os.path.basename(y)).strip())
+            s.append((y, ad or os.path.basename(y), surucu(y)))
+    return s
+
+
+class Durum:
+    """Yetkili kısımdan bir kez alınan bilgi: eksik donanım yazılımları ve disk sağlığı."""
+
+    def __init__(self):
+        s = "" if KOK else komut("pkexec", YARDIMCI, "donanim", sure=40)
+        self.yazilim = sorted(set(re.findall(r"^FW (\S+)$", s, re.M)))
+        self.disk = dict(re.findall(r"^DISK (\S+) (\S+)$", s, re.M))
+
+
+def eksik(d, *ipucu):
+    l = [x for x in d.yazilim if any(i in x.lower() for i in ipucu)] if ipucu else d.yazilim
+    return _("Eksik donanım yazılımı: {0}").format(", ".join(l[:3])) if l else ""
+
+
+def internet(_d):
+    s = komut("nmcli", "networking", "connectivity", "check").strip()
+    if s == "full":
+        return IYI, _("Bağlı"), ""
+    if s in ("limited", "portal"):
+        return DIKKAT, _("Ağ var, internet yok"), _("Modemi yeniden başlat ya da ağın giriş sayfasını tarayıcıda aç.")
+    return DIKKAT, _("Bağlı değil"), _("Paneldeki ağ simgesinden bir ağa bağlan ya da kablo tak.")
+
+
+def wifi(d):
+    kart = [x.split("/")[4] for x in bul("/sys/class/net/*/wireless")]
+    if kart:
+        ad = surucu(f"/sys/class/net/{kart[0]}/device")
+        if "disabled" in komut("nmcli", "radio", "wifi"):
+            return DIKKAT, _("Kapalı"), _("Paneldeki ağ simgesinden Wi-Fi'ı aç. Klavyede uçak modu tuşu varsa ona da bas.")
+        n = len(set(x for x in komut("nmcli", "-t", "-f", "SSID", "device", "wifi", "list").splitlines() if x))
+        return (IYI, _("Çalışıyor, {0} ağ görünüyor").format(n), "") if n else (
+            DIKKAT, _("Kart çalışıyor ama ağ bulamadı ({0})").format(ad), _("Modeme yaklaş, bir dakika sonra yeniden dene."))
+    olu = [x for x in pci("0280") if not x[2] or not kart]
+    if olu:
+        return KOTU, _("Kart var ama çalışmıyor: {0}").format(olu[0][1]), eksik(d) or _("Kablo ya da telefonla internete bağlanıp sistemi güncelle, sonra yeniden başlat.")
+    return YOK, _("Wi-Fi kartı bulunamadı"), _("USB Wi-Fi takılıysa çıkarıp yeniden tak. Masaüstü bilgisayarlarda olmaması normal.")
+
+
+def kablolu(_d):
+    olu = [x for x in pci("0200") if not x[2]]
+    if olu:
+        return KOTU, _("Kart var ama çalışmıyor: {0}").format(olu[0][1]), _("Sistemi güncelleyip yeniden başlat.")
+    k = [x for x in bul("/sys/class/net/*") if os.path.exists(f"{KOK}{x}/device") and not os.path.exists(f"{KOK}{x}/wireless")]
+    if not k:
+        return YOK, _("Kablolu ağ girişi yok"), ""
+    return IYI, _("Çalışıyor, kablo takılı") if any(oku(f"{x}/carrier") == "1" for x in k) else _("Çalışıyor, kablo takılı değil"), ""
+
+
+def ses(d):
+    cikis = [x.split("\t")[1] for x in komut("pactl", "list", "short", "sinks").splitlines() if x.count("\t") > 1 and "auto_null" not in x]
+    if cikis:
+        if "yes" in komut("pactl", "get-sink-mute", "@DEFAULT_SINK@"):
+            return DIKKAT, _("Çalışıyor ama sesi kapalı"), _("Paneldeki hoparlör simgesine tıkla.")
+        return IYI, _("Çıkış hazır. Duyup duymadığını “Ses çal” ile dene."), ""
+    kart = pci("0401", "0403")
+    if kart:
+        return KOTU, _("Kart var ama ses çıkışı yok: {0}").format(kart[0][1]), eksik(d, "sof", "snd", "cirrus", "tas", "cs35", "realtek") or _(
+            "Sistemi güncelleyip yeniden başlat. Düzelmezse raporu gönder.")
+    return YOK, _("Ses kartı bulunamadı"), ""
+
+
+def mikrofon(_d):
+    k = [x for x in komut("pactl", "list", "short", "sources").splitlines() if ".monitor" not in x and "auto_null" not in x and x.strip()]
+    return (IYI, _("Bulundu"), "") if k else (YOK, _("Mikrofon bulunamadı"), "")
+
+
+def ekran_karti(d):
+    kart = pci("0300", "0302", "0380")
+    ad = kart[0][1] if kart else ""
+    s = komut("glxinfo", "-B")
+    m = re.search(r"OpenGL renderer string: (.+)", s)
+    if m and re.search(r"llvmpipe|softpipe|swrast", m[1]):
+        if re.search("nvidia", ad, re.I):
+            return KOTU, _("Hızlandırma yok: {0}").format(ad), _("Güç ve Ekran Kartı uygulamasından NVIDIA sürücüsünü kur.")
+        return DIKKAT, _("Hızlandırma yok, görüntüyü işlemci çiziyor: {0}").format(ad), eksik(d, "amdgpu", "i915", "radeon", "nvidia", "nouveau", "xe/") or _(
+            "Sanal makinede normaldir. Gerçek bilgisayarda sistemi güncelleyip yeniden başlat.")
+    olu = [x for x in kart if not x[2]]
+    if olu:
+        return DIKKAT, _("Sürücüsüz kart: {0}").format(olu[0][1]), _("NVIDIA ise Güç ve Ekran Kartı uygulamasından sürücüsünü kur.")
+    return IYI, re.sub(r"\s*\(.*", "", m[1]) if m else ad or _("Çalışıyor"), ""
+
+
+def ekran(_d):
+    s = komut("xrandr", "--current")
+    l = [f"{a} {round(float(b))} Hz" for a, b in re.findall(r"^\s+(\d+x\d+)i?\s.*?([\d.]+)\*", s, re.M)]
+    if not l:
+        return YOK, _("Okunamadı"), ""
+    if l[0].startswith(("640x", "800x", "1024x768")):
+        return DIKKAT, ", ".join(l), _("Çözünürlük düşük. Ayarlar > Ekran'dan yükselt, seçenek yoksa ekran kartı sürücüsü eksiktir.")
+    return IYI, ", ".join(l), ""
+
+
+def bluetooth(_d):
+    if not bul("/sys/class/bluetooth/hci*"):
+        return YOK, _("Bluetooth bulunamadı"), _("Dizüstünde olması gerekiyorsa uçak modu tuşunu ve BIOS ayarını kontrol et.")
+    s = komut("rfkill", "list", "bluetooth")
+    if "blocked: yes" in s:
+        return DIKKAT, _("Kapalı"), _("Ayarlar > Bluetooth'tan aç.")
+    return IYI, _("Çalışıyor"), ""
+
+
+def dizustu():
+    return bool([x for x in bul("/sys/class/power_supply/BAT*")])
+
+
+def dokunmatik(_d):
+    s = oku("/proc/bus/input/devices")
+    if re.search(r'Name=".*(Touchpad|TouchPad|Synaptics|ALPS|ELAN|Trackpad)', s, re.I):
+        return IYI, _("Bulundu"), ""
+    if dizustu():
+        return DIKKAT, _("Dokunmatik yüzey bulunamadı"), _("Klavyede dokunmatik yüzeyi kapatan tuş varsa bas. Olmazsa raporu gönder.")
+    return None
+
+
+def kamera(_d):
+    k = [oku(f"{x}/name") for x in bul("/sys/class/video4linux/video*")]
+    return (IYI, k[0], "") if k else (YOK, _("Kamera bulunamadı"), "")
+
+
+def pil(_d):
+    for y in bul("/sys/class/power_supply/BAT*"):
+        for a in ("energy", "charge"):
+            dolu, ilk = oku(f"{y}/{a}_full"), oku(f"{y}/{a}_full_design")
+            if dolu.isdigit() and ilk.isdigit() and int(ilk) > 0:
+                y_ = min(100, round(int(dolu) * 100 / int(ilk)))
+                m = _("Sağlığı %{0}, şu an %{1} dolu").format(y_, oku(f"{y}/capacity"))
+                return (IYI, m, "") if y_ >= 60 else (DIKKAT, m, _("Pil yıpranmış, eskisi kadar uzun dayanmaz."))
+        return IYI, _("Bulundu"), ""
+    return None
+
+
+def uyku(_d):
+    if "mem" not in oku("/sys/power/state"):
+        return YOK, _("Bu bilgisayar uykuyu desteklemiyor"), ""
+    iyi, kotu = oku("/sys/power/suspend_stats/success"), oku("/sys/power/suspend_stats/fail")
+    if kotu.isdigit() and int(kotu):
+        return DIKKAT, _("Son açılıştan beri {0} kez uyuyamadı").format(kotu), _("Raporu gönder, birlikte bakalım.")
+    if iyi.isdigit() and int(iyi):
+        return IYI, _("Çalışıyor, son açılıştan beri {0} kez uyuyup uyandı").format(iyi), ""
+    return YOK, _("Henüz denenmedi"), _("Menüden uykuya al, uyandır, sonra burayı yenile.")
+
+
+def disk(d):
+    try:
+        b = shutil.disk_usage("/")
+    except OSError:
+        return None
+    bos = b.free / 1e9
+    m = _("{0} GB boş, toplam {1} GB").format(round(bos), round(b.total / 1e9))
+    bozuk = [x for x, s in d.disk.items() if s == "FAILED"]
+    if bozuk:
+        return KOTU, _("{0} arızalanmak üzere").format(", ".join(bozuk)), _("Dosyalarını hemen yedekle ve diski değiştir.")
+    if bos < 3:
+        return DIKKAT, m, _("Yer azaldı. Kullanmadığın uygulamaları ve eski geri dönüş noktalarını sil.")
+    return IYI, m + (", " + _("sağlığı iyi") if "PASSED" in d.disk.values() else ""), ""
+
+
+def bellek(_d):
+    m = re.search(r"MemTotal:\s+(\d+)", oku("/proc/meminfo"))
+    gb = round(int(m[1]) / 1048576, 1) if m else 0
+    return (IYI if gb > 1.7 else DIKKAT), _("{0} GB").format(f"{gb:g}"), "" if gb > 1.7 else _("Yalın için en az 2 GB önerilir.")
+
+
+def surucusuz(d):
+    """Yukarıda bakılmayan ama sürücüsü olmayan aygıtlar."""
+    l = [x[1] for x in pci("01", "0c03", "0c80", "0d", "ff00") if not x[2]]
+    if l:
+        return DIKKAT, ", ".join(l[:3]), _("Çoğu zaman önemsizdir. Çalışmayan bir şey varsa raporu gönder.")
+    return None
+
+
+def servisler(_d):
+    l = [x.split()[0] for x in komut("systemctl", "--failed", "--no-legend", "--plain").splitlines() if x.strip()]
+    return (DIKKAT, _("Çalışmayan servis: {0}").format(", ".join(l[:4])), _("Yeniden başlat. Sürerse raporu gönder.")) if l else (IYI, _("Hepsi çalışıyor"), "")
+
+
+KONTROLLER = (
+    (_("İnternet"), "network-workgroup", internet), (_("Wi-Fi"), "network-wireless", wifi), (_("Kablolu ağ"), "network-wired", kablolu),
+    (_("Ses"), "audio-speakers", ses), (_("Mikrofon"), "audio-input-microphone", mikrofon),
+    (_("Ekran kartı"), "video-display", ekran_karti), (_("Ekran"), "preferences-desktop-display", ekran),
+    (_("Bluetooth"), "bluetooth", bluetooth), (_("Dokunmatik yüzey"), "input-touchpad", dokunmatik), (_("Kamera"), "camera-web", kamera),
+    (_("Pil"), "battery", pil), (_("Uyku"), "weather-clear-night", uyku), (_("Bellek"), "media-flash", bellek),
+    (_("Disk"), "drive-harddisk", disk), (_("Sürücüsü olmayan parça"), "dialog-question", surucusuz), (_("Sistem servisleri"), "system-run", servisler),
+)
+ISARET = {IYI: "✓", DIKKAT: "!", KOTU: "✗", YOK: "–"}
+
+
+def hepsi():
+    d = Durum()
+    for ad, simge, f in KONTROLLER:
+        try:
+            s = f(d)
+        except Exception as h:  # Tek kontrol bozulursa ötekiler görünsün
+            s = (YOK, _("Bakılamadı"), type(h).__name__)
+        if s:
+            yield ad, simge, *s
+    if d.yazilim:
+        yield _("Donanım yazılımı"), "dialog-information", YOK, eksik(d), _("Yukarıdakiler çalışıyorsa önemsizdir.")
+
+
+def rapor(satirlar):
+    """Seri numarası, ağ adı ve adresi içermez."""
+    surum = dict(re.findall(r'^(\w+)="?(.*?)"?$', oku("/usr/share/dagitim/surum"), re.M))
+    model = " ".join(filter(None, (oku("/sys/class/dmi/id/sys_vendor"), oku("/sys/class/dmi/id/product_name"), oku("/sys/class/dmi/id/product_version"))))
+    cpu = re.search(r"^model name\s*:\s*(.+)$", oku("/proc/cpuinfo"), re.M)
+    bas = [f"{surum.get('AD', '')} {surum.get('SURUM', '')}, Linux {os.uname().release}", model, cpu[1] if cpu else ""]
+    aygit = [f"  {ad} [{s or 'sürücüsüz'}]" for _y, ad, s in pci("02", "03", "04", "01")]
+    return "\n".join([*filter(None, bas), "", *(f"{ISARET[d]} {ad}: {m}" + (f" ({n})" if n and d != IYI else "") for ad, _s, d, m, n in satirlar), "", *aygit])
+
+
+def ses_cal():
+    """Önce sol, sonra sağ hoparlörden kısa bir ses."""
+    n, y = 48000, os.path.join(tempfile.mkdtemp(), "ses.wav")
+    with wave.open(y, "wb") as f:
+        f.setnchannels(2)
+        f.setsampwidth(2)
+        f.setframerate(n)
+        for sol, sag, hz in ((1, 0, 523), (0, 1, 659)):
+            f.writeframes(b"".join(struct.pack("<hh", int(v * sol), int(v * sag)) for v in (
+                9000 * math.sin(2 * math.pi * hz * i / n) * min(1, i / 2000, (n * .7 - i) / 6000) for i in range(int(n * .7)))))
+    komut("pw-play" if shutil.which("pw-play") else "paplay", y)
+    shutil.rmtree(os.path.dirname(y), ignore_errors=True)
+
+
+def pencere():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk, Pango
+
+    p = Gtk.Window(title=_("Donanım Kontrolü"), window_position=Gtk.WindowPosition.CENTER)
+    p.set_default_size(680, 640)
+    p.set_icon_name("dialog-ok-apply")
+    dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    p.add(dis)
+    baslik = Gtk.Label(xalign=0, margin=16, margin_bottom=8, wrap=True)
+    n = Pango.AttrList()
+    n.insert(Pango.attr_scale_new(1.3))
+    n.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+    baslik.set_attributes(n)
+    dis.pack_start(baslik, False, False, 0)
+    kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+    liste = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=16, margin_top=4)
+    kay.add(liste)
+    dis.pack_start(kay, True, True, 0)
+    alt = Gtk.Box(spacing=8, margin=12)
+    dis.pack_end(alt, False, False, 0)
+    satirlar = []
+    sag = Gtk.CssProvider()
+    sag.load_from_data(b".d-iyi { color: #2e9e5b; } .d-dikkat { color: #c98500; } .d-kotu { color: #d23b34; } .d-yok { opacity: .45; }")
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), sag, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    DUR = {IYI: "emblem-ok-symbolic", DIKKAT: "dialog-warning-symbolic", KOTU: "dialog-error-symbolic", YOK: "list-remove-symbolic"}
+    YAZI = {IYI: _("Çalışıyor"), DIKKAT: _("Dikkat"), KOTU: _("Çalışmıyor"), YOK: _("Yok ya da denenmedi")}
+
+    def satir(ad, simge, d, metin, ne):
+        s = Gtk.Box(spacing=14)
+        s.pack_start(Gtk.Image.new_from_icon_name(simge, Gtk.IconSize.DND), False, False, 0)
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        a = Gtk.Label(label=ad, xalign=0)
+        k = Pango.AttrList()
+        k.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+        a.set_attributes(k)
+        y.add(a)
+        y.add(Gtk.Label(label=metin, xalign=0, wrap=True, max_width_chars=62))
+        if ne and d != IYI:
+            b = Gtk.Label(label=ne, xalign=0, wrap=True, max_width_chars=62)
+            b.get_style_context().add_class("dim-label")
+            y.add(b)
+        s.pack_start(y, True, True, 0)
+        i = Gtk.Image.new_from_icon_name(DUR[d], Gtk.IconSize.LARGE_TOOLBAR)
+        i.set_valign(Gtk.Align.START)
+        i.set_tooltip_text(YAZI[d])
+        i.get_accessible().set_name(YAZI[d])
+        i.get_style_context().add_class("d-" + d)
+        s.pack_end(i, False, False, 0)
+        return s
+
+    def bak(*_x):
+        yenile.set_sensitive(False)
+        kopya.set_sensitive(False)
+        satirlar.clear()
+        for c in liste.get_children():
+            c.destroy()
+        baslik.set_text(_("Bakılıyor…"))
+
+        def ekle(x):
+            satirlar.append(x)
+            liste.add(satir(*x))
+            liste.show_all()
+            return False
+
+        def bitti():
+            # Sorunlular en üste
+            sirali = sorted(zip(satirlar, liste.get_children()), key=lambda x: (KOTU, DIKKAT).index(x[0][2]) if x[0][2] in (KOTU, DIKKAT) else 2)
+            for i, (_s, w) in enumerate(sirali):
+                liste.reorder_child(w, i)
+            satirlar[:] = [s for s, _w in sirali]
+            k = sum(x[2] == KOTU for x in satirlar)
+            u = sum(x[2] == DIKKAT for x in satirlar)
+            baslik.set_text(_("{0} parça çalışmıyor").format(k) if k else _("Çalışmayan parça yok, {0} şeye göz at").format(u) if u else _("Her şey yolunda"))
+            yenile.set_sensitive(True)
+            kopya.set_sensitive(True)
+            return False
+
+        def calis():
+            for x in hepsi():
+                GLib.idle_add(ekle, x)
+            GLib.idle_add(bitti)
+        threading.Thread(target=calis, daemon=True).start()
+
+    def kopyala(d):
+        c = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        c.set_text(rapor(satirlar), -1)
+        c.store()
+        d.set_label(_("Kopyalandı"))
+
+    def cal(d):
+        d.set_sensitive(False)
+
+        def is_():
+            ses_cal()
+            GLib.idle_add(d.set_sensitive, True)
+        threading.Thread(target=is_, daemon=True).start()
+
+    kopya = Gtk.Button(label=_("Raporu kopyala"))
+    kopya.get_style_context().add_class("suggested-action")
+    kopya.connect("clicked", kopyala)
+    yenile = Gtk.Button(label=_("Yenile"))
+    yenile.connect("clicked", bak)
+    sd = Gtk.Button(label=_("Ses çal"))
+    sd.connect("clicked", cal)
+    alt.pack_start(sd, False, False, 0)
+    alt.pack_end(kopya, False, False, 0)
+    alt.pack_end(yenile, False, False, 0)
+    p.connect("destroy", Gtk.main_quit)
+    p.connect("key-press-event", lambda _w, o: o.keyval == Gdk.KEY_Escape and p.close())
+    p.show_all()
+    bak()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    if "--metin" in sys.argv:
+        print(rapor(list(hepsi())))
+    else:
+        pencere()

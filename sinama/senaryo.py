@@ -110,8 +110,6 @@ def merkez(taban):
     giris(m, 60)
     m.bas("alt+f4")
     m.calistir("systemd-analyze | head -1; . /usr/share/dagitim/surum; echo $SURUM")
-    m.calistir(acil.format("gnome-software", "Yazılımlar", 60), "genc", 120)
-    m.calistir("pkill gnome-software; sleep 1; " + acil.format("gorunum", "Görünüm", 1) + "; pkill -f '[b]in/gorunum'", "genc")
     m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
                "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -8", sure=1200)
     kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == surum)
@@ -172,8 +170,25 @@ def merkez(taban):
     kontrol("Debian uygulaması kaldırıldı", "ii" not in oku(m, "dpkg-query -W -f '${db:Status-Abbrev}' gnome-mines 2>/dev/null"))
     kontrol("Sistemi bozacak kaldırma reddediliyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci kaldir xfwm4")[0] == 3)
     kontrol("Geçersiz ad reddediliyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci kur -- '-o=x'; /usr/lib/dagitim/guncelle-yardimci kur './a.deb'")[0] == 2)
+    kontrol("Paket kaldıran ad hilesi reddediliyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci kur sudo-")[0] == 2)
+    # Eski sürüme indirilen uygulama günlük servisle kendiliğinden güncelleniyor mu?
+    kontrol("Flathub zamanlayıcısı açık", oku(m, "systemctl is-enabled dagitim-flathub.timer; systemctl is-active dagitim-flathub.timer").split() == ["enabled", "active"])
+    U = "io.github.flattool.Warehouse"
+    eski = oku(m, f"flatpak remote-info --system --log flathub {U} | grep -E '^ *Commit:' | sed -n 2p | awk '{{print $2}}'")
+    m.calistir(f"flatpak update --system -y --noninteractive --commit={eski} {U}", sure=300)
+    kontrol("Uygulama eski sürüme indirildi", eski and oku(m, f"flatpak info --system -c {U}") == eski)
+    m.calistir("systemctl start dagitim-flathub.service; journalctl -u dagitim-flathub.service --no-pager | tail -8", sure=600)
+    kontrol("Uygulama kendiliğinden güncellendi", oku(m, f"flatpak info --system -c {U}") not in ("", eski))
+    m.calistir("donanim-kontrol --metin", "genc")
+    kontrol("Donanım bilgisi parolasız okunuyor", m.calistir("grep -c 'org.dagitim.guncelleme.donanim' /usr/share/polkit-1/actions/org.dagitim.guncelleme.policy && /usr/lib/dagitim/guncelle-yardimci donanim")[0] == 0)
     m.calistir("xdotool search --onlyvisible --name 'Yazılım Merkezi' windowclose; sleep 3; echo KAPANINCA; pgrep -af '[y]azilim-merkezi'; (hakkinda >/dev/null 2>&1 &); sleep 4", "genc")
     m.resim("m12-hakkinda")
+    m.calistir("pkill -f '[b]in/hakkinda'", "genc")
+    m.bas("ctrl+alt+t")
+    time.sleep(4)
+    m.yaz("setsid donanim-kontrol\n")
+    time.sleep(15)
+    m.resim("m13-donanim")
     m.kapat()
 
 

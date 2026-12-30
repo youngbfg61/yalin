@@ -15,7 +15,7 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 - **Masaüstü:** Xfce, Yalın temaları (6 renk, açık ve koyu), 14 özgün duvar kağıdı
 - **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Debian ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
-- **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Yazılım Merkezi, Yalın Hakkında, Paket Kurucu (`.deb`)
+- **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Yazılım Merkezi, Donanım Kontrolü, Yalın Hakkında, Paket Kurucu (`.deb`)
 - **Ayarlar:** Xfce Ayarlar tek merkezdir. Ekran, ses, bağlantılar, Bluetooth, yazıcı, klavye, sahip bilgisi, donanım bilgisi, GParted, güvenlik duvarı ve gece ışığı oradan açılır
 - **Dil:** kurulumda ve Ayarlar'da dil, konum ve klavye seçimi. Yalın'ın kendi araçları Türkçe ve İngilizcedir, diğer dillerde İngilizce görünür
 - **Donanım:** kablolu ağ, Wi-Fi, Bluetooth, yazıcı ve tarayıcı, AMD/Intel/NVIDIA ekran kartı, Thunderbolt harici kart

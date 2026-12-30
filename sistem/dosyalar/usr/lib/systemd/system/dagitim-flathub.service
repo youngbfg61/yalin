@@ -1,0 +1,14 @@
+[Unit]
+Description=Flathub uygulamalarını güncelle
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/run/live/medium
+ConditionPathExists=/var/lib/flatpak/app
+ConditionACPower=true
+[Service]
+Type=oneshot
+ExecCondition=/usr/lib/dagitim/sinirsiz-ag
+ExecStart=/usr/bin/flatpak update --system -y --noninteractive
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=2h

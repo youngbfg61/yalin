@@ -1,4 +1,3 @@
-Yepyeni Yazılım Merkezi: Debian ve Flathub uygulamaları tek listede, yazar yazmaz arar, kapatınca bellekte kalmaz.
-Flathub uygulamaları da artık tek düğmeyle güncellenir (Yazılım Merkezi > Güncellemeler).
-Yalın Hakkında: sürüm, bilgisayarının özeti ve yenilikler tek pencerede.
-Daha hızlı: açılış menüsü daha kısa bekler, masaüstü ve menüler daha çabuk gelir, eski disklerde takılma azalır.
+Yeni Donanım Kontrolü: Wi-Fi, ses, ekran kartı, pil ve diske tek pencerede bak, çalışmayan varsa ne yapacağını öğren.
+Flathub uygulamaları artık kendiliğinden güncelleniyor. İstemezsen Yazılım Merkezi > Güncellemeler'den kapat.
+Güvenlik: uygulama kurarken paket adı daha sıkı denetleniyor.

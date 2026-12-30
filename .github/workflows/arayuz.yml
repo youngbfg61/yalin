@@ -27,5 +27,6 @@ jobs:
             ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime
             apt-get update -qq; appstreamcli refresh-cache --force >/dev/null 2>&1 || true
             python3 /usr/share/dagitim/katalog.py tr sinama/ornek-flathub.xml; cp /root/.cache/dagitim/katalog.db /tmp/katalog.db; chmod 644 /tmp/katalog.db
+            python3 sinama/donanim.py /usr/bin/donanim-kontrol > /tmp/don.log 2>&1 || { cat /tmp/don.log; exit 1; }
             useradd -m sina; Xvfb :9 -ac -screen 0 1280x900x24 >/dev/null 2>&1 & sleep 2
             su sina -c "DISPLAY=:9 SINAMA_AYRINTI=1 DAGITIM_KATALOG=/tmp/katalog.db python3 sinama/arayuz.py"'

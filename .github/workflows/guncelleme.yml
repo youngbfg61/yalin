@@ -66,7 +66,7 @@ jobs:
           gpg --export > sistem/anahtar/depo.gpg
           mkdir /tmp/depo; bash sistem/paket-yap.sh /tmp/depo; bash sistem/depo-yap.sh /tmp/depo
           cp sistem/anahtar/depo.gpg /tmp/depo/anahtar.gpg
-          mkdir /tmp/depo/onceki; gh release download v1.3 -p '*.deb' -O /tmp/depo/onceki/eski.deb
+          mkdir /tmp/depo/onceki; gh release download v1.4 -p '*.deb' -O /tmp/depo/onceki/eski.deb
           python3 -m http.server 8000 -d /tmp/depo >/dev/null 2>&1 &
           . ./ayarlar.conf
           sudo SURUM="$SURUM" SURUM_ADI="$SURUM_ADI" python3 sinama/senaryo.py ${{ matrix.senaryo }} /mnt/taban/disk.qcow2

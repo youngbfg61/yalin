@@ -124,7 +124,7 @@ def hepsi():
     B, L = "/usr/bin/", "/usr/lib/dagitim/"
     isler = [(B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
              (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "exe-ac", exe, "+wine"), (B + "exe-ac", "+wine"), (B + "baslarken",),
-             (B + "hakkinda",), (B + "yazilim-merkezi",), (B + "yazilim-merkezi", "--uygulama=org.gimp.GIMP"), (B + "yazilim-merkezi", "--ara=timeshift")]
+             (B + "hakkinda",), (B + "donanim-kontrol",), (B + "yazilim-merkezi",), (B + "yazilim-merkezi", "--uygulama=org.gimp.GIMP"), (B + "yazilim-merkezi", "--ara=timeshift")]
     def bir(dil, kod, i):
         ev = tempfile.mkdtemp()
         w = i[-1] == "+wine"
@@ -155,7 +155,7 @@ def hepsi():
         f.seek(0)
         hepsi_ = f.read()
     for gerekli in ("yardimci deb ", "yardimci yukle", "yardimci denetle", "yardimci dil ", "yardimci saat-dilimi", "yardimci canli-dil",
-                    *(("yardimci wine", "wine /", "wine uninstaller", "wine winecfg", "yazilim-merkezi --uygulama", "yardimci kur ", "yardimci kaldir ", "timeshift-launcher")
+                    *(("yardimci wine", "wine /", "wine uninstaller", "wine winecfg", "yazilim-merkezi --uygulama", "yardimci kur ", "yardimci kaldir ", "yardimci donanim", "yardimci flathub-oto", "timeshift-launcher")
                       if os.path.exists("/usr/bin/exe-ac") else ())):
         if gerekli not in hepsi_:
             print("HİÇ ÇALIŞMADI:", gerekli)

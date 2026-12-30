@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hardware Check
+Name[tr]=Donanım Kontrolü
+Comment=See what works on this computer and what doesn't
+Comment[tr]=Bu bilgisayarda ne çalışıyor, ne çalışmıyor gör
+Exec=donanim-kontrol
+Icon=dialog-ok-apply
+Keywords=hardware;wifi;sound;driver;test;donanım;ses;sürücü;kontrol;sorun;çalışmıyor;
+Categories=Settings;System;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

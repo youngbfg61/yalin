@@ -18,7 +18,7 @@ case "${1:-}" in
     kur|kaldir)
         # Yazılım Merkezi. Sadece depodaki bir paketin adı kabul edilir
         P=${2:-}
-        printf '%s' "$P" | grep -Eqx '[a-z0-9][a-z0-9+.-]+' || { echo "Geçersiz paket adı" >&2; exit 2; }
+        printf '%s' "$P" | grep -Eqx '[a-z0-9][a-z0-9+.-]+' && apt-cache show -- "$P" >/dev/null 2>&1 && [ "$(printf '%s\n' "$P" | wc -l)" = 1 ] || { echo "Geçersiz paket adı" >&2; exit 2; }
         if [ "$1" = kur ]; then
             exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 --no-remove \
                 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install "$P"
@@ -28,6 +28,22 @@ case "${1:-}" in
             echo "Bu paket kaldırılırsa sistem çalışmaz, kaldırılmadı." >&2; exit 3
         fi
         exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 remove "$P" ;;
+    flathub-oto)
+        # Flathub uygulamalarının günlük güncellemesi
+        case "${2:-}" in
+            ac) exec systemctl enable --now dagitim-flathub.timer ;;
+            kapat) exec systemctl disable --now dagitim-flathub.timer ;;
+            *) exit 2 ;;
+        esac ;;
+    donanim)
+        # Donanım Kontrolü için: sadece eksik donanım yazılımlarının adı ve disklerin sağlık sonucu
+        journalctl -k -b --no-pager -o cat 2>/dev/null | sed -nE 's/.*(firmware: failed to load|Direct firmware load for) ([A-Za-z0-9_.\/-]+).*/FW \2/p' | sort -u | head -20
+        command -v smartctl >/dev/null || exit 0
+        for d in /dev/sd? /dev/nvme?n1; do
+            [ -b "$d" ] || continue
+            s=$(smartctl -H "$d" 2>/dev/null | sed -nE 's/.*(test result|Health Status): *([A-Za-z]+).*/\2/p' | head -1)
+            [ -z "$s" ] || echo "DISK ${d#/dev/} $s"
+        done ;;
     deb)
         # Dosyayı root'un klasörüne kopyala ki kurulum sırasında değiştirilemesin
         case "${2:-}" in /*.deb) ;; *) echo "Tam yolu verilmiş bir .deb gerekli" >&2; exit 2 ;; esac
@@ -120,5 +136,5 @@ S
         "$0" klavye "${3:-us}"
         "$0" dil "${2:-}"
         systemctl restart lightdm.service ;;
-    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wine|deb DOSYA|kur PAKET|kaldir PAKET" >&2; exit 2 ;;
+    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wine|deb DOSYA|kur PAKET|kaldir PAKET|flathub-oto ac/kapat|donanim" >&2; exit 2 ;;
 esac

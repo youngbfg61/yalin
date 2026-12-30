@@ -810,6 +810,12 @@ class Merkez(Gtk.ApplicationWindow):
         e = yazi(_("Flathub uygulamaları"), 1.25, True)
         bas.pack_start(e, True, True, 0)
         k.add(bas)
+        oto = Gtk.Switch(valign=Gtk.Align.CENTER)
+        oto.set_active(subprocess.run(["systemctl", "-q", "is-enabled", "dagitim-flathub.timer"], stderr=subprocess.DEVNULL).returncode == 0)
+        oto.get_accessible().set_name(_("Kendiliğinden güncelle"))
+        oto.connect("state-set", self.oto_degisti)
+        k.add(self.satir(_("Kendiliğinden güncelle"), _("Her gün bir kez. Pilde ve kotalı internette beklenir."),
+                         Gtk.Image.new_from_icon_name("view-refresh", Gtk.IconSize.DND), oto))
         durum = yazi(_("Bakılıyor…"), soluk=True, wrap=True)
         k.add(durum)
         k.show_all()
@@ -839,6 +845,23 @@ class Merkez(Gtk.ApplicationWindow):
                 k.add(self.satir(ad, r.get_name() if not u else u["flat_surum"], res))
             k.show_all()
         arkada(self.flat.eskiler, geldi)
+
+    def oto_degisti(self, d, ac):
+        def is_():
+            return subprocess.run(["pkexec", YARDIMCI, "flathub-oto", "ac" if ac else "kapat"], capture_output=True).returncode == 0
+
+        def bitti(oldu, _h):
+            d.set_sensitive(True)
+            if oldu:
+                d.set_state(ac)
+            else:  # Parola girilmedi: düğme eski yerine
+                d.handler_block_by_func(self.oto_degisti)
+                d.set_active(not ac)
+                d.set_state(not ac)
+                d.handler_unblock_by_func(self.oto_degisti)
+        d.set_sensitive(False)
+        arkada(is_, bitti)
+        return True
 
     # --- Dışarıdan gelen .flatpakref
     def ref_sor(self, yol):

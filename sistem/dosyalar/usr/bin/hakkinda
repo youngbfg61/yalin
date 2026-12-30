@@ -113,8 +113,10 @@ kopya.connect("clicked", kopyala)
 yeni = Gtk.Button(label=_("Yenilikler"))
 yeni.connect("clicked", lambda *_x: ac("guncelleme-yoneticisi", "--yenilikler"))
 donanim = Gtk.Button(label=_("Donanım ayrıntıları"))
+kontrol = Gtk.Button(label=_("Donanım kontrolü"))
+kontrol.connect("clicked", lambda *_x: ac("donanim-kontrol"))
 donanim.connect("clicked", lambda *_x: ac("hardinfo2" if shutil.which("hardinfo2") else "hardinfo"))
-for d in (yeni, donanim, kopya):
+for d in (yeni, kontrol, donanim, kopya):
     if d is not donanim or shutil.which("hardinfo2") or shutil.which("hardinfo"):
         s.add(d)
 dis.add(s)

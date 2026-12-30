@@ -55,6 +55,7 @@
     <Directory>xfce-system.directory</Directory>
     <Include>
       <Filename>hakkinda.desktop</Filename>
+      <Filename>donanim-kontrol.desktop</Filename>
       <Filename>guncelleme-yoneticisi.desktop</Filename>
       <Filename>org.gnome.Software.desktop</Filename>
       <Filename>exe-ac.desktop</Filename>
