@@ -333,15 +333,18 @@ def takil(taban):
     m.bas("alt+f4")
     iz = "for p in $(pgrep -f '^/usr/bin/python3 /usr/lib/dagitim/hazir'); do echo PID $p $(cat /proc/$p/comm) $(cat /proc/$p/task/*/comm | tr '\\n' ' '); done"
     m.calistir(iz)
-    zor = r"""export YALIN_HIZLI=%s; (yalin-ai >/dev/null 2>/tmp/ai.err &); sleep 4
+    zor = r"""export YALIN_HIZLI=%s; sleep 1
 for i in $(seq 1 12); do for c in 'karanlık moda geç' 'hesap makinesini aç' '3 kere 15 kaç eder' 'internet yok' 'karanlık modu kapat' 'sesi yüzde 40 yap'; do
 t0=$(date +%%s%%N); timeout 8 yalin-ai --sor "$c"; k=$?; ms=$(( ($(date +%%s%%N)-t0)/1000000 ))
 if [ $k != 0 ]; then echo "TAKILDI $i $c $k $ms"; touch /tmp/takildi; sleep 45; killall yalin-ai; exit 1; fi; done; pkill galculator; done; echo BITTI; killall yalin-ai"""
-    for er in ("false", "true"):
-        m.calistir(f"gsettings set org.gnome.desktop.interface toolkit-accessibility {er}", "genc")
-        for h in ("1", "0"):
+    for er in ("true", "false"):
+        m.calistir(f"gsettings set org.gnome.desktop.interface toolkit-accessibility {er}; xset s off -dpms", "genc")
+        for h in ("1", "2"):
             m.calistir("rm -f /tmp/takildi; (for i in $(seq 600); do [ -e /tmp/takildi ] && break; sleep .3; done; [ -e /tmp/takildi ] && for p in $(pgrep -f 'yalin-ai|dagitim/hazir|gorunum'); do echo PID $p $(cat /proc/$p/comm) $(tr '\\0' ' ' </proc/$p/cmdline | cut -c1-90); timeout 20 gdb -p $p -batch -ex 'thread apply all bt 34' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-150; done) > /tmp/iz.txt 2>&1 &")
             print("@@DENEME erisilebilirlik", er, "hizli", h, flush=True)
+            m.bas("meta_l+y")
+            time.sleep(7)
+            m.calistir("xdotool search --onlyvisible --name 'Yalın AI'; ps -eo pid,ppid,args | grep -a yalin-ai | grep -v grep", "genc")
             kontrol(f"Takılmıyor er={er} hizli={h}", not m.calistir(zor % h, "genc", 200)[0])
             m.calistir("cat /tmp/iz.txt | head -260; cat /tmp/ai.err | tail; touch /tmp/takildi; sleep 1")
     m.bas("meta_l")
@@ -405,7 +408,7 @@ def hiz(taban):
     m.calistir("(thunar >/dev/null 2>&1 &); sleep 5; xdotool mousemove 640 780; sleep 2", "genc")
     m.resim("h5-rihtim", True)
     m.calistir("apt-get install -y gnome-mines 2>&1 | tail -1", sure=300)
-    time.sleep(8)
+    m.calistir("for i in $(seq 40); do ls /home/genc/Masaüstü | grep -q Mines && break; sleep .5; done; echo $((i/2)) saniyede geldi")
     kontrol("Kurulan uygulama masaüstüne geldi", "Mines" in oku(m, "ls /home/genc/Masaüstü"))
     m.calistir("xdotool search --onlyvisible --class firefox windowminimize; pkill thunar; sleep 3", "genc")
     m.resim("h6-masaustu", True)
