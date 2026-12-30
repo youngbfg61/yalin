@@ -1,8 +1,10 @@
 #!/usr/bin/python3
 """Yazılım Merkezi: Debian ve Flathub uygulamaları tek yerde. Ara, kur, aç, kaldır, güncelle.
 Kullanım: yazilim-merkezi [--uygulama KİMLİK | --ara METİN | --guncellemeler | --kurulu | DOSYA.flatpakref | appstream://KİMLİK]"""
+import colorsys
 import hashlib
 import json
+import math
 import os
 import queue
 import re
@@ -12,12 +14,14 @@ import sys
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
 import katalog  # noqa: E402
 from ceviri import _  # noqa: E402
 
+import cairo  # noqa: E402
 import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
@@ -46,7 +50,25 @@ VITRIN = (
 )
 ONCELIK = {k: i for i, k in enumerate(x for _b, l in VITRIN for x in l)}
 SAYFA = 48
-CSS = b""".kart { padding: 10px; border-radius: 10px; } .bant { padding: 8px 14px; } .rozet { padding: 2px 8px; border-radius: 9px; border: 1px solid alpha(currentColor, .25); }"""
+CSS = b"""
+.yan { background-color: alpha(@theme_fg_color, .035); border-right: 1px solid alpha(@theme_fg_color, .08); padding: 12px 10px; }
+.yan button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; padding: 8px 12px; border-radius: 10px; }
+.yan button:hover { background-color: alpha(@theme_fg_color, .07); }
+.yan button:checked { background-color: alpha(@theme_selected_bg_color, .18); color: @theme_fg_color; font-weight: bold; }
+.kart { background-image: none; background-color: @theme_base_color; border: 1px solid alpha(@theme_fg_color, .07); border-radius: 16px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.05); transition: 160ms ease-out; }
+.kart:hover { background-image: none; background-color: @theme_base_color; border-color: alpha(@theme_selected_bg_color, .55); box-shadow: 0 6px 16px rgba(0,0,0,.14); }
+.kart:active { background-color: alpha(@theme_fg_color, .05); }
+.bant { padding: 10px 16px; border-top: 1px solid alpha(@theme_fg_color, .1); }
+.rozet { padding: 3px 10px; border-radius: 11px; background-color: alpha(@theme_fg_color, .08); }
+.afis { padding: 0; border: none; border-radius: 20px; background-image: none; background-color: transparent; box-shadow: none; }
+.hap { border-radius: 18px; padding: 6px 22px; }
+.bilgi { padding: 10px 18px; border-right: 1px solid alpha(@theme_fg_color, .1); }
+.bilgi:last-child { border-right: none; }
+entry.arama { border-radius: 18px; min-height: 34px; padding: 0 12px; }
+"""
+ONE = (("com.spotify.client", _("Müziğin yanında")), ("org.gimp.gimp", _("Fotoğraflarını düzenle")), ("com.valvesoftware.steam", _("Oyun kütüphanen burada")),
+       ("org.kde.kdenlive", _("İlk videonu kurgula")), ("org.blender.blender", _("Üç boyutlu düşün")), ("org.telegram.desktop", _("Yazışmaların masaüstünde")),
+       ("org.kde.krita", _("Çizmeye başla")), ("com.obsproject.studio", _("Yayını başlat")))
 
 
 def boyut(b):
@@ -233,11 +255,11 @@ def deb_ac(paket, kimlik):
     return None
 
 
-def indir(url):
-    """Ekran görüntüsünü önbelleğe indirir, yolunu döner."""
+def indir(url, k=None, en_cok=150):
+    """Resmi önbelleğe indirir, yolunu döner."""
     if not url.startswith("https://"):
         raise ValueError(url)
-    k = os.path.join(katalog.KLASOR, "resim")
+    k = os.path.join(katalog.KLASOR, k or "resim")
     y = os.path.join(k, hashlib.sha256(url.encode()).hexdigest()[:32])
     if os.path.exists(y):
         os.utime(y)
@@ -251,9 +273,58 @@ def indir(url):
         f.write(veri)
     os.replace(f"{y}.yeni", y)
     hepsi = sorted((os.path.join(k, x) for x in os.listdir(k)), key=os.path.getmtime)
-    for x in hepsi[:-150]:
+    for x in hepsi[:-en_cok]:
         os.remove(x)
     return y
+
+
+def kose(c, w, h, r):
+    c.new_sub_path()
+    for x, y, a in ((w - r, r, -90), (w - r, h - r, 0), (r, h - r, 90), (r, r, 180)):
+        c.arc(x, y, r, math.radians(a), math.radians(a + 90))
+    c.close_path()
+
+
+def harf_karosu(ad, b):
+    """Resmi olmayan uygulama için baş harfli renkli karo. Aynı ad hep aynı rengi alır."""
+    y = cairo.ImageSurface(cairo.FORMAT_ARGB32, b, b)
+    c = cairo.Context(y)
+    t = int(hashlib.md5(ad.encode()).hexdigest()[:4], 16) / 65535
+    g = cairo.LinearGradient(0, 0, b * .3, b)
+    g.add_color_stop_rgb(0, *colorsys.hls_to_rgb(t, .66, .62))
+    g.add_color_stop_rgb(1, *colorsys.hls_to_rgb((t + .07) % 1, .42, .6))
+    c.translate(b * .05, b * .05)
+    kose(c, b * .9, b * .9, b * .22)
+    c.set_source(g)
+    c.fill()
+    c.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    c.set_font_size(b * .46)
+    h = (re.sub(r"[^\w]", "", ad) or "?")[0].upper()
+    e = c.text_extents(h)
+    c.move_to(b * .45 - e.width / 2 - e.x_bearing, b * .45 - e.height / 2 - e.y_bearing)
+    c.set_source_rgb(1, 1, 1)
+    c.show_text(h)
+    return Gdk.pixbuf_get_from_surface(y, 0, 0, b, b)
+
+
+def renk(pb):
+    """Simgenin baskın canlı rengi: afiş ve başlık zemini için (açık, koyu)."""
+    p = pb.scale_simple(16, 16, GdkPixbuf.InterpType.BILINEAR)
+    v, n, sat = p.get_pixels(), p.get_n_channels(), p.get_rowstride()
+    top = [0.0, 0.0, 0.0, 1e-6]
+    for y in range(16):
+        for x in range(16):
+            i = y * sat + x * n
+            r, g, b = (q / 255 for q in v[i:i + 3])
+            a = v[i + 3] / 255 if n == 4 else 1
+            _h, l, s = colorsys.rgb_to_hls(r, g, b)
+            k = a * (s * s * (1 - abs(2 * l - 1)) + .004)
+            for j, q in enumerate((r, g, b)):
+                top[j] += q * k
+            top[3] += k
+    h, l, s = colorsys.rgb_to_hls(*(q / top[3] for q in top[:3]))
+    s = min(.72, s * 1.15)
+    return colorsys.hls_to_rgb(h, .46, s), colorsys.hls_to_rgb((h + .06) % 1, .24, s)
 
 
 # --- Pencere
@@ -261,47 +332,68 @@ def indir(url):
 class Merkez(Gtk.ApplicationWindow):
     def __init__(self, uyg):
         super().__init__(application=uyg, title=_("Yazılım Merkezi"))
-        self.set_default_size(960, 640)
+        self.set_default_size(1080, 700)
         self.set_icon_name("system-software-install")
         sag = Gtk.CssProvider()
         sag.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), sag, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.kat, self.flat = Katalog(), Flat()
         self.debler, self.flatler, self.simgeler = {}, {}, {}
+        self.indirici, self.ones = ThreadPoolExecutor(6), 0
         self.kuyruk, self.bekleyen, self.suren, self.iptal = queue.Queue(), {}, None, None
         self.acik, self.gecmis, self.eski_liste, self.arama_z, self.gizli = None, "kesfet", [], 0, False
 
         dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.add(dis)
-        ust = Gtk.Box(spacing=10, margin=10)
+        orta = Gtk.Box()
+        dis.pack_start(orta, True, True, 0)
+        yan = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, width_request=196)
+        yan.get_style_context().add_class("yan")
+        orta.pack_start(yan, False, False, 0)
+        self.sekme = {}
+        ilk = None
+
+        def sira(ad, baslik, ikon, is_):
+            nonlocal ilk
+            d = Gtk.RadioButton.new_from_widget(ilk)
+            d.set_mode(False)
+            s = Gtk.Box(spacing=12)
+            s.pack_start(Gtk.Image.new_from_icon_name(ikon, Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
+            s.pack_start(yazi(baslik), True, True, 0)
+            d.add(s)
+            d.get_accessible().set_name(baslik)
+            d.connect("clicked", lambda d: d.get_active() and not self.sessiz and is_())
+            ilk = ilk or d
+            self.sekme[ad] = d
+            yan.pack_start(d, False, False, 0)
+        self.sessiz = False
+        sira("kesfet", _("Keşfet"), "starred", lambda: self.git("kesfet"))
+        sira("kurulu", _("Kurulu"), "computer", lambda: self.git("kurulu"))
+        sira("guncel", _("Güncellemeler"), "view-refresh", lambda: self.git("guncel"))
+        yan.pack_start(yazi(_("Kategoriler"), .9, True, True, margin_top=16, margin_bottom=4, margin_start=12), False, False, 0)
+        for ad, ikon, kod in KATEGORILER:
+            sira("k:" + ad, ad, ikon, lambda ad=ad, kod=kod: self.kategori_ac(ad, kod))
+        sag_ = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        orta.pack_start(sag_, True, True, 0)
+        ust = Gtk.Box(spacing=10, margin=12, margin_start=20, margin_end=20)
         self.geri = Gtk.Button.new_from_icon_name("go-previous-symbolic", Gtk.IconSize.BUTTON)
         self.geri.set_tooltip_text(_("Geri"))
         self.geri.get_accessible().set_name(_("Geri"))
         self.geri.set_no_show_all(True)
         self.geri.connect("clicked", lambda *_x: self.geri_git())
         ust.pack_start(self.geri, False, False, 0)
-        self.sekme = {}
-        kutu = Gtk.ButtonBox(layout_style=Gtk.ButtonBoxStyle.EXPAND)
-        ilk = None
-        for ad, baslik in (("kesfet", _("Keşfet")), ("kurulu", _("Kurulu")), ("guncel", _("Güncellemeler"))):
-            d = Gtk.RadioButton.new_with_label_from_widget(ilk, baslik)
-            d.set_mode(False)
-            d.connect("clicked", lambda d, a=ad: d.get_active() and self.git(a))
-            ilk = ilk or d
-            self.sekme[ad] = d
-            kutu.add(d)
-        ust.pack_start(kutu, False, False, 0)
-        self.arama = Gtk.SearchEntry(placeholder_text=_("Uygulama ara"), width_chars=32)
+        self.arama = Gtk.SearchEntry(placeholder_text=_("Uygulama ara"))
+        self.arama.get_style_context().add_class("arama")
         self.arama.connect("changed", self.arama_degisti)
         self.arama.connect("stop-search", lambda e: e.set_text(""))
-        ust.pack_end(self.arama, False, False, 0)
-        dis.pack_start(ust, False, False, 0)
+        ust.pack_start(self.arama, True, True, 0)
+        sag_.pack_start(ust, False, False, 0)
 
-        self.yigin = Gtk.Stack()
-        dis.pack_start(self.yigin, True, True, 0)
+        self.yigin = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=140)
+        sag_.pack_start(self.yigin, True, True, 0)
         self.sayfa = {}
         for ad in ("bekle", "kesfet", "liste", "ayrinti", "kurulu", "guncel"):
-            ic = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=18, margin_top=6)
+            ic = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=20, margin_top=4)
             k = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             k.add(ic)
             self.sayfa[ad] = ic
@@ -364,13 +456,23 @@ class Merkez(Gtk.ApplicationWindow):
         if degisti or not self.kat.b:
             try:
                 self.kat.ac()
-                if self.yigin.get_visible_child_name() in ("bekle", "kesfet"):
+                if self.yigin.get_visible_child_name() == "bekle" or not self.kat.sor("1 limit 1") or self.ilk_flat():
                     self.goster_ilk()
             except sqlite3.Error:
                 pass
         if not son:
             def tazele():
-                return self.uret() if self.flat.liste_tazele() else False
+                try:
+                    taze = time.time() - os.path.getmtime(katalog.FLATHUB + "/appstream.xml.gz") < 43200 or time.time() - os.path.getmtime(katalog.KLASOR + "/bakildi") < 21600
+                except OSError:
+                    taze = False
+                if taze and self.kat.b and self.kat.sor("flat!='' limit 1"):
+                    return False
+                s = self.flat.liste_tazele()
+                os.makedirs(katalog.KLASOR, exist_ok=True)
+                with open(katalog.KLASOR + "/bakildi", "w", encoding="ascii"):
+                    pass
+                return self.uret() if s else False
             arkada(tazele, lambda d, h: self.uretildi(d, h, True))
             return
         self.taze = True
@@ -383,7 +485,14 @@ class Merkez(Gtk.ApplicationWindow):
             self.don.stop()
             self.bekle_yazi.set_text(_("Uygulama listesi alınamadı. İnternet bağlantını kontrol edip yeniden aç."))
 
+    def ilk_flat(self):
+        """Flathub ilk kez geldi mi? Sadece o zaman Keşfet yeniden çizilir."""
+        if self.yigin.get_visible_child_name() != "kesfet" or self.ones or not self.kat.sor("flat!='' limit 1"):
+            return False
+        return True
+
     def goster_ilk(self):
+        self.ones = bool(self.kat.sor("flat!='' limit 1"))
         self.don.stop()
         self.kesfet_doldur()
         if self.hedef:
@@ -431,16 +540,24 @@ class Merkez(Gtk.ApplicationWindow):
     def git(self, ad):
         if not self.kat.b and ad == "kesfet":
             return
-        self.geri.set_visible(ad in ("liste", "ayrinti"))
+        self.geri.set_visible(ad == "ayrinti" or ad == "liste" and bool(self.arama.get_text()))
         if ad in self.sekme:
             self.gecmis = ad
-            if not self.sekme[ad].get_active():
-                self.sekme[ad].set_active(True)
+            self.sekme_sec(ad)
             if ad == "kurulu":
                 self.kurulu_doldur()
             elif ad == "guncel":
                 self.guncel_doldur()
         self.yigin.set_visible_child_name(ad)
+
+    def sekme_sec(self, ad):
+        self.sessiz = True
+        self.sekme[ad].set_active(True)
+        self.sessiz = False
+
+    def kategori_ac(self, ad, kod):
+        self.liste(ad, self.kat.kategori(kod))
+        self.gecmis = "k:" + ad
 
     def geri_git(self):
         if self.yigin.get_visible_child_name() == "ayrinti" and self.ayrinti_oncesi == "liste":
@@ -448,6 +565,14 @@ class Merkez(Gtk.ApplicationWindow):
         else:
             if self.arama.get_text():
                 self.arama.set_text("")
+            self.basa_don()
+
+    def basa_don(self):
+        if self.gecmis.startswith("k:"):
+            self.sekme_sec(self.gecmis)
+            ad = self.gecmis[2:]
+            self.kategori_ac(ad, next(k for a, _i, k in KATEGORILER if a == ad))
+        else:
             self.git(self.gecmis)
 
     def tus(self, _w, o):
@@ -462,50 +587,132 @@ class Merkez(Gtk.ApplicationWindow):
         return self.arama.handle_event(o)  # Yazmaya başlayınca ara
 
     # --- Kartlar
-    def simge(self, u, b):
-        """Küçük resim: katalogdan, yoksa temadan."""
+    def simge(self, u, b, gelince=None):
+        """Uygulama resmi: diskteki, temadaki ya da internetten. Hiçbiri yoksa baş harfli karo."""
         r = Gtk.Image()
         r.set_size_request(b, b)
         a = (u["kimlik"], b)
-        pb = self.simgeler.get(a)
-        if pb:
+
+        def koy(pb, sakla=True):
+            if sakla:
+                self.simgeler[a] = pb
             r.set_from_pixbuf(pb)
+            if gelince:
+                gelince(pb)
+        if a in self.simgeler:
+            koy(self.simgeler[a])
             return r
 
+        def oku(yol):
+            return GdkPixbuf.Pixbuf.new_from_file_at_size(yol, b, b)
+
         def yukle():
+            """Ayrı parçacıkta: disk ve internet pencereyi bekletmesin."""
+            y = u["simge"]
+            if y and os.path.exists(y):
+                try:
+                    pb = oku(y)
+                    if GdkPixbuf.Pixbuf.get_file_info(y)[1] >= min(b, 64) or not url:
+                        return pb
+                except GLib.Error:
+                    pass
+            for x in url:
+                try:
+                    return oku(indir(x, "simge", 1500))
+                except (OSError, ValueError, GLib.Error):
+                    pass
+            return oku(y) if y and os.path.exists(y) else None
+
+        def bitti(g):
             try:
-                pb = GdkPixbuf.Pixbuf.new_from_file_at_size(u["simge"], b, b) if u["simge"] else None
-            except GLib.Error:
+                pb = g.result()
+            except Exception:
                 pb = None
-            if pb:
-                self.simgeler[a] = pb
-                r.set_from_pixbuf(pb)
-            else:
-                t = Gtk.IconTheme.get_default()
-                ad = next((x for x in (u["kimlik"], u["kimlik"].split(".")[-1], u["deb"]) if x and t.has_icon(x)), "application-x-executable")
-                r.set_from_icon_name(ad, Gtk.IconSize.DIALOG)
-                r.set_pixel_size(b)
-            return False
-        GLib.idle_add(yukle, priority=GLib.PRIORITY_LOW)
+
+            def ana():
+                if pb:
+                    koy(pb)
+                else:
+                    t = Gtk.IconTheme.get_default()
+                    ad = next((x for x in (u["kimlik"], u["kimlik"].split(".")[-1], u["deb"]) if x and t.has_icon(x)), "")
+                    try:
+                        koy(t.load_icon(ad, b, Gtk.IconLookupFlags.FORCE_SIZE) if ad else harf_karosu(u["ad"], b), False)
+                    except GLib.Error:
+                        koy(harf_karosu(u["ad"], b), False)
+                return False
+            GLib.idle_add(ana)
+        url = [f"https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/{self.flat_adi(u)}.png"] if u["flat"] else []
+        url += [u["simge_url"]] if "simge_url" in u.keys() and u["simge_url"].startswith("https://") else []
+        self.indirici.submit(yukle).add_done_callback(bitti)
         return r
 
     def kart(self, u):
-        d = Gtk.Button(relief=Gtk.ReliefStyle.NONE)
+        d = Gtk.Button()
         d.get_style_context().add_class("kart")
-        s = Gtk.Box(spacing=12)
-        s.pack_start(self.simge(u, 48), False, False, 0)
-        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
-        y.add(yazi(u["ad"], 1.05, True, ellipsize=Pango.EllipsizeMode.END, width_chars=14, max_width_chars=22))
-        y.add(yazi(u["ozet"], soluk=True, ellipsize=Pango.EllipsizeMode.END, wrap=True, lines=2, width_chars=14, max_width_chars=24))
+        s = Gtk.Box(spacing=14)
+        s.pack_start(self.simge(u, 56), False, False, 0)
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, valign=Gtk.Align.CENTER)
+        y.add(yazi(u["ad"], 1.05, True, ellipsize=Pango.EllipsizeMode.END, width_chars=12, max_width_chars=20))
+        y.add(yazi(u["ozet"], .92, soluk=True, ellipsize=Pango.EllipsizeMode.END, wrap=True, lines=2, width_chars=12, max_width_chars=22))
+        if self.kurulu_kaynak(u):
+            y.add(yazi("✓ " + _("Kurulu "), .85, True, True))
         s.pack_start(y, True, True, 0)
         d.add(s)
         d.get_accessible().set_name(u["ad"])
         d.connect("clicked", lambda *_x: self.ayrinti(u))
         return d
 
+    def zemin(self, w, yuk, r):
+        """Uygulamanın kendi renginden zemin çizer. renk sonradan gelir: w.renk."""
+        w.renk = ((.17, .48, .44), (.06, .24, .27))
+
+        def ciz(w, c):
+            g, h = w.get_allocated_width(), w.get_allocated_height()
+            kose(c, g, h, r)
+            c.clip()
+            a = cairo.LinearGradient(0, 0, g, h * .7)
+            a.add_color_stop_rgb(0, *w.renk[0])
+            a.add_color_stop_rgb(1, *w.renk[1])
+            c.set_source(a)
+            c.paint()
+            for x, y, b, o in ((g * .80, h * .1, h * .95, .10), (g * .97, h * 1.05, h * .7, .09), (g * .56, h * 1.2, h * .62, .06)):
+                c.arc(x, y, b, 0, 2 * math.pi)
+                c.set_source_rgba(1, 1, 1, o)
+                c.fill()
+            return False
+        w.connect("draw", ciz)
+        w.set_size_request(-1, yuk)
+
+    def afis(self, u, soz):
+        """Keşfet'in tepesindeki büyük tanıtım."""
+        d = Gtk.Button()
+        d.get_style_context().add_class("afis")
+        z = Gtk.Overlay()
+        a = Gtk.DrawingArea()
+        self.zemin(a, 210, 20)
+        z.add(a)
+        s = Gtk.Box(spacing=30, margin=34)
+
+        def geldi(pb):
+            a.renk = renk(pb)
+            a.queue_draw()
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER)
+        for m, o, k in ((soz, 1.05, False), (u["ad"], 2.3, True), (u["ozet"], 1.1, False)):
+            e = yazi("", ellipsize=Pango.EllipsizeMode.END)
+            e.set_markup(f'<span foreground="#ffffff" size="{int(o * 10 * 1024)}"{" weight=\'bold\'" if k else " alpha=\'86%\'"}>{GLib.markup_escape_text(m)}</span>')
+            y.add(e)
+        s.pack_start(y, True, True, 0)
+        s.pack_end(self.simge(u, 128, geldi), False, False, 0)
+        z.add_overlay(s)
+        z.set_overlay_pass_through(s, True)
+        d.add(z)
+        d.get_accessible().set_name(u["ad"])
+        d.connect("clicked", lambda *_x: self.ayrinti(u))
+        return d
+
     def izgara(self, liste):
-        a = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=3, homogeneous=True,
-                        column_spacing=4, row_spacing=4, valign=Gtk.Align.START)
+        a = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, min_children_per_line=2, homogeneous=True,
+                        column_spacing=12, row_spacing=12, valign=Gtk.Align.START)
         for u in liste:
             a.add(self.kart(u))
         return a
@@ -518,19 +725,9 @@ class Merkez(Gtk.ApplicationWindow):
     def kesfet_doldur(self):
         k = self.sayfa["kesfet"]
         self.bosalt(k)
-        a = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=4, homogeneous=True,
-                        column_spacing=8, row_spacing=8)
-        for ad, ikon, kod in KATEGORILER:
-            d = Gtk.Button()
-            s = Gtk.Box(spacing=10, margin=6)
-            r = Gtk.Image.new_from_icon_name(ikon, Gtk.IconSize.DND)
-            s.pack_start(r, False, False, 0)
-            s.pack_start(yazi(ad, kalin=True), True, True, 0)
-            d.add(s)
-            d.get_accessible().set_name(ad)
-            d.connect("clicked", lambda *_x, ad=ad, kod=kod: self.liste(ad, self.kat.kategori(kod)))
-            a.add(d)
-        k.add(a)
+        one = [(u, m) for u, m in ((self.kat.bir(x), m) for x, m in ONE) if u]
+        if one:  # Her gün başka bir uygulama öne çıkar
+            k.add(self.afis(*one[int(time.time() // 86400) % len(one)]))
         if self.flat_yok:
             k.add(yazi(_("Flathub listesi alınamadı, şimdilik yalnız Debian uygulamaları görünüyor. İnternet gelince yeniden aç."), wrap=True, soluk=True))
         for ad, kodlar in VITRIN:
@@ -577,7 +774,7 @@ class Merkez(Gtk.ApplicationWindow):
                 self.liste(_("“{0}” için {1} sonuç").format(m, len(l)), l,
                            _("Bulunamadı. Başka bir sözcük dene. İndirdiğin bir .deb dosyası varsa çift tıklayarak kurabilirsin."))
             elif not m and self.yigin.get_visible_child_name() == "liste":
-                self.git(self.gecmis)
+                self.basa_don()
             return False
         self.arama_z = GLib.timeout_add(120, bak)
 
@@ -589,21 +786,31 @@ class Merkez(Gtk.ApplicationWindow):
         self.acik = u
         k = self.sayfa["ayrinti"]
         self.bosalt(k)
-        bas = Gtk.Box(spacing=18)
-        bas.pack_start(self.simge(u, 96), False, False, 0)
-        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
-        y.add(yazi(u["ad"], 1.7, True, wrap=True))
-        if u["gelistirici"]:
-            y.add(yazi(u["gelistirici"], soluk=True, wrap=True))
-        y.add(yazi(u["ozet"], wrap=True))
+        z = Gtk.Overlay()
+        a = Gtk.DrawingArea()
+        self.zemin(a, 168, 20)
+        z.add(a)
+
+        def geldi(pb):
+            a.renk = renk(pb)
+            a.queue_draw()
+        bas = Gtk.Box(spacing=24, margin=28)
+        bas.pack_start(self.simge(u, 112, geldi), False, False, 0)
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, valign=Gtk.Align.CENTER)
+        for m, o, kl in ((u["ad"], 2.0, True), (u["gelistirici"], 1.0, False), (u["ozet"], 1.08, False)):
+            if m:
+                e = yazi("", ellipsize=Pango.EllipsizeMode.END)
+                e.set_markup(f'<span foreground="#ffffff" size="{int(o * 10 * 1024)}"{" weight=\'bold\'" if kl else " alpha=\'86%\'"}>{GLib.markup_escape_text(m)}</span>')
+                y.add(e)
         bas.pack_start(y, True, True, 0)
         self.sag = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER)
         bas.pack_end(self.sag, False, False, 0)
-        k.add(bas)
+        z.add_overlay(bas)
+        k.add(z)
 
         roz = Gtk.Box(spacing=8)
         kapali = "proprietary" in u["lisans"].lower()
-        for m in (_("Doğrulanmış geliştirici") if u["dogrulanmis"] else "", (_("Kapalı kaynak") if kapali else _("Açık kaynak")) if u["lisans"] else ""):
+        for m in ("✓ " + _("Doğrulanmış geliştirici") if u["dogrulanmis"] else "", (_("Kapalı kaynak") if kapali else _("Açık kaynak")) if u["lisans"] else ""):
             if m:
                 e = Gtk.Label(label=m)
                 e.get_style_context().add_class("rozet")
@@ -628,7 +835,7 @@ class Merkez(Gtk.ApplicationWindow):
         res = json.loads(u["resimler"])
         if res:
             serit = Gtk.Box(spacing=10)
-            kay = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, height_request=300)
+            kay = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, height_request=330)
             kay.add(serit)
             k.add(kay)
             for url in res:
@@ -644,7 +851,7 @@ class Merkez(Gtk.ApplicationWindow):
     def goruntu(self, serit, kay, url):
         def is_():
             y = indir(url)
-            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(y, 900, 290, True)
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(y, 1000, 320, True)
             return pb
         r = Gtk.Image()
         serit.add(r)
@@ -679,12 +886,14 @@ class Merkez(Gtk.ApplicationWindow):
         elif kurulu:
             a = Gtk.Button(label=_("Aç"))
             a.get_style_context().add_class("suggested-action")
+            a.get_style_context().add_class("hap")
             a.connect("clicked", lambda *_x: self.calistir(u, kay))
             self.sag.add(a)
             self.sag.add(self.kaldir_dugmesi(u["ad"], *anahtar))
         else:
             d = Gtk.Button(label=_("Kur"), width_request=120)
             d.get_style_context().add_class("suggested-action")
+            d.get_style_context().add_class("hap")
             d.connect("clicked", lambda *_x: self.ekle("kur", *anahtar, u["ad"], u["flat"]))
             self.sag.add(d)
         self.sag.show_all()

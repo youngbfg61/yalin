@@ -1,0 +1,4 @@
+#!/bin/sh
+# Başlat'ı açar ya da kapatır. Bekleyen süreç varsa ona haber verir, yoksa başlatır.
+read -r p < "$XDG_RUNTIME_DIR/yalin-baslat.pid" 2>/dev/null && grep -q "dagitim/ba\?slat\|yalin-hazir" "/proc/$p/cmdline" 2>/dev/null && kill -USR1 "$p" && exit 0
+exec /usr/lib/dagitim/baslat --ac

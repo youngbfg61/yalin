@@ -10,7 +10,7 @@ import sqlite3
 import sys
 import xml.etree.ElementTree as ET
 
-BICIM = "1"  # Tablo değişirse artır, eski dosya yeniden üretilir
+BICIM = "2"  # Tablo değişirse artır, eski dosya yeniden üretilir
 FLATHUB = "/var/lib/flatpak/appstream/flathub/x86_64/active"
 DEP11 = "/var/lib/swcatalog/yaml"
 KLASOR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dagitim")
@@ -92,13 +92,14 @@ def debian(dil, uyg):
             g = s.get_image(1000, 600, 1)
             if g and g.get_url():
                 resim.append(g.get_url())
+        uzak = next((i.get_url() for i in sorted(c.get_icons() or [], key=lambda i: -i.get_width()) if i.get_kind() == AppStream.IconKind.REMOTE and i.get_url()), "")
         ge = c.get_developer()
         lisans = c.get_project_license() or ""
         uyg.setdefault(kimlik(c.get_id()), {
             "ad": c.get_name(), "ozet": c.get_summary() or "", "kategori": list(c.get_categories() or []),
             "aciklama": bicimsiz(c.get_description()), "gelistirici": (ge.get_name() if ge else "") or "", "lisans": lisans,
             "site": c.get_url(AppStream.UrlKind.HOMEPAGE) or "", "dogrulanmis": 0, "resimler": resim[:6],
-            "simge": (simge.get_filename() or "") if simge else "", "deb": p, "flat": "", "flat_surum": "", "tarih": 0,
+            "simge": (simge.get_filename() or "") if simge else "", "simge_url": uzak or "", "deb": p, "flat": "", "flat_surum": "", "tarih": 0,
             "ara": " ".join([ing.get(c.get_id(), ""), p, *(c.get_keywords() or [])])})
 
 
@@ -156,7 +157,7 @@ def flathub(dil, uyg, xml=None):
                 "ad": ad.text or "", "ozet": (oz.text if oz is not None else "") or "", "kategori": [x.text for x in e.findall("categories/category") if x.text],
                 "aciklama": aciklama_xml(ac), "gelistirici": (gel.text if gel is not None else "") or "", "lisans": e.findtext("project_license") or "",
                 "site": next((u.text for u in e.findall("url") if u.get("type") == "homepage"), "") or "",
-                "dogrulanmis": int(deger.get("flathub::verification::verified") == "true"), "resimler": resim[:6], "simge": simge, "deb": "", "flat": ref,
+                "dogrulanmis": int(deger.get("flathub::verification::verified") == "true"), "resimler": resim[:6], "simge": simge, "simge_url": next((x.text for x in e.findall("icon[@type='remote']") if (x.text or "").startswith("https://")), ""), "deb": "", "flat": ref,
                 "flat_surum": (sr.get("version") if sr is not None else "") or "", "tarih": int((sr.get("timestamp") if sr is not None else 0) or 0),
                 "ara": " ".join([*adlar, ref.split("/")[1], *(x.text or "" for x in e.findall("keywords/keyword")
                                                               if (x.get(XL) or "en")[:2] in ("en", dil[:2]))])}
@@ -164,6 +165,7 @@ def flathub(dil, uyg, xml=None):
             if eski:  # İki kaynakta da var: tek kart, Debian paketi seçenek olarak durur
                 y["deb"] = eski["deb"]
                 y["simge"] = y["simge"] if os.path.exists(y["simge"]) else eski["simge"]
+                y["simge_url"] = y["simge_url"] or eski["simge_url"]
                 y["ara"] += " " + eski["ara"]
                 _degistir(uyg, eski, k, y)
             else:
@@ -191,12 +193,12 @@ def uret(dil, xml=None):
     b = sqlite3.connect(gecici)
     b.executescript("""create table bilgi(ad text primary key, deger text);
         create table uyg(kimlik text primary key, ad text, ozet text, kategori text, aciklama text, gelistirici text, lisans text, site text,
-                         dogrulanmis int, resimler text, simge text, deb text, flat text, flat_surum text, tarih int, sad text, ara text);
+                         dogrulanmis int, resimler text, simge text, deb text, flat text, flat_surum text, tarih int, sad text, ara text, simge_url text);
         create index i_deb on uyg(deb); create index i_flat on uyg(flat);""")
-    b.executemany("insert into uyg values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+    b.executemany("insert into uyg values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
         (k, v["ad"], v["ozet"], "," + ",".join(v["kategori"]) + ",", v["aciklama"], v["gelistirici"], v["lisans"], v["site"], v["dogrulanmis"],
          json.dumps(v["resimler"]), v["simge"], v["deb"], v["flat"], v["flat_surum"], v["tarih"], sade(v["ad"]),
-         " " + sade(f"{v['ad']} {v['ozet']} {v['ara']} {v['gelistirici']}")) for k, v in uyg.items()])
+         " " + sade(f"{v['ad']} {v['ozet']} {v['ara']} {v['gelistirici']}"), v["simge_url"]) for k, v in uyg.items()])
     b.executemany("insert into bilgi values(?,?)", [("imza", imza(dil)), ("hata", "; ".join(hatalar))])
     b.commit()
     b.close()
