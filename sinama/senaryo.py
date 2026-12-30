@@ -207,7 +207,7 @@ def ai(taban):
     m.hazir_bekle()
     m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
                "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -8; "
-               "DEBIAN_FRONTEND=noninteractive apt-get install -y gir1.2-atspi-2.0 2>&1 | tail -1", sure=1500)
+               "DEBIAN_FRONTEND=noninteractive apt-get install -y gir1.2-atspi-2.0 gdb 2>&1 | tail -1", sure=1500)
     kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
     # Sahte Windows diski
     m.calistir("""set -e; truncate -s 600M /var/win.img; mkfs.ntfs -Q -F -L Windows /var/win.img >/dev/null; mkdir -p /mnt/w; ntfs-3g /var/win.img /mnt/w
@@ -233,7 +233,9 @@ cd /; umount /mnt/w; md5sum /var/win.img > /var/win.md5""", sure=200)
     kontrol("Yazınca koyu moda geçti", oku(m, "xfconf-query -c xsettings -p /Net/ThemeName", "genc").endswith("-koyu"))
     m.calistir("yalin-ai --sor 'internet yok'; sleep 8; yalin-ai --sor 'karanlık modu kapat'; sleep 5", "genc")
     m.resim("a2-konusma")
-    m.calistir("yalin-ai --sor 'hesap makinesini aç'; sleep 6", "genc")
+    k = m.calistir("timeout 15 yalin-ai --sor 'hesap makinesini aç'; k=$?; sleep 6; exit $k", "genc")[0]
+    if k or m.calistir("pgrep galculator", "genc")[0]:  # Takıldıysa nerede beklediğini yaz
+        m.calistir("for p in $(pgrep -x yalin-ai) $(pgrep -f '^/usr/bin/python3 /usr/bin/yalin-ai'); do echo PID $p; gdb -p $p -batch -ex 'thread apply all bt 30' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-170; done; ps -eo pid,ppid,stat,etimes,args | tail -40", sure=120)
     kontrol("Uygulama açtı", not m.calistir("pgrep -a galculator", "genc")[0])
     m.calistir("pkill galculator; yalin-ai --sor 'bilgisayarı kapat'; sleep 4", "genc")
     m.resim("a3-kapat-sorusu")
