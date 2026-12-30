@@ -76,10 +76,12 @@ class Oge:
 
     def puan(self, a):
         adlar, takma, anahtar, acik = self.sozler
+        if adlar[0].startswith(a):  # Ekranda görünen ad her şeyden önce gelir
+            return 0
         for i, g in enumerate((adlar, takma)):
             for s in g:
                 if s.startswith(a):
-                    return i * 2 + (0 if s == a else .5)
+                    return i * 2 + (.3 if s == a else .6)
                 if " " + a in s:
                     return i * 2 + 1.2
         if any(s.startswith(a) for s in anahtar):

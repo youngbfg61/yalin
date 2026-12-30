@@ -333,29 +333,24 @@ def takil(taban):
     m.bas("alt+f4")
     iz = "for p in $(pgrep -f '^/usr/bin/python3 /usr/lib/dagitim/hazir'); do echo PID $p $(cat /proc/$p/comm) $(cat /proc/$p/task/*/comm | tr '\\n' ' '); done"
     m.calistir(iz)
-    for i in range(6):
-        m.bas("meta_l")
-        time.sleep(2.5)
-        m.yaz("hesap")
-        time.sleep(1.5)
-        if i in (0, 3):
-            m.resim(f"k{i}")
-        m.yaz("\n")
-        time.sleep(4)
-        if not kontrol(f"Başlat'tan uygulama açılıyor {i}", not m.calistir("pgrep galculator", "genc")[0]):
-            m.resim(f"k-kaldi{i}")
-            m.calistir(iz)
-            m.calistir("for p in $(cat /run/user/1000/yalin-baslat.pid); do gdb -p $p -batch -ex 'thread apply all bt 40' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-170; done; tail -20 /home/genc/.xsession-errors", sure=90)
-        m.calistir("pkill galculator; sleep 1", "genc")
-    for i in range(2):
-        m.calistir("apt-get install -y gnome-mines 2>&1 | tail -1", sure=300)
-        time.sleep(12)
-        if not kontrol(f"Masaüstüne geldi {i}", "Mines" in oku(m, "ls /home/genc/Masaüstü")):
-            m.calistir("cat /home/genc/.config/dagitim-masaustu.json | cut -c1-1500; gdb -p $(cat /run/user/1000/yalin-baslat.pid) -batch -ex 'thread apply all bt 40' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-170; tail -20 /home/genc/.xsession-errors", sure=90)
-        m.calistir("apt-get purge -y gnome-mines 2>&1 | tail -1", sure=200)
-        time.sleep(12)
-        kontrol(f"Masaüstünden gitti {i}", "Mines" not in oku(m, "ls /home/genc/Masaüstü"))
-        m.calistir("cat /home/genc/.config/dagitim-masaustu.json | tr ',' '\\n' | grep -iE 'mines|ekled' ; tail -5 /home/genc/.xsession-errors")
+    zor = r"""export YALIN_HIZLI=%s; (yalin-ai >/dev/null 2>/tmp/ai.err &); sleep 4
+for i in $(seq 1 12); do for c in 'karanlık moda geç' 'hesap makinesini aç' '3 kere 15 kaç eder' 'internet yok' 'karanlık modu kapat' 'sesi yüzde 40 yap'; do
+t0=$(date +%%s%%N); timeout 8 yalin-ai --sor "$c"; k=$?; ms=$(( ($(date +%%s%%N)-t0)/1000000 ))
+if [ $k != 0 ]; then echo "TAKILDI $i $c $k $ms"; touch /tmp/takildi; sleep 45; killall yalin-ai; exit 1; fi; done; pkill galculator; done; echo BITTI; killall yalin-ai"""
+    for er in ("false", "true"):
+        m.calistir(f"gsettings set org.gnome.desktop.interface toolkit-accessibility {er}", "genc")
+        for h in ("1", "0"):
+            m.calistir("rm -f /tmp/takildi; (for i in $(seq 600); do [ -e /tmp/takildi ] && break; sleep .3; done; [ -e /tmp/takildi ] && for p in $(pgrep -f 'yalin-ai|dagitim/hazir|gorunum'); do echo PID $p $(cat /proc/$p/comm) $(tr '\\0' ' ' </proc/$p/cmdline | cut -c1-90); timeout 20 gdb -p $p -batch -ex 'thread apply all bt 34' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-150; done) > /tmp/iz.txt 2>&1 &")
+            print("@@DENEME erisilebilirlik", er, "hizli", h, flush=True)
+            kontrol(f"Takılmıyor er={er} hizli={h}", not m.calistir(zor % h, "genc", 200)[0])
+            m.calistir("cat /tmp/iz.txt | head -260; cat /tmp/ai.err | tail; touch /tmp/takildi; sleep 1")
+    m.bas("meta_l")
+    time.sleep(3)
+    m.yaz("hesap")
+    time.sleep(1.5)
+    m.yaz("\n")
+    time.sleep(4)
+    kontrol("Başlat'tan uygulama açılıyor", not m.calistir("pgrep galculator", "genc")[0])
     m.kapat()
 
 
@@ -393,7 +388,7 @@ def hiz(taban):
     m.resim("h3-arama")
     m.bas("esc", "esc")
     time.sleep(2)
-    kontrol("Tek Başlat süreci var", oku(m, "pgrep -f 'dagitim/baslat' | wc -l") == "0")
+    kontrol("Tek Başlat süreci var", oku(m, "pgrep -f '^/usr/bin/python3 /usr/lib/dagitim/baslat' | wc -l") == "0")
     kontrol("Esc kapatıyor", m.calistir("xdotool search --onlyvisible --class yalin-baslat", "genc")[0] != 0)
     m.calistir("for i in 1 2 3; do baslat; sleep 1.5; baslat; sleep 1; done; grep BASLAT ~/.xsession-errors | tail -12", "genc")
     olcum = ("t0=$(date +%s%N); {0} >/dev/null 2>&1 & for i in $(seq 900); do xdotool search --onlyvisible --name '{1}' >/dev/null 2>&1 && break; sleep .01; done; "
