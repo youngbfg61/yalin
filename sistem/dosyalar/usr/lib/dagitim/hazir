@@ -43,6 +43,19 @@ def kod(yol):
     return a[1]
 
 
+def ayril():
+    """Çoğalan süreç, GLib'in ana döngüyü uyandırdığı eventfd'yi öbürleriyle paylaşır: birinin uyandırmasını
+    başkası yutar ve uygulama ara sıra donar. Aynı numaraya yeni, sadece bize ait bir eventfd koy."""
+    for f in os.listdir("/proc/self/fd"):
+        try:
+            if "eventfd" in os.readlink(f"/proc/self/fd/{f}"):
+                y = os.eventfd(0, os.EFD_CLOEXEC | os.EFD_NONBLOCK)
+                os.dup2(y, int(f), inheritable=False)
+                os.close(y)
+        except OSError:
+            pass
+
+
 def baglan(ad):
     """Çocuk süreçte ekrana bağlanır. PyGObject yüklenirken ekran yoktu, artık olduğunu ona da bildir."""
     GLib.set_prgname(ad)
@@ -101,6 +114,7 @@ def istek(s):
         if os.fork():
             return
         dinleyen.close()
+        ayril()
         os.setsid()
         for i, f in enumerate(fd):
             os.dup2(f, i)
@@ -174,6 +188,7 @@ def cocuk(is_):
         return p
     try:
         dinleyen.close()
+        ayril()
         k = is_()
     except BaseException:
         k = 1
