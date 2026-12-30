@@ -12,7 +12,7 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 
 ## İçindekiler
 
-- **Masaüstü:** Xfce, Yalın temaları (6 renk, açık ve koyu), 14 özgün duvar kağıdı
+- **Masaüstü:** Xfce, Yalın temaları (6 renk, açık ve koyu), 16 özgün duvar kağıdı
 - **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Debian ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
 - **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Yazılım Merkezi, Donanım Kontrolü, Yalın Hakkında, Paket Kurucu (`.deb`)

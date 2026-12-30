@@ -308,8 +308,69 @@ def bogaz(gece):
     return s
 
 
+def sedir_agac(x, y, o, renk, isik, r):
+    """Yassı dallı Toros sediri: kat kat, tepesi düz."""
+    s = f'<path d="M{x - 13 * o:.0f} {y:.0f}L{x - 5 * o:.0f} {y - 560 * o:.0f}H{x + 5 * o:.0f}L{x + 14 * o:.0f} {y:.0f}Z" fill="{renk}"/>'
+    kat = 9
+    for i in range(kat):
+        u = i / (kat - 1)
+        ky = y - (118 + 450 * u) * o
+        w = (240 - 165 * u ** 1.15) * o
+        for yon in (-1, 1):
+            g = w * r.uniform(.78, 1.12)
+            h = r.uniform(26, 36) * o * (1.1 - .45 * u)
+            dus = r.uniform(4, 20) * o
+            n = 5
+            alt = "".join(f"Q{x + yon * g * (1 - (j + .5) / n):.0f} {ky + dus * (1 - j / n) + h * r.uniform(.5, .95):.0f} "
+                          f"{x + yon * g * (1 - (j + 1) / n):.0f} {ky + dus * (1 - (j + 1) / n) + h * .22:.0f}" for j in range(n))
+            s += f'<path d="M{x} {ky - h * .55:.0f}Q{x + yon * g * .55:.0f} {ky - h * .95:.0f} {x + yon * g:.0f} {ky + dus:.0f}{alt}Z" fill="{renk}"/>'
+            s += (f'<path d="M{x + yon * g * .12:.0f} {ky - h * .52:.0f}Q{x + yon * g * .56:.0f} {ky - h * .84:.0f} {x + yon * g * .94:.0f} {ky + dus * .82:.0f}'
+                  f'Q{x + yon * g * .54:.0f} {ky - h * .38:.0f} {x + yon * g * .12:.0f} {ky - h * .52:.0f}Z" fill="{isik}"/>')
+    return s
+
+
+def sedir(gece):
+    """Toroslar'da sabah sisi ve sedirler."""
+    r = random.Random(12)
+    if gece:
+        s = zemin(["#0a1424", "#16304a", "#2c5a6c", "#6d9a94"]) + yildizlar(r, 170, "#eaf6f4", 640)
+        s += '<circle cx="1620" cy="330" r="74" fill="#eef4ea"/>'
+        dag = ["#3d6a78", "#2c5364", "#1f4050", "#15303d", "#0e222d"]
+        sis, agac, isik, on = "#8fb8b4", "#07161c", "#12303a", "#050f14"
+    else:
+        s = zemin(["#7fb4c6", "#bcd9d6", "#f3e6cb", "#f8d3a8"])
+        s += '<circle cx="1620" cy="640" r="250" fill="#fff3d6" opacity=".35"/><circle cx="1620" cy="640" r="128" fill="#fff6e0"/>'
+        dag = ["#b3c6c3", "#8fb0b0", "#6a9699", "#477a7e", "#2f6064"]
+        sis, agac, isik, on = "#fdf1dc", "#163f3f", "#2f6a5e", "#0f2f31"
+    s += (f'<defs><linearGradient id="sis" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{sis}" stop-opacity="0"/>'
+          f'<stop offset="1" stop-color="{sis}" stop-opacity="{.3 if gece else .62}"/></linearGradient></defs>')
+    for i, renk in enumerate(dag):
+        # Sivri sırt: rastgele zirveler arası düz yamaç
+        y0, gen = 690 + i * 128, 190 - i * 26
+        p, x, yuk = [], -120.0, True
+        while x < G + 300:
+            p.append((x, y0 - (gen * r.uniform(.55, 1.15) if yuk else -gen * r.uniform(0, .35))))
+            x += r.uniform(95, 210) * (1 + i * .12)
+            yuk = not yuk
+        s += alan(p, renk)
+        s += f'<rect x="0" y="{y0 - 30}" width="{G}" height="190" fill="url(#sis)"/>'
+        s += f'<rect x="0" y="{y0 + 159}" width="{G}" height="{Y - y0 - 159}" fill="{karma(renk, sis, .3 if gece else .62)}"/>'
+    s += alan(tepe(1290, 46, r, dalga=(.8, 2.1)), karma(agac, dag[-1], .45))
+    for x, y, o in ((1500, 1290, .5), (1690, 1310, .42), (1350, 1320, .36), (980, 1330, .4)):
+        s += sedir_agac(x, y, o, karma(agac, dag[-1], .3), karma(isik, dag[-1], .2), r)
+    s += alan(tepe(1400, 36, r, dalga=(.7, 1.9)), on)
+    for x, y, o in ((560, 1420, 1.42), (2180, 1430, 1.12), (2440, 1440, .8), (180, 1440, .86)):
+        s += sedir_agac(x, y, o, agac, isik, r)
+    return s
+
+
+def karma(a, b, o):
+    p, q = ([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (a, b))
+    return "#" + "".join(f"{round(m + (n - m) * o):02x}" for m, n in zip(p, q))
+
+
 if __name__ == "__main__":
-    for sahne in (orman, deniz, kiremit, erik, komur, cinar, bogaz):
+    for sahne in (orman, deniz, kiremit, erik, komur, cinar, bogaz, sedir):
         for gece in (False, True):
             ad = sahne.__name__ + ("-koyu" if gece else "")
             with open(f"{sys.argv[1]}/{ad}.svg", "w", encoding="utf-8") as f:

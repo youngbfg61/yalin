@@ -28,9 +28,13 @@ def karistir(a, b, o):
     return "#" + "".join(f"{round(p + (q - p) * o):02x}" for p, q in zip(x, z))
 
 
+def zemin_rengi(koyu, v, panel):
+    return karistir("#23272a", panel, .35) if koyu else karistir("#f4f4f2", v, .035)
+
+
 def gtk(koyu, v, panel):
     taban = "gtk-contained-dark.css" if koyu else "gtk-contained.css"
-    zemin = karistir("#23272a", panel, .35) if koyu else karistir("#f4f4f2", v, .035)
+    zemin = zemin_rengi(koyu, v, panel)
     kutu = karistir("#1b1e20", panel, .3) if koyu else "#ffffff"
     yazi = "#eceeed" if koyu else "#23282a"
     cizgi = karistir(zemin, yazi, .2)
@@ -50,7 +54,8 @@ def gtk(koyu, v, panel):
 
 window.background, .background, dialog, messagedialog {{ background-color: {zemin}; color: {yazi}; }}
 .view, textview text, iconview, treeview.view {{ background-color: {kutu}; color: {yazi}; }}
-menu, .menu, popover.background {{ background-color: {karistir(kutu, zemin, .3)}; border-radius: 6px; }}
+menu, .menu, popover.background {{ background-color: {karistir(kutu, zemin, .3)}; border-radius: 10px; border: 1px solid {cizgi}; padding: 5px; }}
+menu menuitem, .menu menuitem {{ border-radius: 6px; padding: 5px 8px; }}
 .sidebar, placessidebar list, stacksidebar list {{ background-color: {karistir(zemin, yazi, .04)}; }}
 
 *:selected, selection, .view:selected, .view:selected:focus, treeview.view:selected,
@@ -59,7 +64,10 @@ row:selected, menuitem:hover, menu menuitem:hover {{ background-color: {v}; colo
 treeview.view:selected:backdrop, .view:selected:backdrop {{ background-color: {karistir(v, zemin, .35)}; }}
 
 button:not(.titlebutton):not(.flat) {{ background-image: none; background-color: {dugme}; border: 1px solid {cizgi};
-  border-radius: 6px; box-shadow: none; text-shadow: none; color: {yazi}; }}
+  border-radius: 8px; box-shadow: none; text-shadow: none; color: {yazi}; padding: 5px 12px; }}
+button.image-button:not(.titlebutton):not(.flat) {{ padding: 5px 7px; }}
+.linked > button:not(:first-child) {{ border-top-left-radius: 0; border-bottom-left-radius: 0; }}
+.linked > button:not(:last-child) {{ border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-width: 0; }}
 button:not(.titlebutton):hover {{ background-image: none; background-color: {karistir(dugme, v, .14)}; }}
 button:not(.titlebutton):active, button:not(.titlebutton):checked {{ background-image: none; background-color: {karistir(dugme, v, .3)}; }}
 button:not(.titlebutton):disabled {{ color: {karistir(zemin, yazi, .45)}; background-color: {zemin}; }}
@@ -68,7 +76,7 @@ button.suggested-action:not(.flat):hover {{ background-color: {ustu}; }}
 button.suggested-action:not(.flat):disabled {{ background-color: {karistir(v, zemin, .6)}; border-color: transparent; color: {karistir(zemin, yazi, .5)}; }}
 button:focus {{ outline-color: {v}; }}
 
-entry, spinbutton {{ background-image: none; background-color: {kutu}; border-color: {cizgi}; border-radius: 6px; color: {yazi}; box-shadow: none; }}
+entry, spinbutton {{ background-image: none; background-color: {kutu}; border-color: {cizgi}; border-radius: 8px; color: {yazi}; box-shadow: none; }}
 entry:focus, spinbutton:focus {{ border-color: {v}; box-shadow: inset 0 0 0 1px {v}; }}
 check:checked, radio:checked, check:indeterminate {{ background-image: none; background-color: {v}; border-color: {v}; color: #ffffff; }}
 switch:checked {{ background-image: none; background-color: {v}; border-color: {v}; }}
@@ -77,8 +85,11 @@ scale value {{ color: {soluk}; }}
 link, *:link, button.link, button.link label {{ color: {baglanti}; }}
 notebook > header {{ background-color: {karistir(zemin, yazi, .06)}; border-color: {cizgi}; }}
 notebook > header tab:checked {{ box-shadow: inset 0 -3px {v}; }}
-stackswitcher button:checked {{ background-color: {v}; color: #ffffff; }}
-flowbox flowboxchild:selected, flowbox flowboxchild:selected:backdrop {{ background-color: {v}; color: #ffffff; border-radius: 8px; }}
+stackswitcher button:not(.titlebutton):not(.flat):checked, buttonbox.linked button.radio:not(.titlebutton):not(.flat):checked,
+stackswitcher button:not(.titlebutton):not(.flat):checked:backdrop {{ background-color: {v}; border-color: {v}; color: #ffffff; }}
+/* Seçili kart: dolu blok yerine hafif renk ve çerçeve */
+flowbox flowboxchild {{ border-radius: 12px; border: 2px solid transparent; }}
+flowbox flowboxchild:selected, flowbox flowboxchild:selected:backdrop {{ background-color: {karistir(zemin, v, .16)}; border-color: {v}; color: {yazi}; }}
 /* Arka plandaki pencereler Adwaita renklerine dönmesin */
 window.background:backdrop, .background:backdrop, dialog:backdrop {{ background-color: {zemin}; color: {yazi}; }}
 .view:backdrop, textview text:backdrop, iconview:backdrop, treeview.view:backdrop, entry:backdrop {{ background-color: {kutu}; color: {yazi}; }}
@@ -87,23 +98,26 @@ button:not(.titlebutton):not(.flat):backdrop {{ background-image: none; backgrou
 button.suggested-action:not(.flat):backdrop {{ background-color: {v}; color: #ffffff; }}
 check:checked:backdrop, radio:checked:backdrop, switch:checked:backdrop {{ background-image: none; background-color: {v}; border-color: {v}; }}
 .view:selected:backdrop, treeview.view:selected:backdrop, row:selected:backdrop {{ background-color: {karistir(v, zemin, .3)}; color: #ffffff; }}
-headerbar:backdrop {{ background-image: none; background-color: {panel}; }}
-headerbar {{ background-image: none; background-color: {panel}; color: #f2f4f3; border-color: {panel}; box-shadow: none; }}
-headerbar .title, headerbar .subtitle, headerbar button.titlebutton {{ color: #f2f4f3; text-shadow: none; -gtk-icon-shadow: none; }}
-tooltip.background {{ background-color: {panel}; border-radius: 6px; }}
+headerbar:backdrop {{ background-image: none; background-color: {zemin}; }}
+headerbar {{ background-image: none; background-color: {zemin}; color: {yazi}; border-color: {karistir(zemin, yazi, .1)}; box-shadow: none; }}
+headerbar .title, headerbar .subtitle, headerbar button.titlebutton {{ color: {yazi}; text-shadow: none; -gtk-icon-shadow: none; }}
+tooltip.background {{ background-color: {panel}; border-radius: 8px; }}
 tooltip * {{ color: #f2f4f3; }}
 
-.xfce4-panel.background {{ background-color: {panel}; color: #f2f4f3; border: none; }}
-.xfce4-panel button:not(.titlebutton) {{ background-color: transparent; border: none; border-radius: 0; color: #f2f4f3; }}
-.xfce4-panel button:not(.titlebutton):hover {{ background-color: alpha(#ffffff, .1); }}
+.xfce4-panel.background {{ background-color: alpha({panel}, .9); color: #f2f4f3; border: none; }}
+.xfce4-panel button:not(.titlebutton) {{ background-color: transparent; border: none; border-radius: 9px; margin: 3px 1px; padding: 0 5px; color: #f2f4f3; }}
+.xfce4-panel #clock-button:not(.titlebutton), .xfce4-panel .clock button:not(.titlebutton) {{ padding: 0 12px; }}
+.xfce4-panel .tasklist button:not(.titlebutton) box {{ padding: 0 6px; }}
+.xfce4-panel button:not(.titlebutton):hover {{ background-color: alpha(#ffffff, .12); }}
 .xfce4-panel button:not(.titlebutton):checked, .xfce4-panel button:not(.titlebutton):active {{ background-color: alpha(#ffffff, .16); }}
-.xfce4-panel .tasklist button:not(.titlebutton):checked {{ box-shadow: inset 0 -3px {karistir(v, "#ffffff", .35)}; }}
+.xfce4-panel .tasklist button:not(.titlebutton):checked {{ background-color: alpha({karistir(v, "#ffffff", .3)}, .32); box-shadow: none; }}
+.xfce4-panel .tasklist button:not(.titlebutton) {{ padding: 0 10px; }}
 XfdesktopIconView.view {{ background: transparent; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,.85); }}
 /* Xfce 4.20: simge yazısı ayrı bir hücredir, temanın beyaz zeminini almasın */
 XfdesktopIconView.view.cell, XfdesktopIconView.view.label {{ background: transparent; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,.85); }}
 XfdesktopIconView.view.cell:selected, XfdesktopIconView.view.label:selected {{ background: alpha({v}, .85); }}
 XfdesktopIconView.view:active {{ background: alpha({v}, .7); }}
-#XfceNotifyWindow {{ background-color: {panel}; border-radius: 10px; border: none; }}
+#XfceNotifyWindow {{ background-color: alpha({panel}, .96); border-radius: 14px; border: none; }}
 #XfceNotifyWindow label {{ color: #f2f4f3; }}
 #XfceNotifyWindow button:not(.titlebutton) {{ background-color: alpha(#ffffff, .14); border: none; color: #ffffff; }}
 
@@ -120,16 +134,23 @@ XfdesktopIconView.view:active {{ background: alpha({v}, .7); }}
 '''
 
 
-def pencere(dizin, v, panel):
-    """xfwm4 pencere çerçevesi: düz başlık, yuvarlak üst köşe, sade düğmeler."""
-    H = 32
-    for durum, bg, isaret in (("active", panel, "#f2f4f3"), ("inactive", karistir(panel, "#808585", .42), "#cfd4d2")):
+def pencere(dizin, koyu, v, panel):
+    """xfwm4 pencere çerçevesi: pencereyle aynı renkte başlık, yuvarlak köşe, ince kenar."""
+    H, K = 34, 11
+    zemin = zemin_rengi(koyu, v, panel)
+    yazi = "#eceeed" if koyu else "#23282a"
+    pasif = karistir(zemin, yazi, .5)
+    for durum, cizgi in (("active", karistir(zemin, yazi, .26)), ("inactive", karistir(zemin, yazi, .17))):
         for i in range(1, 6):
-            png(f"{dizin}/title-{i}-{durum}.png", 8, H, f'<rect width="8" height="{H}" fill="{bg}"/>')
-        png(f"{dizin}/top-left-{durum}.png", 8, H, f'<path d="M0 {H}V8A8 8 0 0 1 8 0V{H}Z" fill="{bg}"/>')
-        png(f"{dizin}/top-right-{durum}.png", 8, H, f'<path d="M8 {H}V8A8 8 0 0 0 0 0V{H}Z" fill="{bg}"/>')
+            png(f"{dizin}/title-{i}-{durum}.png", 8, H, f'<rect width="8" height="{H}" fill="{zemin}"/><rect width="8" height="1" fill="{cizgi}"/>')
+        # xfwm4 köşeyi tek bitlik maskeyle keser: dış hat yumuşatılmaz, iç hat onun üstünde yumuşar
+        def kose(m):
+            return (f'<g{m}><path shape-rendering="crispEdges" d="M0 {H}V{K}A{K} {K} 0 0 1 {K} 0H12V{H}Z" fill="{cizgi}"/>'
+                    f'<path d="M1 {H}V{K}A{K - 1} {K - 1} 0 0 1 {K} 1H12V{H}Z" fill="{zemin}"/></g>')
+        png(f"{dizin}/top-left-{durum}.png", 12, H, kose(""))
+        png(f"{dizin}/top-right-{durum}.png", 12, H, kose(' transform="matrix(-1 0 0 1 12 0)"'))
         for yer, g, y in (("left", 1, 8), ("right", 1, 8), ("bottom", 8, 1), ("bottom-left", 8, 1), ("bottom-right", 8, 1)):
-            png(f"{dizin}/{yer}-{durum}.png", g, y, f'<rect width="{g}" height="{y}" fill="{bg}"/>')
+            png(f"{dizin}/{yer}-{durum}.png", g, y, f'<rect width="{g}" height="{y}" fill="{cizgi}"/>')
     sekil = {
         "close": "M11 12L19 20M19 12L11 20", "hide": "M10.5 17H19.5", "maximize": "M11 12H19V20H11Z",
         "maximize-toggled": "M10.5 14H17V20.5H10.5ZM13 14V11.5H19.5V18H17", "menu": "M10 13H20M10 16H20M10 19H20",
@@ -137,29 +158,28 @@ def pencere(dizin, v, panel):
         "stick": "M15 12V20M11 16H19", "stick-toggled": "M11 16H19"}
     for ad, d in sekil.items():
         for durum in ("active", "inactive", "prelight", "pressed"):
-            bg = karistir(panel, "#808585", .42) if durum == "inactive" else panel
-            daire = ""
+            daire, c = "", pasif if durum == "inactive" else yazi
             if durum in ("prelight", "pressed"):
-                r = "#c8433a" if ad == "close" else karistir(panel, "#ffffff", .2)
-                daire = f'<circle cx="15" cy="16" r="11" fill="{karistir(r, "#000000", .2) if durum == "pressed" else r}"/>'
-            c = "#c5cbc9" if durum == "inactive" else "#f2f4f3"
-            png(f"{dizin}/{ad}-{durum}.png", 30, H, f'<rect width="30" height="{H}" fill="{bg}"/>{daire}'
-                f'<path d="{d}" fill="none" stroke="{c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>')
-    yaz(f"{dizin}/themerc", """active_text_color=#f2f4f3
-inactive_text_color=#cfd4d2
+                r = "#d1453b" if ad == "close" else karistir(zemin, yazi, .14)
+                daire = f'<circle cx="16" cy="17" r="12" fill="{karistir(r, "#000000", .18) if durum == "pressed" else r}"/>'
+                c = "#ffffff" if ad == "close" else yazi
+            png(f"{dizin}/{ad}-{durum}.png", 32, H, f'<rect width="32" height="{H}" fill="{zemin}"/><rect width="32" height="1" fill="{karistir(zemin, yazi, .17 if durum == "inactive" else .26)}"/>{daire}'
+                f'<path transform="translate(1 1)" d="{d}" fill="none" stroke="{c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>')
+    yaz(f"{dizin}/themerc", f"""active_text_color={yazi}
+inactive_text_color={pasif}
 title_shadow_active=false
 title_shadow_inactive=false
 title_vertical_offset_active=0
 title_vertical_offset_inactive=0
-button_layout=O|HMC
-button_offset=6
+button_layout=|HMC
+button_offset=12
 button_spacing=0
 full_width_title=true
 title_horizontal_offset=6
 maximized_offset=0
-show_app_icon=true
-shadow_opacity=40
-shadow_delta_y=2
+show_app_icon=false
+shadow_opacity=55
+shadow_delta_y=-2
 """)
 
 
@@ -175,7 +195,7 @@ for kod, (ad, acik, koyu_v, panel, _) in AILELER.items():
         yaz(f"{tema}/gtk-2.0/gtkrc", f'style "d" {{\n bg[NORMAL]="{z}"\n fg[NORMAL]="{y}"\n text[NORMAL]="{y}"\n '
             f'base[NORMAL]="{"#1d2021" if koyu else "#ffffff"}"\n bg[SELECTED]="{v}"\n base[SELECTED]="{v}"\n'
             f' bg[PRELIGHT]="{karistir(z, v, .25)}"\n fg[PRELIGHT]="{y}"\n xthickness=3\n ythickness=3\n}}\nclass "GtkWidget" style "d"\n')
-        pencere(f"{tema}/xfwm4", v, p)
+        pencere(f"{tema}/xfwm4", koyu, v, p)
 
 # --- açılış menüsü (GRUB)
 G = f"{KOK}/usr/share/grub/themes/dagitim"

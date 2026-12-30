@@ -35,12 +35,16 @@ def olc(taban):
     time.sleep(3)
     m.resim("o1-masaustu")
     m.calistir(OLC)
-    # Site için Çınar temasının resimleri
-    for ek, koyu in (("", "default"), ("-koyu", "prefer-dark")):
-        m.calistir(f"pkill -f '[b]in/gorunum'; xfconf-query -c xsettings -p /Net/ThemeName -s Yalin-cinar{ek}; xfconf-query -c xfwm4 -p /general/theme -s Yalin-cinar{ek}; "
-                   f"printf '/usr/share/backgrounds/dagitim/cinar{ek}.png\\n5\\n' > ~/.config/dagitim-duvar; gorunum --oturum; (gorunum >/dev/null 2>&1 &); sleep 8", "genc")
-        m.resim("site-cinar" + ek, True)
-    m.calistir("pkill -f '[b]in/gorunum'; sleep 2", "genc")
+    # Site için bütün temaların resimleri
+    for kod in ("orman", "deniz", "kiremit", "erik", "cinar", "komur"):
+        for ek in ("", "-koyu"):
+            duvar = "sedir" if kod == "orman" else kod
+            m.calistir(f"pkill -f '[b]in/gorunum'; xfconf-query -c xsettings -p /Net/ThemeName -s Yalin-{kod}{ek}; xfconf-query -c xfwm4 -p /general/theme -s Yalin-{kod}{ek}; "
+                       f"printf '/usr/share/backgrounds/dagitim/{duvar}{ek}.png\\n5\\n' > ~/.config/dagitim-duvar; gorunum --oturum; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
+            m.resim(f"site-{kod}{ek}", True)
+    m.calistir("pkill -f '[b]in/gorunum'; sleep 1; xfce4-popup-whiskermenu; sleep 3", "genc")
+    m.resim("o1-menu")
+    m.bas("esc")
     m.calistir("sysctl vm.swappiness vm.page-cluster; ls /etc/xdg/autostart; systemctl --failed --no-legend")
     kontrol("Boşta 600 MB altı", int(oku(m, "free -m | awk '/^Mem/{print $3}'")) < 600)
     m.calistir("(firefox https://tr.wikipedia.org/wiki/T%C3%BCrkiye https://www.debian.org >/dev/null 2>&1 &) ; sleep 45", "genc", 90)
@@ -246,7 +250,7 @@ def guncelle(taban):
     kontrol("Sürüm adı görünüyor", f"{surum} {adi}" in oku(m, ". /etc/os-release; echo $PRETTY_NAME"))
     kontrol("Yazı tipi yeni", oku(m, "xfconf-query -c xsettings -p /Gtk/FontName", "genc") == "Inter 10")
     kontrol("Uçbirim yazı tipi yeni", "JetBrains" in oku(m, "fc-match monospace"))
-    kontrol("Duvar kağıdı yeni", "cinar.png" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
+    kontrol("Duvar kağıdı yeni", "sedir.png" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
     kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
     kontrol("Kişisel dosya duruyor", oku(m, "cat /home/genc/dosyam.txt") == "benim")
     kontrol("Mevcut ayar dosyaları sorunsuz", oku(m, "find /etc -name '*.dpkg-dist' -o -name '*.dpkg-new' | grep -v dagitim.sources") == "")

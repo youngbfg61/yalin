@@ -1,3 +1,5 @@
+Yeni görünüm: açık renkli ve yuvarlak köşeli pencereler, saydam panel, tarihli saat, ferah düğmeler.
+Yeni duvar kağıdı Sedir. Uçbirim de yeni renklerine kavuştu.
 Yeni Donanım Kontrolü: Wi-Fi, ses, ekran kartı, pil ve diske tek pencerede bak, çalışmayan varsa ne yapacağını öğren.
 Flathub uygulamaları artık kendiliğinden güncelleniyor. İstemezsen Yazılım Merkezi > Güncellemeler'den kapat.
 Güvenlik: uygulama kurarken paket adı daha sıkı denetleniyor.

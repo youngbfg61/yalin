@@ -18,20 +18,23 @@ AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "backgrounds")
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
 YAZI = "Inter 10"
-ILK_DUVAR = "cinar"  # Kullanıcı seçene kadar gelen duvar kağıdı
-GORUNUM_SURUMU = "1.4"
+ILK_DUVAR = "sedir"  # Kullanıcı seçene kadar gelen duvar kağıdı
+GORUNUM_SURUMU = "1.5"
+TARIH = "\u2002%d.%m.%Y\u2002"  # Boşluklar saati panelin kenarından ayırır
+UCBIRIM = (("color-background", "string", "#182225"), ("color-foreground", "string", "#e4eae8"), ("color-cursor", "string", "#7bd0ca"),
+           ("color-palette", "string", "#263238;#e0665b;#5fb58a;#d9b25f;#5b9bd1;#b382c9;#4fb3ad;#d5dcda;#54666d;#f08a80;#82d1a9;#efcf85;#86bbe8;#cfa3e0;#7bd0ca;#ffffff"))
 # (kanal, özellik): (tür, varsayılan)
 VARSAYILAN = {
     ("xsettings", "/Xft/DPI"): ("int", 96),
     ("xsettings", "/Gtk/FontName"): ("string", YAZI),
     ("xsettings", "/Gtk/EnableAnimations"): ("bool", True),
     ("xsettings", "/Gtk/DecorationLayout"): ("string", "menu:minimize,maximize,close"),
-    ("xfwm4", "/general/button_layout"): ("string", "O|HMC"),
+    ("xfwm4", "/general/button_layout"): ("string", "|HMC"),
     ("xfwm4", "/general/title_font"): ("string", "Inter Semi-Bold 10"),
     ("xfwm4", "/general/use_compositing"): ("bool", True),
     ("xfwm4", "/general/workspace_count"): ("int", 1),
     ("xfce4-panel", "/panels/panel-1/position"): ("string", "p=8;x=0;y=0"),
-    ("xfce4-panel", "/panels/panel-1/size"): ("uint", 40),
+    ("xfce4-panel", "/panels/panel-1/size"): ("uint", 44),
     ("xfce4-panel", "/panels/panel-1/autohide-behavior"): ("uint", 0),
     ("xfce4-desktop", "/desktop-icons/file-icons/show-home"): ("bool", True),
     ("xfce4-desktop", "/desktop-icons/file-icons/show-trash"): ("bool", True),
@@ -141,8 +144,24 @@ def yeni_gorunum():
         return
     if not onceki:
         yeni_yazi_ve_duvar()
+    else:  # 1.3 ve 1.4'ün ilk halinde duranlar
+        varsayilan_duvar("cinar")
+    # 1.5: yüksek panel, tarihli saat, ortada açılan pencereler. Sadece eski varsayılan duruyorsa
+    if kanal_oku("xfce4-panel").get("/panels/panel-1/size") == "40":
+        ayarla("xfce4-panel", "/panels/panel-1/size", 44)
+    saat = saat_yolu()
+    if saat and kanal_oku("xfce4-panel").get(f"{saat}/digital-layout") == "3":
+        for oz, tur, deger in (("digital-layout", "uint", 1), ("digital-date-format", "string", TARIH),
+                               ("digital-date-font", "string", "Inter 8")):
+            yaz("xfce4-panel", f"{saat}/{oz}", tur, deger)
+    if "/color-background" not in kanal_oku("xfce4-terminal"):
+        for oz, tur, deger in UCBIRIM:
+            yaz("xfce4-terminal", f"/{oz}", tur, deger)
+    if "/general/placement_ratio" not in kanal_oku("xfwm4"):
+        yaz("xfwm4", "/general/placement_ratio", "int", 100)
+        yaz("xfwm4", "/general/placement_mode", "string", "center")
     # 1.4: 4 GB ve altında pencere animasyonları kapalı gelir, menüler beklemeden açılır (İnce ayar'dan açılır)
-    if os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") < 4.3e9:
+    if onceki != "1.4" and os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") < 4.3e9:
         ayarla("xsettings", "/Gtk/EnableAnimations", False)
     os.makedirs(AYAR, exist_ok=True)
     with open(isaret, "w", encoding="utf-8") as f:
@@ -160,8 +179,12 @@ def yeni_yazi_ve_duvar():
         if komut("xfconf-query", "-c", kanal, "-p", ozellik).stdout.strip() == eski:
             yaz(kanal, ozellik, "string", yeni)
     # Duvar kağıdı: 1.2'nin ilk halinde duranlar yenisini alır, eskisi Görünüm'de durur
+    varsayilan_duvar("orman")
+
+
+def varsayilan_duvar(eski):
     for ek in ("", "-koyu"):
-        if secili_duvar() == (f"{DUVAR}/orman{ek}.png", 5) and simdiki_tema() == ("orman", bool(ek)):
+        if secili_duvar() == (f"{DUVAR}/{eski}{ek}.png", 5) and simdiki_tema() == ("orman", bool(ek)):
             duvar_uygula(f"{DUVAR}/{ILK_DUVAR}{ek}.png")
             break
 
@@ -230,11 +253,10 @@ def arayuz():
             yuvarlak(cr, x, y, w, t, 5)
             renk(cr, "#24292b" if self.koyu else "#f7f7f5")
             cr.fill()
-            renk(cr, panel)
-            yuvarlak(cr, x, y, w, 13, 5)
-            cr.fill()
-            cr.rectangle(x, y + 7, w, 6)
-            cr.fill()
+            renk(cr, "#8d9492")
+            for i in range(3):
+                cr.arc(x + w - 9 - i * 9, y + 8, 2, 0, 6.2832)
+                cr.fill()
             renk(cr, "#4a5153" if self.koyu else "#cfd3d2")
             for i, u in enumerate((.72, .5)):
                 yuvarlak(cr, x + 9, y + 21 + i * 10, w * u, 4, 2)
@@ -559,7 +581,7 @@ def arayuz():
                 w = Gtk.Switch(active=duzen in ("0", "1"))
 
                 def tarih(*_x):
-                    yaz("xfce4-panel", f"{saat}/digital-date-format", "string", "%d.%m.%Y")
+                    yaz("xfce4-panel", f"{saat}/digital-date-format", "string", TARIH)
                     yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 1 if w.get_active() else 3)
                 w.connect("notify::active", tarih)
                 satir(_("Saatin altında tarih"), w)
@@ -568,7 +590,7 @@ def arayuz():
 
             def dugmeler(v):
                 sol = v == "sol"
-                ayarla("xfwm4", "/general/button_layout", "CHM|" if sol else "O|HMC")
+                ayarla("xfwm4", "/general/button_layout", "CHM|" if sol else "|HMC")
                 d = "close,minimize,maximize:menu" if sol else "menu:minimize,maximize,close"
                 ayarla("xsettings", "/Gtk/DecorationLayout", d)
                 komut("gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", d.replace("menu", "appmenu"))
@@ -613,7 +635,7 @@ def arayuz():
             komut("gsettings", "reset", "org.gnome.desktop.interface", "enable-animations")
             saat = saat_yolu()
             if saat:
-                yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 3)
+                yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 1)
             m = menu_yolu()
             if m:
                 for a, x in MENU_STILLERI[0][2].items():
