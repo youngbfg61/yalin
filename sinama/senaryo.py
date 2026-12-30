@@ -393,6 +393,7 @@ def hiz(taban):
     m.resim("h3-arama")
     m.bas("esc", "esc")
     time.sleep(2)
+    kontrol("Tek Başlat süreci var", oku(m, "pgrep -f 'dagitim/baslat' | wc -l") == "0")
     kontrol("Esc kapatıyor", m.calistir("xdotool search --onlyvisible --class yalin-baslat", "genc")[0] != 0)
     m.calistir("for i in 1 2 3; do baslat; sleep 1.5; baslat; sleep 1; done; grep BASLAT ~/.xsession-errors | tail -12", "genc")
     olcum = ("t0=$(date +%s%N); {0} >/dev/null 2>&1 & for i in $(seq 900); do xdotool search --onlyvisible --name '{1}' >/dev/null 2>&1 && break; sleep .01; done; "

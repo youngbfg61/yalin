@@ -10,7 +10,7 @@ on:
     branches: [main, 'surum-*']
     paths: ['ayarlar.conf', 'sistem/**', 'sinama/makine.py', 'sinama/taban.py', 'sinama/senaryo.py', '.github/workflows/guncelleme.yml']
 concurrency:
-  group: guncelleme-${{ github.ref_name }}
+  group: guncelleme-${{ github.ref_name }}-${{ inputs.senaryo }}
   cancel-in-progress: true
 permissions:
   contents: read

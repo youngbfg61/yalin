@@ -92,6 +92,8 @@ class Oge:
 class Baslat(Gtk.Window):
     def __init__(self):
         super().__init__(title=_("Başlat"), decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, app_paintable=True)
+        import warnings
+        warnings.simplefilter("ignore")
         self.set_wmclass("yalin-baslat", "yalin-baslat")
         self.set_role("yalin-baslat")
         self.set_keep_above(True)
@@ -828,7 +830,7 @@ def main():
     p = Baslat()
     GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, p.degis)
     with open(PID, "w", encoding="ascii") as f:
-        f.write(str(os.getpid()))
+        f.write(f"{os.getpid()}\n")
     if "--ac" in sys.argv:
         p.ac()
     Gtk.main()
