@@ -43,6 +43,7 @@ def olc(taban):
                        f"printf '/usr/share/backgrounds/dagitim/{duvar}{ek}.png\\n5\\n' > ~/.config/dagitim-duvar; gorunum --oturum; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
             m.resim(f"site-{kod}{ek}", True)
     m.calistir("pkill -f '[b]in/gorunum'; sleep 1; baslat; sleep 3", "genc")
+    kontrol("Tema değişince de açılıyor", not m.calistir("xdotool search --onlyvisible --class yalin-baslat; xprop -root _NET_ACTIVE_WINDOW", "genc")[0])
     m.resim("o1-menu")
     m.bas("esc")
     m.calistir("sysctl vm.swappiness vm.page-cluster; ls /etc/xdg/autostart; systemctl --failed --no-legend")
@@ -402,7 +403,8 @@ def hiz(taban):
     time.sleep(2)
     kontrol("Tek Başlat süreci var", oku(m, "pgrep -f '^/usr/bin/python3 /usr/lib/dagitim/baslat' | wc -l") == "0")
     kontrol("Esc kapatıyor", m.calistir("xdotool search --onlyvisible --class yalin-baslat", "genc")[0] != 0)
-    m.calistir("for i in 1 2 3; do baslat; sleep 1.5; baslat; sleep 1; done; grep BASLAT ~/.xsession-errors | tail -12", "genc")
+    m.calistir("for i in 1 2 3 4 5 6; do baslat; sleep 1.6; xdotool search --onlyvisible --class yalin-baslat >/dev/null 2>&1 && echo A || echo K; done | tr -d '\\n' > /tmp/sira; cat /tmp/sira", "genc")
+    kontrol("Üst üste açılıp kapanıyor", oku(m, "cat /tmp/sira") == "AKAKAK")
     olcum = ("t0=$(date +%s%N); {0} >/dev/null 2>&1 & for i in $(seq 900); do xdotool search --onlyvisible --name '{1}' >/dev/null 2>&1 && break; sleep .01; done; "
              "echo $(( ($(date +%s%N)-t0)/1000000 )); pkill -f '[b]in/{0}'; sleep 1.5")
     top = [0, 0]

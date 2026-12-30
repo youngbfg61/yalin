@@ -21,7 +21,7 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
 AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 DOSYA = os.path.join(AYAR, "dagitim-baslat.json")
@@ -35,7 +35,7 @@ KISA = {"thunar": _("Dosyalar"), "firefox-esr": "Firefox", "libreoffice-writer":
         "guncelleme-yoneticisi": _("Güncellemeler"), "xfce4-terminal": _("Uçbirim"), "xfce4-taskmanager": _("Görev Yöneticisi"), "xfce4-screenshooter": _("Ekran Görüntüsü"), "org.xfce.mousepad": _("Not Defteri"), "org.xfce.ristretto": _("Resimler"),
         "org.xfce.parole": _("Video Oynatıcı"), "atril": _("Belge Görüntüleyici"), "engrampa": _("Arşivleyici"), "galculator": _("Hesap Makinesi"), "org.xfce.catfish": _("Dosya Ara"), "timeshift-gtk": _("Geri Yükleme"), "simple-scan": _("Tarayıcı"),
         "guc-ekran": _("Güç"), "gufw": _("Güvenlik Duvarı"), "org.gnome.diskutility": _("Diskler"), "org.gnome.baobab": _("Disk Kullanımı")}
-OLC = os.environ.get("BASLAT_OLC") or os.path.exists("/run/user/%d/baslat-olc" % os.getuid())
+OLC = os.environ.get("BASLAT_OLC")
 CSS = b"""
 entry.ara { background-image: none; background-color: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); border-radius: 21px; box-shadow: none;
   color: #ffffff; caret-color: #ffffff; padding: 0 18px; min-height: 42px; font-size: 15px; }
@@ -430,7 +430,7 @@ class Baslat(Gtk.Window):
         self.resize(g.width, g.height)
         self.show()
         self.fullscreen()
-        self.present_with_time(Gdk.CURRENT_TIME if not self.get_window() else max(1, __import__("gi.repository.GdkX11", fromlist=["x11_get_server_time"]).x11_get_server_time(self.get_window())))
+        self.present_with_time(GdkX11.x11_get_server_time(self.get_window()))
         self.girdi.grab_focus()
         self.canlan()
 
@@ -441,8 +441,16 @@ class Baslat(Gtk.Window):
 
     def odak_gitti(self, *_x):
         # Açılırken pencere yöneticisi odağı bir an oynatabilir
-        if self.durum == "acik" and not self.menude:
-            self.kapat()
+        def bak():
+            if self.durum != "acik" or self.menude or self.is_active():
+                return False
+            w = Gdk.Screen.get_default().get_active_window()
+            if w is None or w.get_type_hint() in (Gdk.WindowTypeHint.DESKTOP, Gdk.WindowTypeHint.DOCK):
+                self.present_with_time(GdkX11.x11_get_server_time(self.get_window()))  # Odak boşa düştü, geri al
+            else:
+                self.kapat()
+            return False
+        GLib.timeout_add(180, bak)
         return False
 
     def calistir(self, k):
