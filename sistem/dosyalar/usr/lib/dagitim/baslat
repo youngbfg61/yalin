@@ -789,16 +789,23 @@ class Baslat(Gtk.Window):
             self.topla()
             self.yerlestir()
 
-        def masaustu(*_x):
-            h = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP)
-            y = o.bilgi.get_filename()
-            if h and y:
-                g = os.path.join(h, os.path.basename(y))
-                with open(y, "rb") as a, open(g, "wb") as b:
-                    b.write(a.read())
-                os.chmod(g, 0o755)
-                subprocess.run(["gio", "set", "-t", "string", g, "metadata::xfce-exe-checksum", __import__("hashlib").sha256(open(g, "rb").read()).hexdigest()], capture_output=True)
-        for ad, f in ((_("Baştan kaldır") if sabit else _("Başa al"), sabitle), (_("Masaüstüne ekle"), masaustu), (_("Kaldır ya da bilgisine bak"), lambda *_x: self.calistir(["yazilim-merkezi", f"--ara={o.ad}"]))):
+        def rihtima(*_x):
+            y = os.path.join(AYAR, "dagitim-rihtim.json")
+            try:
+                with open(y, encoding="utf-8") as f:
+                    v = json.load(f)
+            except (OSError, ValueError):
+                v = {"sabit": ["thunar", "firefox-esr", "libreoffice-writer", "org.gnome.Software", "yalin-ai", "xfce-settings-manager"], "gizle": "oto"}
+            if o.kimlik not in v["sabit"]:
+                v["sabit"].append(o.kimlik)
+                with open(y + ".yeni", "w", encoding="utf-8") as f:
+                    json.dump(v, f)
+                os.replace(y + ".yeni", y)
+
+        def masaustune(*_x):
+            masaustu.koy(o.bilgi.get_filename() or "", o.bilgi.get_id())
+
+        for ad, f in ((_("Baştan kaldır") if sabit else _("Başa al"), sabitle), (_("Rıhtıma sabitle"), rihtima), (_("Masaüstüne ekle"), masaustune), (_("Kaldır ya da bilgisine bak"), lambda *_x: self.calistir(["yazilim-merkezi", f"--ara={o.ad}"]))):
             i = Gtk.MenuItem(label=ad)
             i.connect("activate", f)
             m.append(i)

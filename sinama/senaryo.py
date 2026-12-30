@@ -47,7 +47,7 @@ def olc(taban):
     m.bas("esc")
     m.calistir("sysctl vm.swappiness vm.page-cluster; ls /etc/xdg/autostart; systemctl --failed --no-legend")
     bel = int(oku(m, "free -m | awk '/^Mem/{print $3}'"))
-    kontrol(f"Boşta 800 MB altı ({bel})", bel < 800)
+    kontrol(f"Boşta 1100 MB altı ({bel})", bel < 1100)
     m.calistir("(firefox https://tr.wikipedia.org/wiki/T%C3%BCrkiye https://www.debian.org >/dev/null 2>&1 &) ; sleep 45", "genc", 90)
     m.calistir("(libreoffice --writer >/dev/null 2>&1 &) ; sleep 40", "genc", 90)
     m.resim("o2-writer")

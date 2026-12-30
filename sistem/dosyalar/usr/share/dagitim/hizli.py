@@ -17,7 +17,7 @@ def dene():
         return
     s = socket.socket(socket.AF_UNIX)
     try:
-        s.settimeout(1)
+        s.settimeout(3)
         s.connect(YER)
         g = json.dumps({"yol": yol, "arg": sys.argv[1:], "env": dict(os.environ), "cwd": os.getcwd()}).encode()
         s.sendmsg([len(g).to_bytes(4, "big") + g[:60000]], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", (0, 1, 2)))])

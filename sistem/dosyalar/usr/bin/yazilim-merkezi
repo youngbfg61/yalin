@@ -1062,6 +1062,8 @@ class Merkez(Gtk.ApplicationWindow):
             return subprocess.run(["pkexec", YARDIMCI, "flathub-oto", "ac" if ac else "kapat"], capture_output=True).returncode == 0
 
         def bitti(oldu, _h):
+            if d.get_parent() is None:
+                return
             d.set_sensitive(True)
             if oldu:
                 d.set_state(ac)

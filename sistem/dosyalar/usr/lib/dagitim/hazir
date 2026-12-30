@@ -43,7 +43,17 @@ def kod(yol):
     return a[1]
 
 
-def calistir(yol, arg):
+def baglan(ad):
+    """Çocuk süreçte ekrana bağlanır. PyGObject yüklenirken ekran yoktu, artık olduğunu ona da bildir."""
+    GLib.set_prgname(ad)
+    Gdk.set_program_class(ad)
+    if not Gtk.init_check([])[0]:
+        return False
+    sys.modules["gi.overrides.Gtk"].initialized = True
+    return True
+
+
+def calistir(yol, arg, bagli=False):
     """Çocuk süreçte: ekrana bağlan ve uygulamayı baştan çalıştır."""
     for x in (signal.SIGCHLD, signal.SIGINT, signal.SIGTERM):
         signal.signal(x, signal.SIG_DFL)
@@ -55,9 +65,8 @@ def calistir(yol, arg):
         pass
     sys.yalin_cocuk = True
     sys.argv = [yol, *arg]
-    GLib.set_prgname(ad)
-    Gdk.set_program_class(ad)
-    Gtk.init_check([])
+    if not bagli and not baglan(ad):
+        return 1
     k = 0
     try:
         exec(kod(yol), {"__name__": "__main__", "__file__": yol, "__builtins__": __builtins__})
@@ -103,6 +112,9 @@ def istek(s):
             os.chdir(g["cwd"])
         except OSError:
             pass
+        if not baglan(os.path.basename(g["yol"])):
+            s.send(b"-")  # Uygulama her zamanki yoldan açılsın
+            os._exit(1)
         s.send(b"+")
 
         def izle():  # Çağıran kapatılırsa uygulama da kapansın
@@ -112,7 +124,7 @@ def istek(s):
                 pass
             os.kill(os.getpid(), signal.SIGTERM)
         threading.Thread(target=izle, daemon=True).start()
-        k = calistir(g["yol"], g["arg"])
+        k = calistir(g["yol"], g["arg"], True)
         sys.stdout.flush()
         try:
             s.send(str(k).encode())

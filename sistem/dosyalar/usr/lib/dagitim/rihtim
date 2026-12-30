@@ -66,6 +66,9 @@ class Rihtim(Gtk.Window):
         self.connect("enter-notify-event", self.gez)
         self.connect("leave-notify-event", self.cik)
         self.connect("button-press-event", self.bas)
+        self.drag_dest_set(Gtk.DestDefaults.ALL, [], Gdk.DragAction.COPY | Gdk.DragAction.MOVE | Gdk.DragAction.LINK)
+        self.drag_dest_add_uri_targets()
+        self.connect("drag-data-received", self.birakildi)
         self.ekran = Wnck.Screen.get_default()
         self.ekran.force_update()
         for o in ("window-opened", "window-closed", "active-window-changed"):
@@ -476,6 +479,25 @@ class Rihtim(Gtk.Window):
         self.canlan()
         self.bicim()
         return False
+
+    def birakildi(self, _w, _c, x, _y, veri, _i, _t):
+        """Masaüstünden ya da dosya yöneticisinden sürüklenen uygulama bırakıldığı yere sabitlenir."""
+        for u in veri.get_uris():
+            yol = Gio.File.new_for_uri(u).get_path() or ""
+            if not yol.endswith(".desktop"):
+                continue
+            k = os.path.basename(yol).removesuffix(".desktop")
+            k = {"Dosyalarım": "thunar", "Bilgisayarım": "thunar", "İnternet": "firefox-esr"}.get(k, k)
+            try:
+                if not Gio.DesktopAppInfo.new(k + ".desktop"):
+                    continue
+            except TypeError:
+                continue
+            yer = sum(1 for o in self.ogeler if o.tur == "uyg" and o.kimlik.lower() in [s.lower() for s in self.sabit] and o.kimlik.lower() != k.lower() and o.x + o.g / 2 < x)
+            self.sabit = [s for s in self.sabit if s.lower() != k.lower()]
+            self.sabit.insert(yer, k)
+            self.ayar_yaz()
+        self.guncelle()
 
     def zaman(self):
         return GdkX11.x11_get_server_time(self.get_window())
