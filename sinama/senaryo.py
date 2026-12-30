@@ -26,7 +26,7 @@ def olc(taban):
     """Yeni sürüm 2 GB'ta nasıl: boşta, her günkü işte ve zorlanınca."""
     m = Makine(taban, 2048)
     m.hazir_bekle()
-    m.calistir("until curl -sSf -o /tmp/y.deb http://10.0.2.2:8000/$(curl -s http://10.0.2.2:8000/Packages | sed -n 's/^Filename: //p'); do sleep 2; done; "
+    m.calistir("until curl -sSf -o /tmp/y.deb http://10.0.2.2:8000/$(curl -s http://10.0.2.2:8000/Packages | sed -n 's/^Filename: //p' | grep temel); do sleep 2; done; "
                "apt-get -qq -o DPkg::Lock::Timeout=300 update; DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold /tmp/y.deb 2>&1 | tail -4", sure=900)
     m.kapat()
     m = Makine(taban, 2048)
@@ -194,6 +194,127 @@ def merkez(taban):
     m.yaz("setsid donanim-kontrol\n")
     time.sleep(15)
     m.resim("m13-donanim")
+    m.kapat()
+
+
+def ai(taban):
+    """Yalın AI (yazarak ve gerçek sesle), Windows'tan Taşın, Telefonunu Bağla: kurulu sistemde uçtan uca."""
+    import re
+    import urllib.error
+    import urllib.request
+    m = Makine(taban, 2048)
+    m.hazir_bekle()
+    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
+               "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -8; "
+               "DEBIAN_FRONTEND=noninteractive apt-get install -y gir1.2-atspi-2.0 2>&1 | tail -1", sure=1500)
+    kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
+    # Sahte Windows diski
+    m.calistir("""set -e; truncate -s 600M /var/win.img; mkfs.ntfs -Q -F -L Windows /var/win.img >/dev/null; mkdir -p /mnt/w; ntfs-3g /var/win.img /mnt/w
+cd /mnt/w; mkdir -p "Users/Ayşe/Desktop" "Users/Ayşe/Documents/Kira" "Users/Ayşe/Pictures" "Users/Ayşe/AppData/Local/Google/Chrome/User Data/Default" Users/Public "Program Files/VideoLAN" "Program Files/Google/Chrome"
+touch "Users/Ayşe/NTUSER.DAT"; echo sozlesme > "Users/Ayşe/Documents/Kira/Sözleşme.docx"; head -c 90000000 /dev/urandom > "Users/Ayşe/Pictures/tatil.jpg"; echo not > "Users/Ayşe/Desktop/iş.txt"
+echo '{"roots":{"bookmark_bar":{"type":"folder","name":"x","children":[{"type":"url","name":"Haberler","url":"https://ornek.com/"}]}}}' > "Users/Ayşe/AppData/Local/Google/Chrome/User Data/Default/Bookmarks"
+cd /; umount /mnt/w; md5sum /var/win.img > /var/win.md5""", sure=200)
+    m.kapat()
+    m = Makine(taban, 2048, ag="user,hostfwd=tcp:127.0.0.1:18765-:8765")
+    giris(m, 60)
+    m.bas("alt+f4")
+    m.calistir("cat > /usr/local/share/eris.py <<'S'\n" + ERIS + "S\nprintf '#!/bin/sh\\npython3 /usr/local/share/eris.py \"$@\"\\n' > /usr/local/bin/bas; chmod +x /usr/local/bin/bas; losetup -f /var/win.img; sleep 2; udevadm settle; lsblk -o PATH,FSTYPE,LABEL")
+    m.calistir("xset s off -dpms; gsettings set org.gnome.desktop.interface toolkit-accessibility true", "genc")
+
+    # --- Yalın AI
+    m.bas("meta_l+y")
+    time.sleep(7)
+    m.resim("a1-win-y")
+    kontrol("Win+Y Yalın AI'yı açıyor", not m.calistir("xdotool search --onlyvisible --name 'Yalın AI'", "genc")[0])
+    kontrol("Boştayken bellek", int(oku(m, "ps -C yalin-ai -o pss= | awk '{t+=$1}END{print int(t/1024)}'") or 999) < 90)
+    m.calistir("yalin-ai --sor 'sesi yüzde 40 yap'; sleep 3; yalin-ai --sor '3 kere 15 kaç eder'; sleep 3; yalin-ai --sor 'karanlık moda geç'; sleep 5", "genc")
+    kontrol("Yazınca ses değişti", "40%" in oku(m, "LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@", "genc"))
+    kontrol("Yazınca koyu moda geçti", oku(m, "xfconf-query -c xsettings -p /Net/ThemeName", "genc").endswith("-koyu"))
+    m.calistir("yalin-ai --sor 'internet yok'; sleep 8; yalin-ai --sor 'karanlık modu kapat'; sleep 5", "genc")
+    m.resim("a2-konusma")
+    m.calistir("yalin-ai --sor 'hesap makinesini aç'; sleep 6", "genc")
+    kontrol("Uygulama açtı", not m.calistir("pgrep -a galculator", "genc")[0])
+    m.calistir("pkill galculator; yalin-ai --sor 'bilgisayarı kapat'; sleep 4", "genc")
+    m.resim("a3-kapat-sorusu")
+    kontrol("Sormadan kapatmıyor", oku(m, "systemctl is-system-running") in ("running", "degraded"))
+    m.calistir("yalin-ai --sor hayır; sleep 2; /usr/lib/dagitim/guncelle-yardimci kur yalin-ses | tail -2; ls -la /usr/lib/yalin-ses", "", 300)
+    kontrol("Ses paketi depodan kuruldu", "ii" in oku(m, "dpkg-query -W -f '${db:Status-Abbrev}' yalin-ses"))
+    # Gerçek zincir: hoparlöre çalınan ses, mikrofon yerine dinlenir
+    m.calistir("curl -s -o /tmp/s1.wav http://10.0.2.2:8000/soz1.wav; curl -s -o /tmp/s2.wav http://10.0.2.2:8000/soz2.wav; chmod 644 /tmp/s?.wav")
+    m.calistir("asil=$(pactl get-default-sink); pactl load-module module-null-sink sink_name=agiz >/dev/null; pactl set-default-source agiz.monitor; echo $asil; pactl list short sources", "genc")
+    for i, bekle in ((1, "20%"), (2, "-koyu")):
+        m.bas("meta_l+y")
+        time.sleep(4)
+        m.resim(f"a4-dinliyor{i}")
+        m.calistir(f"paplay --device=agiz /tmp/s{i}.wav; sleep 6", "genc")
+        m.resim(f"a5-duydu{i}")
+        kontrol(f"Sesli komut {i} çalıştı", bekle in oku(m, "LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@; xfconf-query -c xsettings -p /Net/ThemeName", "genc"))
+    m.calistir("yalin-ai --sor 'karanlık modu kapat'; sleep 4; pkill -f '[b]in/yalin-ai'", "genc")
+
+    # --- Windows'tan Taşın (parola penceresi için oturumun içinden açılır)
+    m.bas("ctrl+alt+t")
+    time.sleep(6)
+    m.yaz("setsid windowstan-tasin\n")
+    time.sleep(6)
+    m.resim("w1-basla")
+    m.calistir("bas \"Windows'u bul\"; sleep 6", "genc")
+    m.resim("w2-parola")
+    if oku(m, "findmnt -n -o OPTIONS -S LABEL=Windows") == "":
+        m.yaz("deneme1\n")
+    time.sleep(10)
+    m.resim("w3-sec")
+    secenek = oku(m, "findmnt -n -o OPTIONS -S LABEL=Windows; mount | grep -i windows")
+    kontrol("Windows salt okunur bağlandı", re.search(r"\bro\b", secenek))
+    m.calistir("bas Taşı; sleep 30", "genc", 90)
+    m.resim("w4-bitti")
+    m.calistir("find /home/genc -path '*Windows*' -type f | head; ls -a /home/genc/.mozilla/firefox")
+    kontrol("Belge geldi", oku(m, "cat \"/home/genc/Belgeler/Windows'tan/Kira/Sözleşme.docx\"") == "sozlesme")
+    kontrol("Fotoğraf tam geldi", oku(m, "stat -c %s /home/genc/Resimler/Windows*/tatil.jpg") == "90000000")
+    m.calistir("bas Bitti; sleep 3", "genc")
+    kontrol("Windows diski bırakıldı ve değişmedi", oku(m, "findmnt -n -S LABEL=Windows") == "" and not m.calistir("md5sum -c /var/win.md5")[0])
+    m.calistir("(firefox >/dev/null 2>&1 &); sleep 30", "genc", 60)
+    m.resim("w5-firefox")
+    m.calistir("pkill -f firefox-esr; sleep 5", "genc")
+    kontrol("Yer imi Firefox'ta", oku(m, "python3 -c \"import sys;sys.path.insert(0,'/usr/share/dagitim');import tasin;print(list(tasin.duz(tasin.firefox_oku(tasin.profil()+'/places.sqlite'))))\"", "genc").count("ornek.com") == 1)
+
+    # --- Telefonunu Bağla
+    def iste(yol, veri=None, cerez="", sure=8):
+        try:
+            with urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:18765" + yol, veri, {"Cookie": cerez, "User-Agent": "iPhone", **({"X-Yalin": "1"} if veri is not None else {})}), timeout=sure) as y:
+                return y.status, y.read(), y.headers
+        except urllib.error.HTTPError as h:
+            return h.code, b"", {}
+        except OSError:
+            return 0, b"", {}
+    m.bas("ctrl+alt+t")
+    time.sleep(4)
+    m.yaz("setsid telefon-bagla\n")
+    time.sleep(9)
+    m.resim("t1-karekod")
+    m.calistir("ufw status")
+    m.calistir("cat > /usr/local/share/adres.py <<'S'\n" + ERIS.split("for _ in")[0] + "m=Atspi.get_desktop(0)\nfor i in range(m.get_child_count()):\n    for n in gez(m.get_child_at_index(i)):\n        if (n.get_name() or '').startswith('http://'): print('ADRES', n.get_name())\nS")
+    y = re.search(r"ADRES http://10\.0\.2\.15:8765(/\S+)", m.calistir("python3 /usr/local/share/adres.py", "genc")[1])
+    if kontrol("Karekod adresi doğru", y):
+        y = y[1]
+        k, _g, h = iste(y)
+        kontrol("Telefon güvenlik duvarından geçebiliyor", k == 200)
+        c = (h.get("Set-Cookie") or "").split(";")[0]
+        kontrol("Onaysız telefon gönderemiyor", iste(y + "/yukle?ad=x", b"x", c)[0] == 403)
+        time.sleep(2)
+        m.resim("t2-izin")
+        m.calistir("bas 'İzin ver'; sleep 2", "genc")
+        kontrol("Dosya geldi", iste(y + "/yukle?ad=foto.jpg", b"f" * 5_000_000, c)[0] == 200 and oku(m, "stat -c %s /home/genc/*/Telefondan/foto.jpg") == "5000000")
+        once = oku(m, "xdotool getmouselocation", "genc")
+        iste(y + "/kumanda", b'{"t":"git","x":-60,"y":-40}', c)
+        time.sleep(1)
+        kontrol("Telefon fareyi oynatıyor", oku(m, "xdotool getmouselocation", "genc") != once)
+        iste(y + "/pano", "Merhaba ş".encode(), c)
+        time.sleep(1)
+        m.resim("t3-bagli")
+    m.calistir("xdotool search --onlyvisible --name 'Telefonunu Bağla' windowclose; sleep 3", "genc")
+    kontrol("Kapanınca güvenlik duvarı da kapandı", "8765" not in oku(m, "ufw status") and iste(y or "/", sure=4)[0] == 0)
+    m.calistir("journalctl -b --no-pager -p err | tail -15")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
     m.kapat()
 
 

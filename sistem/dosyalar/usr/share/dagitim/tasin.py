@@ -144,14 +144,18 @@ def kopyala(ev, kodlar, ilerle, dur):
             v = os.path.join(h, g)
             try:
                 s = os.stat(y)
-                if os.path.exists(v):
+                a, u = os.path.splitext(v)
+                i, var = 1, False
+                while os.path.exists(v) and not var:  # Aynısı varsa atla, farklıysa yeni adla koy
                     e = os.stat(v)
-                    if e.st_size == s.st_size and abs(e.st_mtime - s.st_mtime) < 3:
-                        ayni += 1
-                        ilerle(s.st_size, g)
-                        continue
-                    a, u = os.path.splitext(v)
-                    v = f"{a} (Windows){u}"
+                    var = e.st_size == s.st_size and abs(e.st_mtime - s.st_mtime) < 3
+                    if not var:
+                        v = f"{a} (Windows{'' if i == 1 else f' {i}'}){u}"
+                        i += 1
+                if var:
+                    ayni += 1
+                    ilerle(s.st_size, g)
+                    continue
                 os.makedirs(os.path.dirname(v), exist_ok=True)
                 with open(y, "rb") as a, open(v + ".tasiniyor", "wb") as b:
                     while True:

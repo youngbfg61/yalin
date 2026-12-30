@@ -15,6 +15,9 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 - **Masaüstü:** Xfce, Yalın temaları (6 renk, açık ve koyu), 16 özgün duvar kağıdı
 - **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Debian ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
+- **Yalın AI:** Türkçe yaz ya da Win+Y'ye basıp söyle. Uygulama açar, ayar değiştirir, ses, internet ve yavaşlık sorununa bakar, hatırlatır, nasıl yapılacağını anlatır. Hazır komutları tanıyan kurallı bir yardımcıdır, sohbet robotu değildir. İnternetsiz çalışır
+- **Windows'tan Taşın:** aynı bilgisayardaki Windows'tan belge, fotoğraf ve yer imi alır, Windows'a yazmaz
+- **Telefonunu Bağla:** karekodla dosya gönderip alma, telefonu fare ve sunum kumandası yapma (aynı Wi-Fi, Android ve iPhone)
 - **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Yazılım Merkezi, Donanım Kontrolü, Yalın Hakkında, Paket Kurucu (`.deb`)
 - **Ayarlar:** Xfce Ayarlar tek merkezdir. Ekran, ses, bağlantılar, Bluetooth, yazıcı, klavye, sahip bilgisi, donanım bilgisi, GParted, güvenlik duvarı ve gece ışığı oradan açılır
 - **Dil:** kurulumda ve Ayarlar'da dil, konum ve klavye seçimi. Yalın'ın kendi araçları Türkçe ve İngilizcedir, diğer dillerde İngilizce görünür
@@ -119,6 +122,7 @@ VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 
 | Tuş | Ne yapar |
 |---|---|
+| Win + Y | Yalın AI'yı aç ve konuş |
 | Win + K | Ekranı kablosuz televizyona yansıt (Miracast) |
 | Win + P | HDMI ile bağlı ekran: aynısını göster ya da genişlet |
 | Win + I | Ayarlar |
@@ -128,6 +132,8 @@ VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 ## Bilinmesi gerekenler
 
 - Kablosuz yansıtma için televizyonun Miracast, Wi-Fi kartının Wi-Fi Direct desteklemesi gerekir. Program hâlâ deneme aşamasındadır, her televizyonla çalışmayabilir. 0.96 sürümü açılışta bazen çöktüğü için `ekran-yansit` onu yeniden açar. Ses televizyona gitmezse Ayarlar > Ses'ten "Network-Displays" çıkışını seç.
+- Yalın AI'nın kulağı ayrı pakettir (`yalin-ses`, yaklaşık 45 MB), mikrofona ilk basışta kurulur. Vosk'un küçük Türkçe modelini kullanır, gürültülü yerde yanlış duyabilir. Kapatma ve yeniden başlatmayı her zaman sorar.
+- Telefonunu Bağla sadece pencere açıkken çalışır ve her telefon için onay ister. Aktarım şifreli değildir, ortak Wi-Fi'da kullanma.
 - Güvenlik duvarı açık gelir: dışarıdan gelen bağlantılar kapalıdır (yazıcı bulma ve ekran yansıtma hariç).
 - "Konumdan bul" ve "Her girişte konumuma göre ayarla" geoip.kde.org hizmetine bağlanır. İkincisi kapalı gelir.
 

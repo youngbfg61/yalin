@@ -98,11 +98,22 @@ def hepsi():
         "pkexec": f'printf "{apt}\\n"; sleep 0.3; exit ${{SAHTE_KOD:-0}}',
         **{x: "exit 0" for x in ("xfce4-session-logout", "xfce4-keyboard-settings", "menulibre", "calamares-install-debian",
                                 "timeshift-launcher", "timeshift-gtk", "wineboot", "nmcli", "yazilim-merkezi", "nm-connection-editor", "system-config-printer",
-                                "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver")},
+                                "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver", "systemctl", "xdotool", "gorunum", "xfce4-settings-manager", "udisksctl", "systemd-run", "firefox", "firefox-esr", "xdg-open", "pactl", "parec")},
     }.items():
         with open(f"{t}/{ad}", "w", encoding="utf-8") as f:
             f.write(f"#!/bin/sh\necho \"$(basename \"$0\") $*\" >> {t}/cagrilar\n{govde}\n")
         os.chmod(f"{t}/{ad}", 0o755)
+    # Sahte Windows diski
+    w = f"{t}/win/Users/Ayse"
+    os.makedirs(w + "/Documents")
+    os.makedirs(f"{t}/win/Program Files/VideoLAN")
+    for y in (w + "/NTUSER.DAT", w + "/Documents/a.txt"):
+        with open(y, "w", encoding="utf-8") as f:
+            f.write("x")
+    subprocess.run(["chmod", "-R", "a+rX", f"{t}/win"], check=True)
+    with open(f"{t}/lsblk", "w", encoding="utf-8") as f:
+        f.write('#!/bin/sh\necho \'{"blockdevices":[{"path":"/dev/x1","fstype":"ntfs","label":"Windows","size":900000000,"mountpoint":"%s/win","type":"part"}]}\'\n' % t)
+    os.chmod(f"{t}/lsblk", 0o755)
     resim = "/usr/share/dagitim/calamares/logo.png"
     # Sınama sisteminde güncelleme yok, bir tane varmış gibi yap
     with open(f"{t}/apt-get", "w", encoding="utf-8") as f:
@@ -124,7 +135,7 @@ def hepsi():
     B, L = "/usr/bin/", "/usr/lib/dagitim/"
     isler = [(B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
              (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "exe-ac", exe, "+wine"), (B + "exe-ac", "+wine"), (B + "baslarken",),
-             (B + "hakkinda",), (B + "donanim-kontrol",), (B + "yazilim-merkezi",), (B + "yazilim-merkezi", "--uygulama=org.gimp.GIMP"), (B + "yazilim-merkezi", "--ara=timeshift")]
+             (B + "hakkinda",), (B + "donanim-kontrol",), (B + "yalin-ai",), (B + "yalin-ai", "--sor", "karanlık moda geç"), (B + "windowstan-tasin",), (B + "telefon-bagla",), (B + "yazilim-merkezi", "--kurulu"), (B + "yazilim-merkezi",), (B + "yazilim-merkezi", "--uygulama=org.gimp.GIMP"), (B + "yazilim-merkezi", "--ara=timeshift")]
     def bir(dil, kod, i):
         ev = tempfile.mkdtemp()
         w = i[-1] == "+wine"
@@ -155,7 +166,7 @@ def hepsi():
         f.seek(0)
         hepsi_ = f.read()
     for gerekli in ("yardimci deb ", "yardimci yukle", "yardimci denetle", "yardimci dil ", "yardimci saat-dilimi", "yardimci canli-dil",
-                    *(("yardimci wine", "wine /", "wine uninstaller", "wine winecfg", "yazilim-merkezi --uygulama", "yardimci kur ", "yardimci kaldir ", "yardimci donanim", "yardimci flathub-oto", "timeshift-launcher")
+                    *(("yardimci wine", "wine /", "wine uninstaller", "wine winecfg", "yazilim-merkezi --uygulama", "yardimci kur ", "yardimci kaldir ", "yardimci donanim", "yardimci flathub-oto", "timeshift-launcher", "yardimci telefon", "yardimci kur yalin-ses")
                       if os.path.exists("/usr/bin/exe-ac") else ())):
         if gerekli not in hepsi_:
             print("HİÇ ÇALIŞMADI:", gerekli)

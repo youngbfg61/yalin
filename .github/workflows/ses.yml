@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['surum-*']
-    paths: ['sinama/ses.py', '.github/workflows/ses.yml']
+    paths: ['sinama/ses.py', 'sistem/ses-paketi.sh', '.github/workflows/ses.yml']
 permissions:
   contents: read
 jobs:

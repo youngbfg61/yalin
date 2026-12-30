@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       senaryo:
-        description: "Tek senaryo: olc, guncelle ya da merkez (boş: hepsi)"
+        description: "Tek senaryo: olc, guncelle, merkez ya da ai (boş: hepsi)"
         type: string
   push:
     branches: [main, 'surum-*']
@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["olc","guncelle","merkez"]') }}
+        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["olc","guncelle","merkez","ai"]') }}
     steps:
       - uses: actions/checkout@v5
       - run: sudo mkdir -p /mnt/taban; sudo chown "$USER" /mnt/taban
@@ -64,9 +64,16 @@ jobs:
           sudo apt-get install -y -qq librsvg2-bin apt-utils grub-common fonts-dejavu-core >/dev/null
           gpg --batch --passphrase '' --quick-gen-key "Sinama <sina@localhost>" ed25519 sign 1d
           gpg --export > sistem/anahtar/depo.gpg
-          mkdir /tmp/depo; bash sistem/paket-yap.sh /tmp/depo; bash sistem/depo-yap.sh /tmp/depo
+          mkdir /tmp/depo; bash sistem/paket-yap.sh /tmp/depo; bash sistem/ses-paketi.sh /tmp/depo; bash sistem/depo-yap.sh /tmp/depo
           cp sistem/anahtar/depo.gpg /tmp/depo/anahtar.gpg
-          mkdir /tmp/depo/onceki; gh release download v1.4 -p '*.deb' -O /tmp/depo/onceki/eski.deb
+          mkdir /tmp/depo/onceki; gh release download v1.5 -p '*.deb' -O /tmp/depo/onceki/eski.deb
+          if [ "${{ matrix.senaryo }}" = ai ]; then  # Yalın AI'ya söylenecek cümleler
+            pip install -q piper-tts 2>&1 | tail -1
+            b=https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx
+            curl -sSfL --retry 4 -o /tmp/s.onnx $b; curl -sSfL --retry 4 -o /tmp/s.onnx.json $b.json
+            echo "yalın sesi yüzde yirmi yap" | piper -m /tmp/s.onnx -f /tmp/depo/soz1.wav
+            echo "yalın karanlık moda geç" | piper -m /tmp/s.onnx -f /tmp/depo/soz2.wav
+          fi
           python3 -m http.server 8000 -d /tmp/depo >/dev/null 2>&1 &
           . ./ayarlar.conf
           sudo SURUM="$SURUM" SURUM_ADI="$SURUM_ADI" python3 sinama/senaryo.py ${{ matrix.senaryo }} /mnt/taban/disk.qcow2

@@ -37,6 +37,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin apt-utils grub-common fonts-dejavu-core >/dev/null
           printf '%s\n' "$ANAHTAR" | gpg --batch --import
           bash sistem/paket-yap.sh cikis/depo
+          bash sistem/ses-paketi.sh cikis/depo
           bash sistem/depo-yap.sh cikis/depo
           gpgv --keyring "$PWD/sistem/anahtar/depo.gpg" cikis/depo/InRelease
           docker run --rm -v "$PWD:/is:ro" -w /is debian:trixie bash sinama/depo-sina.sh cikis/depo sistem/anahtar/depo.gpg "$KOD-temel" "$SURUM"

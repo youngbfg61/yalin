@@ -94,7 +94,7 @@ h1{font-size:clamp(40px,6.6vw,72px);line-height:1.02;font-weight:800;letter-spac
 .liste h3{color:var(--v2);margin-bottom:8px}
 </style>
 <section class="band koyu" id="icinde"><div class="ic">
-  <h2>İlk açılışta hazır gelenler</h2>
+  <h2>İçinde neler var?</h2>
   <div class="liste" id="liste"></div>
 </div></section>
 
@@ -174,6 +174,9 @@ const uygula = () => {
 $("sec").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.id === "koyu") koyu = !koyu; else t = b.dataset.k; uygula(); });
 uygula();
 $("liste").innerHTML = [
+ ["Yalın AI","Türkçe yaz ya da Win+Y'ye basıp söyle: uygulama açar, ses ve internet sorununa bakar, ayar değiştirir. İnternetsiz çalışır, söylediklerin bilgisayarından çıkmaz."],
+ ["Windows'tan Taşın","Aynı bilgisayardaki Windows'tan belgelerini, fotoğraflarını ve yer imlerini alır. Windows'a dokunmaz."],
+ ["Telefonunu Bağla","Karekodu okut, uygulama kurmadan dosya gönder al ya da telefonu fare ve sunum kumandası yap."],
  ["İnternet ve ofis","Firefox, LibreOffice Writer, Calc ve Impress. Türkçe arayüz ve yazım denetimi."],
  ["Uygulama kurma","Yazılım Merkezi'nde Spotify, Discord, Steam gibi binlerce uygulama var. Ara ve kur ya da indirdiğin .deb dosyasına çift tıkla."],
  ["Windows uygulamaları",".exe dosyasına çift tıkla. Birçok program ve oyun Wine ile çalışır, hepsi değil."],

@@ -47,7 +47,7 @@ BIRIM = "[Unit]\nDescription=Sinama\nStartLimitIntervalSec=0\n[Service]\nExecSta
 
 
 class Makine:
-    def __init__(self, disk, bellek=2048, iso=None, klasor="/tmp/makine"):
+    def __init__(self, disk, bellek=2048, iso=None, klasor="/tmp/makine", ag="user"):
         os.makedirs(klasor, exist_ok=True)
         os.makedirs(GORUNTU, exist_ok=True)
         self.k = klasor
@@ -63,7 +63,7 @@ class Makine:
             "-vga", "std", "-device", "qemu-xhci", "-device", "usb-tablet", *usb, "-device", "intel-hda", "-device", "hda-duplex",
             "-drive", f"if=none,id=d,cache=unsafe,file={disk}", "-device", "virtio-blk-pci,drive=d,bootindex=2",
             "-device", "virtio-serial-pci", "-chardev", f"socket,id=s,path={klasor}/sina,server=on,wait=off",
-            "-device", "virtserialport,chardev=s,name=sina", "-display", "none", "-qmp", f"unix:{klasor}/qmp,server=on,wait=off", "-nic", "user"])
+            "-device", "virtserialport,chardev=s,name=sina", "-display", "none", "-qmp", f"unix:{klasor}/qmp,server=on,wait=off", "-nic", ag])
         for _ in range(50):
             time.sleep(0.2)
             if os.path.exists(f"{klasor}/qmp") and os.path.exists(f"{klasor}/sina"):

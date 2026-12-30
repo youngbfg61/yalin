@@ -1,5 +1,3 @@
-Yeni görünüm: açık renkli ve yuvarlak köşeli pencereler, saydam panel, tarihli saat, ferah düğmeler.
-Yeni duvar kağıdı Sedir. Uçbirim de yeni renklerine kavuştu.
-Yeni Donanım Kontrolü: Wi-Fi, ses, ekran kartı, pil ve diske tek pencerede bak, çalışmayan varsa ne yapacağını öğren.
-Flathub uygulamaları artık kendiliğinden güncelleniyor. İstemezsen Yazılım Merkezi > Güncellemeler'den kapat.
-Güvenlik: uygulama kurarken paket adı daha sıkı denetleniyor.
+Yalın AI geldi: Türkçe yaz ya da Win+Y'ye basıp söyle, yapsın. Uygulama açar, ses ve internet sorununa bakar, ayar değiştirir, hatırlatır. İnternetsiz çalışır, söylediklerin bilgisayarından çıkmaz.
+Windows'tan Taşın: aynı bilgisayardaki Windows'tan belgelerini, fotoğraflarını ve yer imlerini al. Windows'a dokunmaz.
+Telefonunu Bağla: karekodu okut, uygulama kurmadan dosya gönder al, telefonu fare ve sunum kumandası yap. iPhone'da da çalışır.
