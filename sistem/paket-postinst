@@ -19,7 +19,7 @@ HOME_URL="__SITE__"
 S
 mv /usr/lib/os-release.yeni /usr/lib/os-release
 # Bluetooth ve yazıcı simgelerini gerektiğinde açan kendi dosyalarımız var, asıllarını kenara al
-for d in blueman print-applet; do
+for d in blueman print-applet picom; do
     a=/etc/xdg/autostart/$d.desktop
     dpkg-divert --package __KOD__-temel --rename --divert "$a.asil" --add "$a" >/dev/null
 done
@@ -32,10 +32,12 @@ if [ -d /run/systemd/system ]; then
     if systemctl -q is-enabled dagitim-flathub.timer 2>/dev/null; then systemctl start dagitim-flathub.timer || true; fi
 fi
 # Bellek ayarları yeniden başlatmadan da geçerli olsun
-if [ -d /run/systemd/system ]; then sysctl -q -p /etc/sysctl.d/90-dagitim.conf || true; fi
+if [ -d /run/systemd/system ]; then sysctl -q -p /etc/sysctl.d/90-dagitim.conf || true; systemd-tmpfiles --create /usr/lib/tmpfiles.d/dagitim.conf 2>/dev/null || true; fi
 # Uygulama menüsü ve dosya türleri
 if command -v update-desktop-database >/dev/null; then update-desktop-database -q || true; fi
-if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -q -f /usr/share/icons/hicolor || true; fi
+if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -q -f /usr/share/icons/hicolor || true; for t in Yalin Yalin-koyu; do gtk-update-icon-cache -q -f /usr/share/icons/$t || true; done; fi
+# Ortak modüller derlenmiş dursun: uygulamalar daha çabuk açılır
+python3 -m compileall -q /usr/share/dagitim >/dev/null 2>&1 || true
 # Yükleme ekranı: ilk kurulumda seç, sonra kullanıcının tercihine dokunma
 if [ -z "${2:-}" ] && command -v plymouth-set-default-theme >/dev/null; then
     plymouth-set-default-theme dagitim

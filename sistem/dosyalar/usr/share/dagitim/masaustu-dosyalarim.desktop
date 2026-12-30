@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=My Files
+Name[tr]=Dosyalarım
+Comment=Your documents, pictures and downloads
+Comment[tr]=Belgelerin, resimlerin ve indirdiklerin
+Exec=thunar
+Icon=yalin-dosyalar

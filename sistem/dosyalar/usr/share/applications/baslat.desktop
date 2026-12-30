@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Start
+Name[tr]=Başlat
+Comment=Your apps and search
+Comment[tr]=Uygulamaların ve arama
+Exec=baslat
+Icon=yalin-baslat
+Categories=System;

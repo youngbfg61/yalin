@@ -9,7 +9,10 @@ import threading
 
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
+import hizli  # noqa: E402
+hizli.dene()
 import ai  # noqa: E402
+import ogren  # noqa: E402
 
 import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
@@ -20,7 +23,7 @@ SIMGE = "/usr/share/dagitim/yalin-ai.svg"
 YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
 DINLE = os.environ.get("YALIN_DINLE", "/usr/lib/dagitim/dinle")
 KULAK = "/usr/lib/yalin-ses/libvosk.so"
-ORNEK = ("Sesim çıkmıyor", "Bilgisayar neden yavaş?", "Karanlık moda geç", "Yazıcı nasıl kurulur?", "10 dakika sonra çayı hatırlat", "Neler yapabilirsin?")
+ORNEK = ("Sesim çıkmıyor", "Bilgisayar neden yavaş?", "Karanlık moda geç", "Yazıcı nasıl kurulur?", "10 dakika sonra çayı hatırlat", "Neler yapabilirsin?", "Ne öğrendin?")
 CSS = b"""
 .balon { padding: 10px 14px; border-radius: 16px; }
 .ben { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; border-bottom-right-radius: 4px; }
@@ -56,11 +59,12 @@ class Pencere(Gtk.ApplicationWindow):
         n.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
         b.set_attributes(n)
         self.giris_kutusu.add(b)
-        a = Gtk.Label(label="Yaz ya da mikrofona basıp söyle. Söylediklerin bu bilgisayardan çıkmaz.", wrap=True, justify=Gtk.Justification.CENTER)
+        a = Gtk.Label(label="Yaz ya da mikrofona basıp söyle. Sesin ve hafızam bu bilgisayardan çıkmaz.", wrap=True, justify=Gtk.Justification.CENTER)
         a.get_style_context().add_class("dim-label")
         self.giris_kutusu.add(a)
         f = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=2, homogeneous=True, column_spacing=8, row_spacing=8, margin_top=8)
-        for o in ORNEK:
+        sik = [x[:1].upper() + x[1:] for x in ogren.sik(3)]  # En çok istedikleri öne gelir
+        for o in (sik + [x for x in ORNEK if ai.temiz(x) not in map(ai.temiz, sik)])[:6]:
             d = Gtk.Button(label=o)
             d.connect("clicked", lambda _d, o=o: self.sor(o))
             f.add(d)

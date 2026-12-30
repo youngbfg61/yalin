@@ -1,0 +1,31 @@
+#!/bin/bash
+# Pencereleri ekran kartıyla çizdirir (picom): yumuşak açılış, kapanış ve gölge. Uygun değilse Xfce'nin kendi çizimi kalır.
+# Kullanım: akici            oturumda çalışır
+#           akici --uygun    çıkış 0: bu bilgisayarda kullanılabilir
+AYAR="${XDG_CONFIG_HOME:-$HOME/.config}/dagitim-akici"
+uygun() {
+    [ "$YALIN_AKICI" = 1 ] && return 0
+    command -v picom >/dev/null || return 1
+    b=$(timeout 10 glxinfo -B 2>/dev/null) || return 1
+    echo "$b" | grep -q "direct rendering: Yes" || return 1
+    # Yazılımla çizim, sanal makine ve nouveau dışarıda: hızlandırmaz, sorun çıkarabilir
+    echo "$b" | grep -qiE "llvmpipe|softpipe|swrast|virgl|svga3d|virtualbox|nouveau" && return 1
+    [ "$(echo "$b" | sed -n 's/.*Max core profile version: \([0-9]\).*/\1/p' | head -1)" -ge 4 ] 2>/dev/null || echo "$b" | grep -qE "Max core profile version: 3\.3" || return 1
+}
+xfce() { xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s "$1"; }
+[ "$1" = --uygun ] && { uygun; exit; }
+exec 9>"$XDG_RUNTIME_DIR/yalin-akici"; flock -n 9 || exit 0
+[ "$(cat "$AYAR" 2>/dev/null)" = kapali ] && { [ -e "$AYAR.biz" ] && { xfce true; rm -f "$AYAR.biz"; }; exit 0; }
+uygun || { [ -e "$AYAR.biz" ] && { xfce true; rm -f "$AYAR.biz"; }; exit 0; }
+trap 'kill $P 2>/dev/null; xfce true; rm -f "$AYAR.biz"; exit 0' TERM INT
+kisa=0
+while [ $kisa -lt 2 ]; do
+    touch "$AYAR.biz"; xfce false; sleep .3
+    b=$SECONDS
+    picom --config /usr/share/dagitim/picom.conf 9>&- >/dev/null 2>"$XDG_RUNTIME_DIR/yalin-picom.log" & P=$!
+    wait $P
+    [ -S "/tmp/.X11-unix/X${DISPLAY#*:}" ] || [ -S "/tmp/.X11-unix/X$(echo "${DISPLAY#*:}" | cut -d. -f1)" ] || exit 0
+    [ $((SECONDS - b)) -lt 60 ] && kisa=$((kisa + 1)) || kisa=0
+done
+# İki kez üst üste çöktü: bu ekran kartında kullanma
+xfce true; rm -f "$AYAR.biz"

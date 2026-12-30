@@ -27,11 +27,15 @@ def golge(ic):
 
 disli = "M64 34l5 0 3 9 8 4 9-4 7 7-4 9 4 8 9 3 0 10-9 3-4 8 4 9-7 7-9-4-8 4-3 9-10 0-3-9-8-4-9 4-7-7 4-9-4-8-9-3 0-10 9-3 4-8-4-9 7-7 9 4 8-4 3-9z"
 SIMGE = {
+    "yalin-ai": ("#3fe0b0", "#14506e", cz("M34 57v14M49 47v34M64 34v60M79 47v34M94 57v14", 9)),
+    "yalin-hakkinda": ("#4bc9a5", "#17594f", cz("M46 40l20 36M82 40L56 94H44", 15)),
+    "yalin-baslat": ("#2fc79c", "#0c5f6b", "".join(f'<rect x="{x}" y="{y}" width="25" height="25" rx="8" fill="#fff" fill-opacity="{o}"/>' for x, y, o in ((36, 36, 1), (67, 36, .82), (36, 67, .82), (67, 67, 1)))),
+    "yalin-bilgisayar": ("#7c9cff", "#2b3fc4", '<rect x="24" y="30" width="80" height="54" rx="9" fill="#fff"/><rect x="31" y="37" width="66" height="40" rx="4" fill="#3a55d9"/><path d="M31 66l18-14 14 10 16-16 18 15v12a4 4 0 0 1-4 4H35a4 4 0 0 1-4-4z" fill="#8fb0ff"/>' + cz("M48 98h32M64 86v10", 7)),
     "yalin-dosyalar": ("#5cc8ff", "#1573d8", '<path d="M28 42a8 8 0 0 1 8-8h17l9 10h30a8 8 0 0 1 8 8v6H28z" fill="#d7efff"/><rect x="26" y="50" width="76" height="46" rx="9" fill="#fff"/><path d="M52 80h24" stroke="#2b86e2" stroke-width="7" stroke-linecap="round"/>'),
     "yalin-ucbirim": ("#4a5a66", "#121a20", cz("M34 46l18 17-18 17", 9, "#7ff0c4") + cz("M62 84h30", 9)),
     "yalin-merkez": ("#ff9d5c", "#e8365f", golge('<path d="M34 50h60l-5 42a8 8 0 0 1-8 7H47a8 8 0 0 1-8-7z" fill="#ffffff"/>' + cz("M48 56V46a16 16 0 0 1 32 0v10", 7)) + cz("M64 64v20m-9-8l9 9 9-9", 6, "#e8365f")),
     "yalin-gorunum": ("#ffcf4a", "#f0457d", '<path d="M64 28c22 0 38 14 38 33 0 13-10 19-20 19h-8c-6 0-8 5-5 10 3 6 0 10-6 10-20 0-37-15-37-36s17-36 38-36z" fill="#fff"/><circle cx="46" cy="58" r="7" fill="#2f9df4"/><circle cx="60" cy="44" r="7" fill="#35c08a"/><circle cx="79" cy="47" r="7" fill="#ffb224"/><circle cx="88" cy="63" r="6.500" fill="#f0457d"/>'),
-    "yalin-ayarlar": ("#a9b7c6", "#4b5c70", f'<path d="{disli}" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round" transform="translate(0 -4)"/><circle cx="64" cy="68" r="13" fill="#5f7084"/>'),
+    "yalin-ayarlar": ("#a9b7c6", "#4b5c70", f'<path d="{disli}" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round" transform="translate(0 -8)"/><circle cx="64" cy="60" r="13" fill="#5f7084"/>'),
     "yalin-guncelleme": ("#4be39b", "#0a8f72", cz("M92 52A31 31 0 0 0 36 53", 9) + cz("M36 76a31 31 0 0 0 56-1", 9) + '<path d="M97 36v22H75z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M31 92V70h22z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>'),
     "yalin-donanim": ("#8f7bff", "#4a2fd0", '<rect x="40" y="40" width="48" height="48" rx="9" fill="#fff"/>' + "".join(cz(f"M{50 + i * 14} 29v8M{50 + i * 14} 91v8M29 {50 + i * 14}h8M91 {50 + i * 14}h8", 6) for i in range(3)) + cz("M54 65l7 7 14-15", 7, "#5b40e0")),
     "yalin-telefon": ("#45d5e8", "#0c7fb8", '<rect x="43" y="25" width="42" height="78" rx="10" fill="#fff"/><rect x="49" y="34" width="30" height="54" rx="3" fill="#0f8cc2"/><circle cx="64" cy="95" r="3.500" fill="#0f8cc2"/>' + cz("M64 48v24m-8-8l8 9 8-9", 5)),

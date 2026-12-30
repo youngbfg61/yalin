@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Win tuşu
+Exec=xcape -t 350 -e Super_L=XF86LaunchA
+TryExec=xcape
+OnlyShowIn=XFCE;
+NoDisplay=true

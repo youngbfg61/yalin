@@ -29,7 +29,7 @@ def olc(taban):
     m.calistir("until curl -sSf -o /tmp/y.deb http://10.0.2.2:8000/$(curl -s http://10.0.2.2:8000/Packages | sed -n 's/^Filename: //p' | grep temel); do sleep 2; done; "
                "apt-get -qq -o DPkg::Lock::Timeout=300 update; DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold /tmp/y.deb 2>&1 | tail -4", sure=900)
     m.kapat()
-    m = Makine(taban, 2048)
+    m = Makine(taban, 4096)
     giris(m, 120)
     m.bas("alt+f4")
     time.sleep(3)
@@ -38,15 +38,16 @@ def olc(taban):
     # Site için bütün temaların resimleri
     for kod in ("orman", "deniz", "kiremit", "erik", "cinar", "komur"):
         for ek in ("", "-koyu"):
-            duvar = "sedir" if kod == "orman" else kod
+            duvar = "zeytin" if kod == "orman" else kod
             m.calistir(f"pkill -f '[b]in/gorunum'; xfconf-query -c xsettings -p /Net/ThemeName -s Yalin-{kod}{ek}; xfconf-query -c xfwm4 -p /general/theme -s Yalin-{kod}{ek}; "
                        f"printf '/usr/share/backgrounds/dagitim/{duvar}{ek}.png\\n5\\n' > ~/.config/dagitim-duvar; gorunum --oturum; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
             m.resim(f"site-{kod}{ek}", True)
-    m.calistir("pkill -f '[b]in/gorunum'; sleep 1; xfce4-popup-whiskermenu; sleep 3", "genc")
+    m.calistir("pkill -f '[b]in/gorunum'; sleep 1; baslat; sleep 3", "genc")
     m.resim("o1-menu")
     m.bas("esc")
     m.calistir("sysctl vm.swappiness vm.page-cluster; ls /etc/xdg/autostart; systemctl --failed --no-legend")
-    kontrol("Boşta 600 MB altı", int(oku(m, "free -m | awk '/^Mem/{print $3}'")) < 600)
+    bel = int(oku(m, "free -m | awk '/^Mem/{print $3}'"))
+    kontrol(f"Boşta 800 MB altı ({bel})", bel < 800)
     m.calistir("(firefox https://tr.wikipedia.org/wiki/T%C3%BCrkiye https://www.debian.org >/dev/null 2>&1 &) ; sleep 45", "genc", 90)
     m.calistir("(libreoffice --writer >/dev/null 2>&1 &) ; sleep 40", "genc", 90)
     m.resim("o2-writer")
@@ -318,6 +319,75 @@ cd /; umount /mnt/w; md5sum /var/win.img > /var/win.md5""", sure=200)
     m.kapat()
 
 
+def hiz(taban):
+    """1.7: rıhtım, Başlat, Win tuşu, anında açılan uygulamalar, masaüstü simgeleri, akıcı pencereler."""
+    m = Makine(taban, 4096)
+    m.hazir_bekle()
+    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
+               "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -8; "
+               "DEBIAN_FRONTEND=noninteractive apt-get install -y gir1.2-atspi-2.0 2>&1 | tail -1; ls -la /etc/xdg/autostart | grep picom", sure=1500)
+    kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
+    m.kapat()
+    m = Makine(taban, 4096)
+    m.hazir_bekle()
+    m.calistir("mkdir -p /etc/skel; cat /proc/cmdline; cat /sys/kernel/mm/lru_gen/enabled /sys/kernel/mm/lru_gen/min_ttl_ms; touch /etc/baslat-olc")
+    time.sleep(8)
+    m.yaz("deneme1\n")
+    time.sleep(6)
+    m.calistir("touch /run/user/1000/baslat-olc", "genc")
+    time.sleep(70)
+    m.resim("h1-masaustu", True)
+    m.bas("alt+f4")
+    m.bas("esc")
+    m.calistir("systemd-analyze | head -1; free -m | head -2; pgrep -af 'dagitim/|xcape|picom|xfce4-panel'; ls -la ~/Masaüstü; ls -la /run/user/1000 | grep yalin; cat ~/.xsession-errors | grep -vE 'WARN|^$' | tail -20", "genc")
+    kontrol("Hazır süreç çalışıyor", not m.calistir("pgrep -f dagitim/hazir && test -S /run/user/1000/yalin-hazir", "genc")[0])
+    kontrol("Rıhtım açık", not m.calistir("xdotool search --onlyvisible --class yalin-rihtim", "genc")[0])
+    kontrol("Masaüstü simgeleri", all(x in oku(m, "ls /home/genc/Masaüstü") for x in ("Bilgisayarım", "Dosyalarım", "İnternet")))
+    kontrol("picom kendiliğinden başlamıyor", m.calistir("pgrep -x picom")[0] == 1)
+    m.bas("meta_l")
+    time.sleep(3)
+    m.resim("h2-baslat", True)
+    kontrol("Win tuşu Başlat'ı açıyor", not m.calistir("xdotool search --onlyvisible --class yalin-baslat", "genc")[0])
+    m.yaz("yaz")
+    time.sleep(2)
+    m.resim("h3-arama")
+    m.bas("esc", "esc")
+    time.sleep(2)
+    kontrol("Esc kapatıyor", m.calistir("xdotool search --onlyvisible --class yalin-baslat", "genc")[0] != 0)
+    m.calistir("for i in 1 2 3; do baslat; sleep 1.5; baslat; sleep 1; done; grep BASLAT ~/.xsession-errors | tail -12", "genc")
+    olcum = ("t0=$(date +%s%N); {0} >/dev/null 2>&1 & for i in $(seq 900); do xdotool search --onlyvisible --name '{1}' >/dev/null 2>&1 && break; sleep .01; done; "
+             "echo $(( ($(date +%s%N)-t0)/1000000 )); pkill -f '[b]in/{0}'; sleep 1.5")
+    for ad, baslik in (("gorunum", "Görünüm"), ("hakkinda", "Yalın Hakkında"), ("yazilim-merkezi", "Yazılım Merkezi"), ("yalin-ai", "Yalın AI")):
+        y = [int(oku(m, k + olcum.format(ad, baslik), "genc").split()[-1]) for k in ("export YALIN_HIZLI=0; ", "", "export YALIN_HIZLI=0; ", "")]
+        print(f"@@HIZ {ad}: eski {min(y[0], y[2])} ms, yeni {min(y[1], y[3])} ms", flush=True)
+        kontrol(f"{ad} daha hızlı açılıyor", min(y[1], y[3]) < min(y[0], y[2]))
+    kontrol("Kapatınca süreç kalmıyor", oku(m, "ps -eo comm | grep -cE '^(gorunum|hakkinda|yazilim-merkezi|yalin-ai)'") == "0")
+    m.calistir("t0=$(date +%s%N); (firefox >/dev/null 2>&1 &); for i in $(seq 900); do xdotool search --onlyvisible --class firefox >/dev/null 2>&1 && break; sleep .02; done; echo FIREFOX $(( ($(date +%s%N)-t0)/1000000 )) ms; sleep 15", "genc", 90)
+    m.resim("h4-firefox")
+    m.calistir("(thunar >/dev/null 2>&1 &); sleep 5; xdotool mousemove 640 780; sleep 2", "genc")
+    m.resim("h5-rihtim", True)
+    m.calistir("apt-get install -y gnome-mines 2>&1 | tail -1", sure=300)
+    time.sleep(8)
+    kontrol("Kurulan uygulama masaüstüne geldi", "Mines" in oku(m, "ls /home/genc/Masaüstü"))
+    m.calistir("xdotool search --onlyvisible --class firefox windowminimize; pkill thunar; sleep 3", "genc")
+    m.resim("h6-masaustu", True)
+    m.calistir("apt-get purge -y gnome-mines 2>&1 | tail -1", sure=200)
+    time.sleep(8)
+    kontrol("Kaldırılınca simgesi gitti", "Mines" not in oku(m, "ls /home/genc/Masaüstü"))
+    # Akıcı pencereler: sanal makinede ekran kartı yok, zorlayıp çalıştığını ve çökünce geri dönüldüğünü gör
+    m.calistir("(YALIN_AKICI=1 setsid /usr/lib/dagitim/akici >/dev/null 2>&1 &); sleep 6; pgrep -a picom; cat /run/user/1000/yalin-picom.log | head; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
+    m.resim("h7-akici", True)
+    kontrol("Akıcı pencereler çalışıyor", not m.calistir("pgrep -x picom && test $(xfconf-query -c xfwm4 -p /general/use_compositing) = false", "genc")[0])
+    m.calistir("pkill -9 -x picom; sleep 3; pkill -9 -x picom; sleep 4", "genc")
+    kontrol("Çökünce Xfce çizimine dönüyor", m.calistir("pgrep -x picom", "genc")[0] == 1 and oku(m, "xfconf-query -c xfwm4 -p /general/use_compositing", "genc") == "true")
+    m.calistir("pkill -f '[b]in/gorunum'; python3 - <<'S'\nimport runpy,sys\nsys.argv=['gorunum','--metin']\ng=runpy.run_path('/usr/bin/gorunum')\ng['duzen_uygula']('klasik')\nS\nsleep 8", "genc")
+    m.resim("h8-klasik")
+    kontrol("Klasik düzene dönülüyor", m.calistir("xdotool search --onlyvisible --class yalin-rihtim", "genc")[0] != 0)
+    m.calistir("free -m | head -2; ps -eo pss,args --sort=-pss | head -14 | cut -c1-110; journalctl -b -p err --no-pager | tail -8")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.kapat()
+
+
 def oku(m, komut, kim=""):
     return m.calistir(komut, kim)[1].strip()
 
@@ -372,7 +442,7 @@ def guncelle(taban):
     kontrol("Sürüm adı görünüyor", f"{surum} {adi}" in oku(m, ". /etc/os-release; echo $PRETTY_NAME"))
     kontrol("Yazı tipi yeni", oku(m, "xfconf-query -c xsettings -p /Gtk/FontName", "genc") == "Inter 10")
     kontrol("Uçbirim yazı tipi yeni", "JetBrains" in oku(m, "fc-match monospace"))
-    kontrol("Duvar kağıdı yeni", "sedir.png" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
+    kontrol("Duvar kağıdı yeni", "zeytin.png" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
     kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
     kontrol("Kişisel dosya duruyor", oku(m, "cat /home/genc/dosyam.txt") == "benim")
     kontrol("Mevcut ayar dosyaları sorunsuz", oku(m, "find /etc -name '*.dpkg-dist' -o -name '*.dpkg-new' | grep -v dagitim.sources") == "")

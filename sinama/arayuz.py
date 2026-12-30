@@ -98,7 +98,7 @@ def hepsi():
         "pkexec": f'printf "{apt}\\n"; sleep 0.3; exit ${{SAHTE_KOD:-0}}',
         **{x: "exit 0" for x in ("xfce4-session-logout", "xfce4-keyboard-settings", "menulibre", "calamares-install-debian",
                                 "timeshift-launcher", "timeshift-gtk", "wineboot", "nmcli", "yazilim-merkezi", "nm-connection-editor", "system-config-printer",
-                                "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver", "systemctl", "xdotool", "gorunum", "xfce4-settings-manager", "udisksctl", "systemd-run", "firefox", "firefox-esr", "xdg-open", "pactl", "parec")},
+                                "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver", "systemctl", "xdotool", "gorunum", "xfce4-settings-manager", "udisksctl", "systemd-run", "firefox", "firefox-esr", "xdg-open", "akici", "pactl", "parec")},
     }.items():
         with open(f"{t}/{ad}", "w", encoding="utf-8") as f:
             f.write(f"#!/bin/sh\necho \"$(basename \"$0\") $*\" >> {t}/cagrilar\n{govde}\n")

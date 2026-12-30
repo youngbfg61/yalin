@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Akıcı pencereler
+Exec=/usr/lib/dagitim/akici
+OnlyShowIn=XFCE;
+NoDisplay=true

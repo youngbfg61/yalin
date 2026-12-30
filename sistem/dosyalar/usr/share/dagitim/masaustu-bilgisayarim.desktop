@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Computer
+Name[tr]=Bilgisayarım
+Comment=Disks and connected devices
+Comment[tr]=Diskler ve takılı aygıtlar
+Exec=thunar computer:///
+Icon=yalin-bilgisayar

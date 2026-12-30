@@ -364,13 +364,59 @@ def sedir(gece):
     return s
 
 
+def zeytin_agac(x, y, o, govde, koyu, isik, r):
+    """Kıvrık gövdeli, bulut taçlı zeytin ağacı. x,y: kökü, o: ölçek."""
+    s = f'<g transform="translate({x:.0f} {y:.0f}) scale({o:.2f})">'
+    s += (f'<path d="M-26 6C-10-30-34-60-14-96C-2-120-28-150-52-176L-38-184C-14-162 4-150 8-128C14-152 34-168 60-186L70-176C40-150 26-126 24-98C22-60 40-34 34 6z" fill="{govde}"/>')
+    for i in range(3):
+        renk = (koyu, karma(koyu, isik, .45), isik)[i]
+        for _k in range(15 - i * 2):
+            a, m = r.uniform(0, 6.283), r.uniform(.15, 1) ** .6
+            cx, cy = 175 * m * math.cos(a) - i * 14, -228 + 74 * m * math.sin(a) - i * 17
+            s += f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="{r.uniform(44, 66) - i * 11:.0f}" ry="{r.uniform(28, 40) - i * 8:.0f}" fill="{renk}"/>'
+    return s + "</g>"
+
+
+def zeytin(gece):
+    """Zeytin: denize inen tepelerde zeytinlik, batan güneş."""
+    r = random.Random(17)
+    if gece:
+        s = zemin(["#0b1230", "#1c2450", "#3a3566", "#5d4a70"]) + yildizlar(r, 170, "#ffffff", 620)
+        s += '<path d="M1846 258A74 74 0 1 0 1902 346A60 60 0 0 1 1846 258z" fill="#f5ecd0"/>'
+        deniz_, pul, tepeler = "#262c58", "#8d86b8", ["#2b2f56", "#232a4a", "#1c2a3c", "#152430", "#0e1a22"]
+        govde, koyu, isik = "#0a1216", "#16302f", "#2c4e48"
+    else:
+        s = zemin(["#f6b26b", "#fbc98a", "#fde1ae", "#fff0cf"])
+        s += '<circle cx="1760" cy="690" r="300" fill="#fff6da" opacity=".35"/><circle cx="1760" cy="690" r="132" fill="#fffaf0"/>'
+        deniz_, pul, tepeler = "#e9a86f", "#fff3d2", ["#d99a72", "#c0905f", "#97955a", "#6d8350", "#48663f"]
+        govde, koyu, isik = "#4a3a2c", "#5b7a4a", "#b4c48a"
+    s += f'<rect x="0" y="800" width="{G}" height="400" fill="{deniz_}"/>'
+    for i in range(26):
+        g = r.uniform(60, 420)
+        s += f'<rect x="{1760 - g / 2 + r.uniform(-260, 260):.0f}" y="{812 + i * 9}" width="{g:.0f}" height="3" rx="1.5" fill="{pul}" opacity="{r.uniform(.25, .75):.2f}"/>'
+    for i, renk in enumerate(tepeler):
+        y = 850 + i * 118
+        n = tepe(y, 74 - i * 5, r, dalga=(.7 + i * .12, 1.9))
+        s += alan(n, renk)
+        if i < 4:  # Uzaktaki zeytin sıraları
+            for j in range(2 + i):
+                for k in range(34 - i * 6):
+                    x = k * G / (33 - i * 6) + r.uniform(-14, 14)
+                    ty = min(n, key=lambda q: abs(q[0] - x))[1] + 34 + j * (24 + i * 9)
+                    b = (9 + i * 6) * r.uniform(.8, 1.2)
+                    s += f'<ellipse cx="{x:.0f}" cy="{ty:.0f}" rx="{b * 1.25:.0f}" ry="{b * .8:.0f}" fill="{karma(renk, koyu, .62)}"/><ellipse cx="{x - b * .25:.0f}" cy="{ty - b * .25:.0f}" rx="{b * .75:.0f}" ry="{b * .42:.0f}" fill="{karma(renk, isik, .6)}"/>'
+    for x, y, o in ((1420, 1392, .72), (980, 1420, .8), (2330, 1440, 1.45), (420, 1470, 1.75)):
+        s += f'<ellipse cx="{x}" cy="{y}" rx="{200 * o:.0f}" ry="{20 * o:.0f}" fill="#000" opacity=".16"/>' + zeytin_agac(x, y, o, govde, koyu, isik, r)
+    return s
+
+
 def karma(a, b, o):
     p, q = ([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (a, b))
     return "#" + "".join(f"{round(m + (n - m) * o):02x}" for m, n in zip(p, q))
 
 
 if __name__ == "__main__":
-    for sahne in (orman, deniz, kiremit, erik, komur, cinar, bogaz, sedir):
+    for sahne in (orman, deniz, kiremit, erik, komur, cinar, bogaz, sedir, zeytin):
         for gece in (False, True):
             ad = sahne.__name__ + ("-koyu" if gece else "")
             with open(f"{sys.argv[1]}/{ad}.svg", "w", encoding="utf-8") as f:

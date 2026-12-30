@@ -18,6 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
+import hizli  # noqa: E402
+hizli.dene()
 import katalog  # noqa: E402
 from ceviri import _  # noqa: E402
 
@@ -655,7 +657,7 @@ class Merkez(Gtk.ApplicationWindow):
         y.add(yazi(u["ad"], 1.05, True, ellipsize=Pango.EllipsizeMode.END, width_chars=12, max_width_chars=20))
         y.add(yazi(u["ozet"], .92, soluk=True, ellipsize=Pango.EllipsizeMode.END, wrap=True, lines=2, width_chars=12, max_width_chars=22))
         if self.kurulu_kaynak(u):
-            y.add(yazi("✓ " + _("Kurulu "), .85, True, True))
+            y.add(yazi("✓ " + _("Kurulu"), .85, True, True))
         s.pack_start(y, True, True, 0)
         d.add(s)
         d.get_accessible().set_name(u["ad"])
@@ -711,7 +713,7 @@ class Merkez(Gtk.ApplicationWindow):
         return d
 
     def izgara(self, liste):
-        a = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, min_children_per_line=2, homogeneous=True,
+        a = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, min_children_per_line=3, homogeneous=True,
                         column_spacing=12, row_spacing=12, valign=Gtk.Align.START)
         for u in liste:
             a.add(self.kart(u))

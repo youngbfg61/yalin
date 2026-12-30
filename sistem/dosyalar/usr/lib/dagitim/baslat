@@ -13,6 +13,7 @@ import sys
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
 import ai  # noqa: E402
+import masaustu  # noqa: E402
 from ceviri import _  # noqa: E402
 
 import cairo  # noqa: E402
@@ -27,6 +28,13 @@ DOSYA = os.path.join(AYAR, "dagitim-baslat.json")
 PID = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "yalin-baslat.pid")
 ILK = ("firefox-esr", "thunar", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "yalin-ai", "org.gnome.Software", "telefon-bagla", "gorunum",
        "xfce-settings-manager", "guncelleme-yoneticisi", "xfce4-terminal", "windowstan-tasin", "donanim-kontrol")
+GIZLE = {"picom", "baslat", "xfce4-web-browser", "xfce4-mail-reader", "xfce4-file-manager", "xfce4-terminal-emulator", "thunar-bulk-rename", "thunar-volman-settings", "thunar-settings", "xfce4-about",
+         "libreoffice-startcenter", "libreoffice-draw", "libreoffice-math", "libreoffice-xsltfilter", "exe-ac", "nm-connection-editor", "org.gnome.networkdisplays", "xfce4-run", "xfce4-appfinder", "hardinfo2", "xfce-ui-settings",
+         "debian-uxterm", "debian-xterm", "uxterm", "xterm", "gcr-prompter", "gcr-viewer", "xfburn", "display-im7.q16", "vim", "python3.13", "system-config-printer", "blueman-manager", "blueman-adapters", "pavucontrol", "redshift-gtk", "xfce4-notifyd-config"}  # Aramada yine bulunur
+KISA = {"thunar": _("Dosyalar"), "firefox-esr": "Firefox", "libreoffice-writer": "Writer", "libreoffice-calc": "Calc", "libreoffice-impress": "Impress", "xfce-settings-manager": _("Ayarlar"), "org.gnome.software": _("Yazılım Merkezi"),
+        "guncelleme-yoneticisi": _("Güncellemeler"), "xfce4-terminal": _("Uçbirim"), "xfce4-taskmanager": _("Görev Yöneticisi"), "xfce4-screenshooter": _("Ekran Görüntüsü"), "org.xfce.mousepad": _("Not Defteri"), "org.xfce.ristretto": _("Resimler"),
+        "org.xfce.parole": _("Video Oynatıcı"), "atril": _("Belge Görüntüleyici"), "engrampa": _("Arşivleyici"), "galculator": _("Hesap Makinesi"), "org.xfce.catfish": _("Dosya Ara"), "timeshift-gtk": _("Geri Yükleme"), "simple-scan": _("Tarayıcı"),
+        "guc-ekran": _("Güç"), "gufw": _("Güvenlik Duvarı"), "gparted": _("Disk Bölümleri")}
 OLC = os.environ.get("BASLAT_OLC") or os.path.exists("/run/user/%d/baslat-olc" % os.getuid())
 CSS = b"""
 entry.ara { background-image: none; background-color: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); border-radius: 21px; box-shadow: none;
@@ -58,8 +66,9 @@ class Oge:
     __slots__ = ("bilgi", "ad", "kimlik", "sozler", "resim", "yazi", "x", "y", "o", "b", "hx", "hy", "ho", "hb", "gecik")
 
     def __init__(self, bilgi):
-        self.bilgi, self.ad, self.kimlik = bilgi, bilgi.get_display_name(), bilgi.get_id().removesuffix(".desktop")
-        s = [ai.sade(self.ad), ai.sade(bilgi.get_name() or ""), ai.sade(bilgi.get_generic_name() or "")]
+        self.bilgi, self.kimlik = bilgi, bilgi.get_id().removesuffix(".desktop")
+        self.ad = KISA.get(self.kimlik.lower()) or bilgi.get_display_name()
+        s = [ai.sade(self.ad), ai.sade(bilgi.get_display_name()), ai.sade(bilgi.get_name() or ""), ai.sade(bilgi.get_generic_name() or "")]
         self.sozler = (s, [t for t, k in ai.TAKMA.items() if self.kimlik.lower() in k.lower().split("|")], [ai.sade(x) for x in bilgi.get_keywords() or ()], ai.sade(bilgi.get_description() or ""))
         self.resim = self.yazi = None
         self.x = self.y = self.hx = self.hy = 0.0
@@ -132,14 +141,17 @@ class Baslat(Gtk.Window):
     def oku(self):
         try:
             with open(DOSYA, encoding="utf-8") as f:
-                return [str(x) for x in json.load(f)["sabit"]]
-        except (OSError, ValueError, KeyError, TypeError):
+                v = json.load(f)
+            self.sayac = {str(k): int(n) for k, n in v.get("sayac", {}).items()}
+            return [str(x) for x in v["sabit"]]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            self.sayac = {}
             return list(ILK)
 
     def yaz(self):
         os.makedirs(AYAR, exist_ok=True)
         with open(DOSYA + ".yeni", "w", encoding="utf-8") as f:
-            json.dump({"sabit": self.sabit}, f)
+            json.dump({"sabit": self.sabit, "sayac": self.sayac}, f)
         os.replace(DOSYA + ".yeni", DOSYA)
 
     def topla(self):
@@ -157,7 +169,9 @@ class Baslat(Gtk.Window):
                     o.resim, o.yazi, o.x, o.y = e.resim, e.yazi, e.x, e.y
                 self.ogeler.append(o)
         sira = {k.lower(): i for i, k in enumerate(self.sabit)}
-        self.ogeler.sort(key=lambda o: (sira.get(o.kimlik.lower(), 999), locale.strxfrm(o.ad.lower())))
+        # Önce sabitler, sonra en az 3 kez açılanlar (sıklık sırasıyla), sonra alfabe
+        self.ogeler.sort(key=lambda o: (sira.get(o.kimlik.lower(), 999), -self.sayac.get(o.kimlik, 0) if self.sayac.get(o.kimlik, 0) > 2 else 0, locale.strxfrm(o.ad.lower())))
+        masaustu.esitle({o.bilgi.get_id(): o.bilgi.get_filename() or "" for o in self.ogeler if o.kimlik.lower() not in GIZLE and "X-XFCE-SettingsDialog" not in (o.bilgi.get_categories() or "")})
 
     def yenile(self):
         self.topla()
@@ -319,28 +333,32 @@ class Baslat(Gtk.Window):
         self.cip = self.cip_is = None
         if a:
             p = [(o.puan(a), i, o) for i, o in enumerate(self.ogeler)]
-            yeni = [o for _p, _i, o in sorted((x for x in p if x[0] is not None), key=lambda x: x[:2])][:self.sutun * self.satir]
+            yeni = [o for _p, _i, o in sorted((x for x in p if x[0] is not None), key=lambda x: (int(x[0]), -self.sayac.get(x[2].kimlik, 0), x[0], x[1]))][:self.sutun * self.satir]
             self.sayfa = 0
             h = None
             try:
-                h = ai.hesapla(a) if re.search(r"\d", a) else None
+                h = ai.hesapla(ham.lower()) if re.search(r"\d", a) else None
+                if h is None and re.search(r"\d", a):
+                    h = ai.hesapla(a)
             except Exception:
                 pass
-            if h:
-                m = str(getattr(h, "metin", h))
+            if h is not None:
+                m = ai.sayi(h) if h != float("inf") else _("sıfıra bölünmez")
                 self.cip = "= " + m
                 self.cip_is = lambda: (Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(m, -1), self.kapat())
             elif not yeni or len(a.split()) > 1:
                 self.cip = _("Yalın AI'ya sor: {0}").format(ham)
                 self.cip_is = lambda: self.calistir(["yalin-ai", "--sor", ham])
         else:
-            yeni = [o for o in self.ogeler if "X-XFCE-SettingsDialog" not in (o.bilgi.get_categories() or "") or o.kimlik in self.sabit]
+            yeni = [o for o in self.ogeler if o.kimlik in self.sabit or "X-XFCE-SettingsDialog" not in (o.bilgi.get_categories() or "") and o.kimlik.lower() not in GIZLE]
         eski = set(map(id, self.gorunen))
         n = self.sutun * self.satir
         sol = (self.W - self.gen) / 2
         for i, o in enumerate(yeni):
             s, k = divmod(i, n)
             o.hx = s * self.W + sol + (k % self.sutun + .5) * self.hw
+            if a and i >= len(yeni) // self.sutun * self.sutun:  # Aramada son satır ortalanır
+                o.hx += (self.sutun - len(yeni) % self.sutun) * self.hw / 2
             o.hy = self.ust + (k // self.sutun + .5) * self.hh - 14
             o.ho = 1.0
             if id(o) not in eski:  # Yeni gelen yerinde belirir
@@ -428,6 +446,8 @@ class Baslat(Gtk.Window):
         if o is None or not self.acik:
             return
         self.firlayan = o
+        self.sayac[o.kimlik] = self.sayac.get(o.kimlik, 0) + 1
+        self.yaz()
         try:
             b = Gdk.Display.get_default().get_app_launch_context()
             b.set_timestamp(Gtk.get_current_event_time())
@@ -509,6 +529,12 @@ class Baslat(Gtk.Window):
             self.zemin(c, self.cam, 1.12 - .12 * e, min(1, e * 1.05))
         ust = min(1, p * 2.2) if self.durum == "aciliyor" else e
         self.girdi.set_opacity(ust)
+        if not self.girdi.get_text():  # GTK odaktayken ipucunu gizler, biz çizelim
+            l = self.metin(c, self.girdi.get_placeholder_text(), 11)
+            y = self.girdi.get_allocation()
+            c.set_source_rgba(1, 1, 1, .62 * ust)
+            c.move_to(y.x + 50, y.y + (y.height - l.get_pixel_size()[1]) / 2)
+            PangoCairo.show_layout(c, l)
         g = max(0, self.son - self.t0) if self.durum == "aciliyor" else 9
         n = self.sutun * self.satir
         if 0 <= self.sec < len(self.gorunen):

@@ -5,6 +5,6 @@ Name[tr]=__AD__ Hakkında
 Comment=Version, computer summary and what's new
 Comment[tr]=Sürüm, bilgisayar özeti ve yenilikler
 Exec=hakkinda
-Icon=/usr/share/dagitim/logo.svg
+Icon=yalin-hakkinda
 Keywords=about;system;hardware;version;hakkında;donanım;sistem;sürüm;bilgisayar;
 Categories=Settings;System;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

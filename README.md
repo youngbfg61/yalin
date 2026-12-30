@@ -12,7 +12,7 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 
 ## İçindekiler
 
-- **Masaüstü:** Xfce, Yalın temaları (6 renk, açık ve koyu), 16 özgün duvar kağıdı
+- **Masaüstü:** Xfce üzerinde kendi Başlat ekranı ve rıhtımı, kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), 16 özgün duvar kağıdı
 - **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Debian ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
 - **Yalın AI:** Türkçe yaz ya da Win+Y'ye basıp söyle. Uygulama açar, ayar değiştirir, ses, internet ve yavaşlık sorununa bakar, hatırlatır, nasıl yapılacağını anlatır. Hazır komutları tanıyan kurallı bir yardımcıdır, sohbet robotu değildir. İnternetsiz çalışır
@@ -64,7 +64,7 @@ Actions > **Yayınla** > Run workflow. Site https://youngbfg61.github.io/yalin a
 Yeni ISO gerekmez.
 
 1. `ayarlar.conf` içinde `SURUM` değerini artır, `SURUM_ADI` için bir ağaç adı seç, `sistem/dosyalar/usr/share/dagitim/yenilikler.txt` dosyasına neler değiştiğini yaz ve `main` dalına gönder.
-2. Sınamalar kendiliğinden başlar: yayındaki ISO sanal makineye kurulur, yeni sürüme güncellenir, önceki haline döndürülür, 2 GB bellekle denenir. Actions sayfasında hepsi yeşil olsun.
+2. Sınamalar kendiliğinden başlar: yayındaki ISO sanal makineye kurulur, yeni sürüme güncellenir, önceki haline döndürülür, 4 GB bellekle denenir. Actions sayfasında hepsi yeşil olsun.
 3. Actions > **Yayınla** > Run workflow.
 
 Sonuç: kurulu sistemlerde "yeni sürüm çıktı" bildirimi görünür, Releases sayfasında notlar yayınlanır, sitedeki indirme düğmesi ISO'su olan en yeni sürümde kalır.
@@ -122,6 +122,7 @@ VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 
 | Tuş | Ne yapar |
 |---|---|
+| Win | Başlat ekranı |
 | Win + Y | Yalın AI'yı aç ve konuş |
 | Win + K | Ekranı kablosuz televizyona yansıt (Miracast) |
 | Win + P | HDMI ile bağlı ekran: aynısını göster ya da genişlet |

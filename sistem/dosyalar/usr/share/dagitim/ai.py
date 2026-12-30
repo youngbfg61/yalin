@@ -14,6 +14,8 @@ import subprocess
 import time
 from dataclasses import dataclass, field
 
+import ogren
+
 KATLA = str.maketrans("ıİşŞğĞüÜöÖçÇâÂîÎûÛ", "iissgguuooccaaiiuu")
 ORTAM = {**os.environ, "LC_ALL": "C.UTF-8"}
 
@@ -469,7 +471,7 @@ def onay(soru, yazi, *k):
 
 def yardim():
     return Yanit("Bana şöyle şeyler diyebilirsin:\n• Sesim çıkmıyor\n• Firefox'u aç, Spotify kur\n• Sesi kıs, karanlık moda geç, ekranı kilitle\n• 10 dakika sonra çayı hatırlat\n"
-                 "• Not al: süt alınacak\n• Fatura dosyasını bul\n• 250'nin yüzde 18'i kaç\n• Yazıcı nasıl kurulur", niyet="yardim")
+                 "• Not al: süt alınacak\n• Fatura dosyasını bul\n• 250'nin yüzde 18'i kaç\n• Yazıcı nasıl kurulur, Ankara'ya nasıl giderim\n\nBana öğretebilirsin de:\n• Çalışma modu deyince Writer'ı aç ve sesi kıs\n• Unutma, araba 3. katta", niyet="yardim")
 
 
 def ses_tam():
@@ -605,7 +607,7 @@ N = (
     ("surum", ("surum|=versiyon", "=ne|=kac|hangi|yalin|sistem"), "guncel|yeni|duyar", surum),
     ("guncelle", ("guncelle",), "yazici|uygulamayi|surucu", lambda: Yanit("Güncelleme Yöneticisi açılıyor, oradan Denetle'ye bas.") if ac("guncelleme-yoneticisi") else Yanit("Açılamadı.")),
     ("saka", ("saka|fikra|=guldur",), "", lambda: Yanit("Bilgisayar doktora gitmiş. Doktor sormuş: “Neyin var?” “Bir virüs kapmışım.” Doktor: “Geçmiş olsun, sende Yalın kurulu değil miydi?”")),
-    ("selam", ("=merhaba|=selam|=selamlar|gunaydin|=iyi aksamlar|=iyi gunler|=iyi geceler|=naber|=nasilsin|=nasilsiniz|=ne haber",), "", lambda: Yanit("Merhaba! Ne yapalım? “Neler yapabilirsin” dersen örnek veririm.")),
+    ("selam", ("=merhaba|=selam|=selamlar|gunaydin|=iyi aksamlar|=iyi gunler|=iyi geceler|=naber|=nasilsin|=nasilsiniz|=ne haber",), "", lambda: Yanit(f"Merhaba{' ' + ogren.oku()['ad'] if ogren.oku()['ad'] else ''}! Ne yapalım? “Neler yapabilirsin” dersen örnek veririm.")),
     ("tesekkur", ("tesekkur|=sagol|=sag ol|eyvallah|=eline saglik|=aferin|=bravo",), "", lambda: Yanit("Rica ederim. Başka bir şey olursa buradayım.")),
     ("kimsin", ("=kimsin|=adin ne|=nesin|=sen kimsin|kim yapti|seni kim|yalin ai|a.i nedir|=ai nedir|=yapay zeka misin|kac yasinda",), "", lambda: Yanit("Ben Yalın AI. Bu bilgisayarın içinde çalışırım, dediklerin dışarı gitmez. Yalın'ı youngbfg61 yaptı.")),
     ("yardim", ("neler yap|ne yapabil|neler bil|=yardim|=komutlar|ne ise yar",), "nasil", yardim),
@@ -661,6 +663,17 @@ def uyar(gruplar, degil, s):
     return all(kok_var(g, s) for g in gruplar) and not (degil and kok_var(degil, s))
 
 
+def yer_adi(x):
+    """"Taksim'e", "Ankara'ya", "havalimanına" → yer adı. Harita ek almış adı da bulur, kesme işaretlisi tam ayrılır."""
+    x = re.sub(r"['’](?:y?[ae]|n[ae]|d[ae]n|t[ae]n|d[ae]|t[ae])\b", "", x.strip())
+    s = sade(x)
+    if s not in IL:
+        for e in ("ya", "ye", "a", "e"):
+            if s.endswith(e) and s[:-len(e)] in IL:
+                return x[:-len(e)]
+    return x
+
+
 def niyet_bul(ham):
     """(kod, iş) ya da None. Hiçbir şey çalıştırmaz: sınanabilsin diye ayrı."""
     s = sade(ham)
@@ -681,6 +694,12 @@ def niyet_bul(ham):
     if m:
         ne = kes(ham_, m[1] or m[2])
         return "web", lambda: webde_ara(ne)
+    m = (re.search(r"^(?:(.+?)(?:dan|den|tan|ten) )?(.+?) (?:nasil (?:giderim|gidilir|gidebilirim|gidecegim|varirim|ulasirim)|yol tarifi\w*(?: ver| goster| al)?|icin yol tarifi\w*(?: ver| goster)?|kac (?:km|kilometre)\w*|kac saat(?: surer)?|git(?:mek)? istiyorum|yolunu (?:goster|tarif et))$", re.sub(r"\b(arabayla|yuruyerek|otobusle|metroyla|toplu tasimayla|acaba|ne kadar surer|ben)\b ?", "", s))
+         or re.search(r"^(?:beni )?()(.+?) (?:gotur)$", s))
+    if m and not kok_var("site|sayfa|ayar|klasor|=moda|=mod|menu", m[2]):
+        a = kes(ham_, m[1]) if m[1] else ""
+        b = yer_adi(kes(ham_, m[2]))
+        return "yol", lambda: yol(b, yer_adi(a), s)
     m = re.search(r"^(.+?)(?: (?:adli|isimli))? (?:dosya|belge|klasor|foto|resm|resim)\w* (?:bul|ara|nerede|nerde)\w*$|^(.+?) (?:nerede|nerde|bul|bulsana)$", s)
     if m and not kok_var("ayar|=saat|kaydet|indir|=fotograflarim|=resimlerim|=fotolarim|=belgelerim|=dosyalarim", s):
         ne = kes(ham_, m[1] or m[2])
@@ -741,6 +760,10 @@ def kes(ham, parca):
         for j in range(i + 1, min(len(c), i + n + 2) + 1):
             if sade(" ".join(c[i:j])) == parca:
                 return " ".join(c[i:j])
+    for i in range(len(c)):  # "Ankara'ya": ek ayrılınca
+        for j in range(i + 1, min(len(c), i + n) + 1):
+            if sade(re.sub(r"['’]\w+$", "", " ".join(c[i:j]))) == parca:
+                return re.sub(r"['’]\w+$", "", " ".join(c[i:j]))
     return parca
 
 
@@ -765,7 +788,193 @@ def benzer(ham):
     return [(a, f) for _b, a, f in sorted(p, key=lambda x: -x[0])[:3]]
 
 
-def coz(ham):
+# --- Yol tarifi: mesafe burada hesaplanır, adım adım yol haritada açılır
+IL = {"adana": (37.00, 35.32), "adiyaman": (37.76, 38.28), "afyon": (38.76, 30.54), "afyonkarahisar": (38.76, 30.54), "agri": (39.72, 43.05), "aksaray": (38.37, 34.04), "amasya": (40.65, 35.83),
+      "ankara": (39.93, 32.86), "antalya": (36.90, 30.70), "ardahan": (41.11, 42.70), "artvin": (41.18, 41.82), "aydin": (37.85, 27.85), "balikesir": (39.65, 27.88), "bartin": (41.63, 32.34),
+      "batman": (37.88, 41.13), "bayburt": (40.26, 40.22), "bilecik": (40.14, 29.98), "bingol": (38.88, 40.50), "bitlis": (38.40, 42.11), "bolu": (40.73, 31.61), "burdur": (37.72, 30.29),
+      "bursa": (40.19, 29.06), "canakkale": (40.15, 26.41), "cankiri": (40.60, 33.61), "corum": (40.55, 34.95), "denizli": (37.78, 29.09), "diyarbakir": (37.91, 40.24), "duzce": (40.84, 31.16),
+      "edirne": (41.68, 26.56), "elazig": (38.68, 39.22), "erzincan": (39.75, 39.49), "erzurum": (39.90, 41.27), "eskisehir": (39.78, 30.52), "gaziantep": (37.07, 37.38), "antep": (37.07, 37.38),
+      "giresun": (40.91, 38.39), "gumushane": (40.46, 39.48), "hakkari": (37.58, 43.74), "hatay": (36.20, 36.16), "antakya": (36.20, 36.16), "igdir": (39.92, 44.04), "isparta": (37.76, 30.55),
+      "istanbul": (41.01, 28.98), "izmir": (38.42, 27.14), "maras": (37.58, 36.93), "kahramanmaras": (37.58, 36.93), "karabuk": (41.20, 32.62), "karaman": (37.18, 33.22), "kars": (40.60, 43.10),
+      "kastamonu": (41.38, 33.78), "kayseri": (38.72, 35.49), "kilis": (36.72, 37.12), "kirikkale": (39.85, 33.51), "kirklareli": (41.73, 27.22), "kirsehir": (39.15, 34.16), "kocaeli": (40.77, 29.94),
+      "izmit": (40.77, 29.94), "konya": (37.87, 32.48), "kutahya": (39.42, 29.98), "malatya": (38.35, 38.31), "manisa": (38.61, 27.43), "mardin": (37.31, 40.74), "mersin": (36.81, 34.64),
+      "mugla": (37.22, 28.36), "bodrum": (37.03, 27.43), "mus": (38.73, 41.49), "nevsehir": (38.62, 34.71), "nigde": (37.97, 34.68), "ordu": (40.98, 37.88), "osmaniye": (37.07, 36.25),
+      "rize": (41.02, 40.52), "sakarya": (40.77, 30.40), "adapazari": (40.77, 30.40), "samsun": (41.29, 36.33), "sanliurfa": (37.17, 38.79), "urfa": (37.17, 38.79), "siirt": (37.93, 41.94),
+      "sinop": (42.03, 35.15), "sivas": (39.75, 37.02), "sirnak": (37.52, 42.46), "tekirdag": (40.98, 27.51), "tokat": (40.31, 36.55), "trabzon": (41.00, 39.72), "tunceli": (39.11, 39.55),
+      "usak": (38.68, 29.41), "van": (38.50, 43.38), "yalova": (40.65, 29.27), "yozgat": (39.82, 34.81), "zonguldak": (41.45, 31.79)}
+
+
+def il_bul(s):
+    return next((IL[w] for w in sade(s).split() if w in IL), None)
+
+
+def kus_ucusu(a, b):
+    from math import asin, cos, radians, sin, sqrt
+    x1, y1, x2, y2 = map(radians, (*a, *b))
+    return 12742 * asin(sqrt(sin((x2 - x1) / 2) ** 2 + cos(x1) * cos(x2) * sin((y2 - y1) / 2) ** 2))
+
+
+def harita_ac(nereye, nereden="", nasil=""):
+    from urllib.parse import quote_plus
+    y = "https://www.google.com/maps/dir/?api=1&destination=" + quote_plus(nereye)
+    if nereden:
+        y += "&origin=" + quote_plus(nereden)
+    if nasil:
+        y += "&travelmode=" + nasil
+    return None if ac("xdg-open", y) else Yanit("Tarayıcı açılamadı.")
+
+
+def yol(nereye, nereden, s):
+    """Ev ve iş hatırlanan adreslerden çözülür. Haritaya gitmeden önce ilk seferde sorulur."""
+    h = ogren.oku()
+    for ad, k in (("ev", r"^(eve|evim|evime|ev|evimize)$"), ("is", r"^(ise|is|isime|isyerine|is yerine|ofise|ofis)$")):
+        if re.match(k, sade(nereye)):
+            if not h[ad]:
+                return Yanit(f"{'Evinin' if ad == 'ev' else 'İşinin'} nerede olduğunu bilmiyorum. “{'Evim Kadıköy Moda' if ad == 'ev' else 'İşim Levent'}'de” gibi söyle, aklımda tutayım.")
+            nereye = h[ad]
+        if nereden and re.match({"ev": r"^(evden|evimden|ev|evim)$", "is": r"^(isten|is|isyerinden|ofisten)$"}[ad], sade(nereden)) and h[ad]:
+            nereden = h[ad]
+    nasil = "walking" if kok_var("yuruyerek|yurume|yaya", s) else "transit" if kok_var("otobus|metro|toplu tasima|vapur|tramvay|marmaray", s) else ""
+    a, b = il_bul(nereden or h["ev"]), il_bul(nereye)
+    m = ""
+    if a and b and a != b and not nasil:
+        km = kus_ucusu(a, b) * 1.28  # Karayolu kuş uçuşundan ortalama bu kadar uzun
+        sa = km / 82
+        m = f"{nereye} {'buradan' if not nereden else nereden + ' tarafından'} kabaca {int(round(km, -1))} km, arabayla {'yaklaşık ' + str(round(sa)) if sa >= 1.5 else '1-1,5'} saat. "
+    if not h["harita"]:
+        def izin():
+            ogren.sabitle(harita=True)
+            return harita_ac(nereye, nereden, nasil) or Yanit("Haritada açtım.")
+        return Yanit(m + "Yol tarifini Google Haritalar'da açacağım, gideceğin yer Google'a gider. Açayım mı?", [("Haritada aç", izin)])
+    harita_ac(nereye, nereden, nasil)
+    return Yanit(m + f"{nereye} için yol tarifi haritada açılıyor. Konum izni isterse izin ver, tam yerinden başlasın.")
+
+
+# --- Öğrenme
+SON = {"kacan": None, "yapilan": None}  # Anlaşılmayan son cümle ve yapılan son iş
+
+
+def temiz(ham):
+    s = sade(ham)
+    s = re.sub(r"^(hey |selam |ya )*(yalin|yilin)\b[ ,]*|\b(lutfen|bi zahmet|hadi)\b", " ", s)
+    return re.sub(r"\s+", " ", s).strip(" .,")
+
+
+def parcala(ham):
+    return [x.strip(" ,.") for x in re.split(r"(?i)\s*,\s*|\s+(?:ve|sonra da|sonra|ardından)\s+", ham) if x.strip(" ,.")]
+
+
+def ogrenme(ham):
+    """Öğretme, hatırlama ve unutma cümleleri. (kod, iş) ya da None."""
+    h = re.sub(r"(?i)^\s*(hey\s+)?yalın\b[\s,]*", "", ham).strip().replace("“", '"').replace("”", '"')
+    s = temiz(ham)
+    m = re.match(r"(?i)^(?:ben(?: sana)? )?(.+?)\s+(?:deyince|dediğimde|dediğim zaman|dersem|diyince|desem)\s*,?\s+(.+)$", h)
+    if m:
+        kalip, isler = m[1].strip('" '), parcala(m[2].strip('" .'))
+        return "ogret", lambda: ogret(temiz(kalip), isler, kalip)
+    m = re.match(r"(?i)^(?:bunu |şunu )?(?:unutma|aklında tut|aklında olsun|hatırında olsun)\s*[:,]?\s+(.+)$", h) or re.match(r"(?i)^(.+?)\s*,?\s+(?:bunu |şunu )?(?:unutma|aklında tut|aklında olsun)$", h)
+    if m:
+        return "akilda", lambda: akilda(m[1].strip('" .,'))
+    m = re.match(r"(?i)^(?:benim )?(?:adım|ismim)\s+(?!ne\b)([\wçğıöşüÇĞİÖŞÜ]+(?: [\wçğıöşüÇĞİÖŞÜ]+)?)$", h) or re.match(r"(?i)^bana\s+([\wçğıöşüÇĞİÖŞÜ]+)\s+de$", h)
+    if m:
+        ad = m[1][0].replace("i", "İ").upper() + m[1][1:]
+        return "ad", lambda: ogren.sabitle(ad=ad) or Yanit(f"Memnun oldum {ad}! Aklımda.")
+    if re.fullmatch(r"(benim )?(adim|ismim) ne(ydi)?|ben kimim", s):
+        return "ad", lambda: Yanit(f"Adın {ogren.oku()['ad']}." if ogren.oku()["ad"] else "Henüz söylemedin. “Adım Ayşe” gibi söyle, aklımda tutayım.")
+    m = re.match(r"(?i)^(evim|işim|iş yerim|ofisim)\s*[:,]?\s+(.{3,80})$", h)
+    if m and not re.search(r"(?i)\b(var|yok|çok|bitti|zor)\b|nerede|\?", m[2]):
+        k, y = ("ev" if m[1].lower() == "evim" else "is"), re.sub(r"['’]?(?:de|da|te|ta)$", "", m[2].strip(" ."))
+        return "adres", lambda: ogren.sabitle(**{k: y}) or Yanit(f"Tamam, {'evin' if k == 'ev' else 'işin'}: {y}. Artık “{'eve' if k == 'ev' else 'işe'} nasıl giderim” diyebilirsin.")
+    if re.fullmatch(r"(ne|neler|neleri) (ogrendin|biliyorsun hakkimda|hatirliyorsun|aklinda)( benden| hakkimda)?|(benim )?hakkimda ne(ler)? biliyorsun|hafizani goster", s):
+        return "ne-ogrendin", ne_ogrendin
+    if re.fullmatch(r"(her seyi|hepsini|ogrendiklerini|ogrendigin her seyi|hafizani) (unut|sil|temizle)", s):
+        return "unut", lambda: Yanit("Öğrendiğim her şeyi sileyim mi? Geri gelmez.", [("Hepsini unut", lambda: ogren.unut("", sade) and Yanit("Sildim, sıfırdan başlıyoruz."))])
+    m = re.fullmatch(r"(.+?)(?: demistim| yazmistim)?(?: bilgisini| komutunu| cumlesini|yi|i|u)? (?:unut|unutabilirsin)", s)
+    if m:
+        def is_():
+            x = ogren.unut(m[1], sade)
+            return Yanit("Unuttum: " + ", ".join(f"“{a}”" for a in x[:5]) + "." if x else "Aklımda öyle bir şey yoktu.")
+        return "unut", is_
+    if re.fullmatch(r"(yanlis|yanlis anladin|onu demedim|oyle demedim|bunu demedim|onu istemedim|hayir onu demedim)", s):
+        def is_():
+            if not SON["yapilan"]:
+                return Yanit("Tamam. Ne istediğini başka türlü söyle.")
+            SON["kacan"] = (temiz(SON["yapilan"]), time.time(), SON["yapilan"])
+            return Yanit(f"Kusura bakma. “{SON['yapilan']}” derken ne istemiştin? Bildiğim bir cümleyle söyle, öğreneyim.")
+        return "duzelt", is_
+    return None
+
+
+def ogret(kalip, isler, yazi):
+    if not kalip or len(kalip) > 60:
+        return Yanit("Biraz daha kısa bir cümle seç, örneğin “çalışma modu deyince Writer'ı aç”.", iyi=False)
+    if ogren.gizli(kalip + " " + " ".join(map(sade, isler))):
+        return Yanit("Parola gibi gizli şeyleri aklımda tutmam.", iyi=False)
+    tamam = []
+    for x in isler[:6]:
+        a = next((y for y in (x, re.sub(r"(?i)\s+(yap|olsun)$", "", x)) if (n := niyet_bul(y)) and n[0] not in ("eksik",)), None)
+        if not a:
+            return Yanit(f"“{x}” kısmını yapmayı bilmiyorum, o yüzden öğrenemedim. Tek başına söyleyince yapabildiğim işlerden seç.", iyi=False)
+        tamam.append(a)
+    ogren.ogret(kalip, tamam, yazi)
+    return Yanit(f"Öğrendim! Artık “{yazi}” dediğinde: " + ", ".join(tamam) + ".", [("Şimdi dene", lambda: coz(kalip))])
+
+
+def akilda(m):
+    if ogren.gizli(sade(m)):
+        return Yanit("Parola, kart ya da kimlik numarası gibi şeyleri aklımda tutmam: hafızam şifreli değil. Onlar için bir parola yöneticisi kullan.", iyi=False)
+    ogren.bilgi_ekle(m)
+    return Yanit(f"Aklımda: “{m}”.")
+
+
+def ne_ogrendin():
+    v = ogren.oku()
+    l = ([f"Adın {v['ad']}"] if v["ad"] else []) + ([f"Evin: {v['ev']}"] if v["ev"] else []) + ([f"İşin: {v['is']}"] if v["is"] else [])
+    l += [f"“{k['yazi']}” deyince: {', '.join(k['is'])}" for k in list(v["kalip"].values())[-12:]] + [f"Aklımda: {m}" for m, _z in v["bilgi"][-12:]]
+    s = ogren.sik(3)
+    if s:
+        l.append("En çok istediklerin: " + ", ".join(s))
+    if not l:
+        return Yanit("Henüz bir şey öğretmedin. Şunları dene:\n• “Çalışma modu deyince Writer'ı aç ve sesi kıs”\n• “Unutma, araba 3. katta”\n• “Adım Ayşe”")
+    return Yanit("Senden öğrendiklerim, sadece bu bilgisayarda duruyor:\n• " + "\n• ".join(l) + "\n\nSilmek için “araba bilgisini unut” gibi söyle.", [("Hepsini unut", lambda: ogren.unut("", sade) and Yanit("Sildim, sıfırdan başlıyoruz."))])
+
+
+def coz(ham, ic=False):
+    """Cümleyi yapar: önce öğrendiklerine, sonra bildiklerine bakar."""
+    ham = ham.strip()[:300]
+    s = temiz(ham)
+    if not ic:
+        o = ogrenme(ham)
+        if o:
+            r = o[1]()
+            r.niyet = o[0]
+            return [r]
+        k = ogren.kalip_bul(s)
+        if k:
+            ogren.say(s)
+            return [y for x in k for y in coz(x, True)]
+        n = niyet_bul(ham)
+        if n is None or n[0] in ("dosya", "canli", "ac-uygulama"):
+            b = ogren.bilgi_bul(s)
+            if b:
+                return [Yanit(f"“{b[0]}” demiştin ({time.strftime('%d.%m.%Y', time.localtime(b[1]))}).", niyet="akilda")]
+    y = coz_ic(ham)
+    if ic:
+        return y
+    if y and all(x.iyi for x in y):
+        kod = y[0].niyet
+        if kod not in ("not", "web", "hesap", "canli", "dosya", "hatirlat", "eksik", "yol", "selam", "tesekkur", "yardim"):
+            ogren.say(s)
+        SON["yapilan"] = re.sub(r"(?i)^\s*(hey\s+)?yalın\b[\s,]*", "", ham)
+        kacan, SON["kacan"] = SON["kacan"], None
+        if kacan and time.time() - kacan[1] < 90 and kacan[0] != s and kod not in ("selam", "tesekkur", "yardim", "eksik", "canli"):
+            y.append(Yanit(f"Bir dahaki sefere “{kacan[2]}” deyince de bunu yapayım mı?", [("Evet, öğren", lambda: ogren.ogret(kacan[0], [ham], kacan[2]) or Yanit("Öğrendim, bir daha sormam."))]))
+    elif s:
+        SON["kacan"] = (s, time.time(), ham)
+    return y
+
+
+def coz_ic(ham):
     """Cümleyi yapar. "sesi kıs ve ekranı kilitle" gibi iki işi de sırayla."""
     ham = ham.strip()[:300]
     p = [x for x in re.split(r"(?i)\s+(?:ve|sonra da|ardından)\s+", ham) if x.strip()]

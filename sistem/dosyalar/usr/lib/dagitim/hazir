@@ -1,0 +1,236 @@
+#!/usr/bin/python3
+"""Oturum boyunca bekler: 1) Başlat ekranını hazır tutar 2) uygulamalarımızı kendini çoğaltarak anında açar
+3) sık açılan büyük uygulamaların dosyalarını boş zamanda belleğe okur 4) uygulama listesini ve masaüstünü güncel tutar."""
+import array
+import gc
+import glob
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+sys.dont_write_bytecode = True
+os.nice(0)
+EKRAN = os.environ.pop("DISPLAY", "")  # Ekrana bağlanmadan yükle: bağlantı çocuklarla paylaşılamaz
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("PangoCairo", "1.0")
+import warnings  # noqa: E402
+warnings.simplefilter("ignore")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402, F401
+import cairo  # noqa: E402, F401
+import difflib, hashlib, queue, re, shutil, sqlite3, tempfile, urllib.request  # noqa: E401, E402, F401
+os.environ["DISPLAY"] = EKRAN
+
+YER = os.path.join(os.environ["XDG_RUNTIME_DIR"], "yalin-hazir")
+KOD = {}
+
+
+def kod(yol):
+    """Derlenmiş uygulama. Dosya değiştiyse (güncelleme) yeniden derlenir."""
+    s = os.stat(yol)
+    if s.st_uid or not yol.startswith(("/usr/bin/", "/usr/lib/dagitim/")):
+        raise ValueError(yol)
+    a = KOD.get(yol)
+    if not a or a[0] != s.st_mtime_ns:
+        with open(yol, encoding="utf-8") as f:
+            a = KOD[yol] = (s.st_mtime_ns, compile(f.read(), yol, "exec"))
+    return a[1]
+
+
+def calistir(yol, arg):
+    """Çocuk süreçte: ekrana bağlan ve uygulamayı baştan çalıştır."""
+    for x in (signal.SIGCHLD, signal.SIGINT, signal.SIGTERM):
+        signal.signal(x, signal.SIG_DFL)
+    ad = os.path.basename(yol)
+    try:
+        with open("/proc/self/comm", "w", encoding="ascii") as f:
+            f.write(ad[:15])
+    except OSError:
+        pass
+    sys.yalin_cocuk = True
+    sys.argv = [yol, *arg]
+    GLib.set_prgname(ad)
+    Gdk.set_program_class(ad)
+    Gtk.init_check([])
+    k = 0
+    try:
+        exec(kod(yol), {"__name__": "__main__", "__file__": yol, "__builtins__": __builtins__})
+    except SystemExit as h:
+        k = h.code if isinstance(h.code, int) else 0 if h.code is None else 1
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        k = 1
+    return k
+
+
+def istek(s):
+    s.settimeout(3)
+    veri, ek, _b, _a = s.recvmsg(65536, socket.CMSG_SPACE(12))
+    fd = array.array("i")
+    for _sv, _t, d in ek:
+        fd.frombytes(d[:len(d) - len(d) % 4])
+    try:
+        boy = int.from_bytes(veri[:4], "big")
+        veri = veri[4:]
+        while len(veri) < boy:
+            p = s.recv(65536)
+            if not p:
+                return
+            veri += p
+        g = json.loads(veri)
+        kod(g["yol"])
+        if len(fd) != 3:
+            return
+        s.settimeout(None)
+        if os.fork():
+            return
+        dinleyen.close()
+        os.setsid()
+        for i, f in enumerate(fd):
+            os.dup2(f, i)
+            if f > 2:
+                os.close(f)
+        os.environ.clear()
+        os.environ.update({str(a): str(b) for a, b in g["env"].items()})
+        try:
+            os.chdir(g["cwd"])
+        except OSError:
+            pass
+        s.send(b"+")
+
+        def izle():  # Çağıran kapatılırsa uygulama da kapansın
+            try:
+                s.recv(1)
+            except OSError:
+                pass
+            os.kill(os.getpid(), signal.SIGTERM)
+        threading.Thread(target=izle, daemon=True).start()
+        k = calistir(g["yol"], g["arg"])
+        sys.stdout.flush()
+        try:
+            s.send(str(k).encode())
+        except OSError:
+            pass
+        os._exit(k)
+    except (ValueError, KeyError, OSError, SyntaxError):
+        return
+    finally:
+        for f in fd:
+            try:
+                os.close(f)
+            except OSError:
+                pass
+
+
+def onbellek():
+    """Firefox ve LibreOffice'in dosyalarını en düşük öncelikle belleğe alır. Bellek gerekince çekirdek hemen boşaltır."""
+    time.sleep(12)
+    os.nice(19)
+    subprocess.run(["ionice", "-c3", "-p", str(os.getpid())], capture_output=True)
+    bos = int(next(x for x in open("/proc/meminfo", encoding="ascii") if x.startswith("MemAvailable")).split()[1]) * 1024
+    hak = min(bos * .3, 900e6)
+    for d in ("/usr/lib/firefox-esr/libxul.so", "/usr/lib/firefox-esr/omni.ja", "/usr/lib/firefox-esr/browser/omni.ja",
+              *(f"/usr/lib/libreoffice/program/{x}" for x in ("libmergedlo.so", "libswlo.so", "libsclo.so", "libvclplug_gtk3lo.so", "soffice.bin", "types.rdb", "services/services.rdb")),
+              *glob.glob("/usr/lib/x86_64-linux-gnu/libicudata.so.*"), "/usr/share/icons/elementary-xfce/icon-theme.cache"):
+        try:
+            b = os.path.getsize(d)
+            if b > hak:
+                continue
+            with open(d, "rb") as f:
+                while f.read(1 << 20):
+                    time.sleep(.002)
+            hak -= b
+        except OSError:
+            pass
+    # Yazılım Merkezi'nin listesi de açılmadan hazır olsun
+    subprocess.run([sys.executable, "-c", "import sys,os;sys.path.insert(0,'/usr/share/dagitim');import katalog as k;d=(os.environ.get('LANG') or 'tr_TR').split('.')[0];k.guncel(d) or k.uret(d)"], capture_output=True)
+    for _i in range(2):  # Flathub listesi sonradan inebilir
+        time.sleep(1800)
+        subprocess.run([sys.executable, "-c", "import sys,os;sys.path.insert(0,'/usr/share/dagitim');import katalog as k;d=(os.environ.get('LANG') or 'tr_TR').split('.')[0];k.guncel(d) or k.uret(d)"], capture_output=True)
+
+
+def cocuk(is_):
+    p = os.fork()
+    if p:
+        return p
+    try:
+        dinleyen.close()
+        k = is_()
+    except BaseException:
+        k = 1
+    os._exit(k if isinstance(k, int) else 0)
+
+
+if __name__ == "__main__":
+    try:
+        os.unlink(YER)
+    except OSError:
+        pass
+    dinleyen = socket.socket(socket.AF_UNIX)
+    dinleyen.bind(YER)
+    os.chmod(YER, 0o600)
+    dinleyen.listen(8)
+    for y in glob.glob("/usr/bin/*"):  # Bizim uygulamaları önceden derle
+        try:
+            with open(y, "rb") as f:
+                if b"import hizli" in f.read(3000):
+                    kod(y)
+        except (OSError, ValueError, SyntaxError):
+            pass
+    gc.collect()
+    gc.freeze()
+    COCUK = {"/usr/lib/dagitim/baslat": [0, 0.0, 0]}  # yol: [süreç, doğum, üst üste çökme]
+    DUZEN = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dagitim-duzen")
+
+    def rihtim_gerek():
+        try:
+            with open(DUZEN, encoding="utf-8") as f:
+                return f.read().strip() != "klasik"
+        except OSError:
+            return False
+    COCUK["/usr/lib/dagitim/rihtim"] = [0, 0.0, 0]
+
+    def topla(*_x):
+        try:
+            while True:
+                p, _d = os.waitpid(-1, os.WNOHANG)
+                if not p:
+                    break
+                for c in COCUK.values():
+                    if p == c[0]:
+                        c[0] = 0
+        except ChildProcessError:
+            pass
+    signal.signal(signal.SIGCHLD, topla)
+
+    def bak():
+        for y, c in COCUK.items():
+            gerek = y.endswith("baslat") or rihtim_gerek()
+            if c[0] and not gerek:
+                os.kill(c[0], signal.SIGTERM)
+            elif not c[0] and gerek and c[2] < 4:  # Çöktüyse yeniden aç, üst üste çöküyorsa bırak
+                c[2] = c[2] + 1 if time.time() - c[1] < 60 else 0
+                c[1] = time.time()
+                c[0] = cocuk(lambda y=y: calistir(y, []))
+    bak()
+    cocuk(onbellek)
+    dinleyen.settimeout(2)
+    while True:
+        try:
+            s, _a = dinleyen.accept()
+            istek(s)
+            s.close()
+        except TimeoutError:
+            pass
+        except OSError:
+            time.sleep(.2)
+        bak()
+        if not os.path.exists("/tmp/.X11-unix/X" + EKRAN.split(":")[-1].split(".")[0]):
+            break

@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Görünüm: tema, duvar kağıdı ve ince ayarlar tek pencerede."""
 import glob
+import json
 import os
 import re
 import shutil
@@ -11,6 +12,9 @@ VERI = "/usr/share/dagitim"
 DUVAR = "/usr/share/backgrounds/dagitim"
 sys.path.insert(0, VERI)
 sys.dont_write_bytecode = True
+import hizli  # noqa: E402
+if not {"--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
+    hizli.dene()
 from renkler import AILELER, EK_DUVAR  # noqa: E402
 from ceviri import _  # noqa: E402
 
@@ -18,8 +22,8 @@ AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "backgrounds")
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
 YAZI = "Inter 10"
-ILK_DUVAR = "sedir"  # Kullanıcı seçene kadar gelen duvar kağıdı
-GORUNUM_SURUMU = "1.6"
+ILK_DUVAR = "zeytin"  # Kullanıcı seçene kadar gelen duvar kağıdı
+GORUNUM_SURUMU = "1.7"
 TARIH = "\u2002%d.%m.%Y\u2002"  # Boşluklar saati panelin kenarından ayırır
 UCBIRIM = (("color-background", "string", "#182225"), ("color-foreground", "string", "#e4eae8"), ("color-cursor", "string", "#7bd0ca"),
            ("color-palette", "string", "#263238;#e0665b;#5fb58a;#d9b25f;#5b9bd1;#b382c9;#4fb3ad;#d5dcda;#54666d;#f08a80;#82d1a9;#efcf85;#86bbe8;#cfa3e0;#7bd0ca;#ffffff"))
@@ -36,7 +40,7 @@ VARSAYILAN = {
     ("xfce4-panel", "/panels/panel-1/position"): ("string", "p=8;x=0;y=0"),
     ("xfce4-panel", "/panels/panel-1/size"): ("uint", 44),
     ("xfce4-panel", "/panels/panel-1/autohide-behavior"): ("uint", 0),
-    ("xfce4-desktop", "/desktop-icons/file-icons/show-home"): ("bool", True),
+    ("xfce4-desktop", "/desktop-icons/file-icons/show-home"): ("bool", False),
     ("xfce4-desktop", "/desktop-icons/file-icons/show-trash"): ("bool", True),
     ("xfce4-desktop", "/desktop-icons/file-icons/show-removable"): ("bool", True),
     ("xfce4-desktop", "/desktop-icons/single-click"): ("bool", False),
@@ -146,6 +150,7 @@ def yeni_gorunum():
         yeni_yazi_ve_duvar()
     else:  # 1.3 ve 1.4'ün ilk halinde duranlar
         varsayilan_duvar("cinar")
+        varsayilan_duvar("sedir")
     # 1.5: yüksek panel, tarihli saat, ortada açılan pencereler. Sadece eski varsayılan duruyorsa
     if kanal_oku("xfce4-panel").get("/panels/panel-1/size") == "40":
         ayarla("xfce4-panel", "/panels/panel-1/size", 44)
@@ -164,9 +169,20 @@ def yeni_gorunum():
     if "/general/placement_ratio" not in kanal_oku("xfwm4"):
         yaz("xfwm4", "/general/placement_ratio", "int", 100)
         yaz("xfwm4", "/general/placement_mode", "string", "center")
-    # 1.4: 4 GB ve altında pencere animasyonları kapalı gelir, menüler beklemeden açılır (İnce ayar'dan açılır)
-    if onceki not in ("1.4", "1.5") and os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") < 4.3e9:
-        ayarla("xsettings", "/Gtk/EnableAnimations", False)
+    # 1.7: animasyonlar herkeste açık (1.4 zayıf bilgisayarda kapatıyordu), kendi simgelerimiz, rıhtım, masaüstü simgeleri
+    if os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") < 4.3e9:
+        ayarla("xsettings", "/Gtk/EnableAnimations", True)
+    if kanal_oku("xsettings").get("/Net/IconThemeName", "elementary-xfce") == "elementary-xfce":
+        yaz("xsettings", "/Net/IconThemeName", "string", "Yalin")
+    tuslar = kanal_oku("xfce4-keyboard-shortcuts")
+    if not any(t.endswith("/XF86LaunchA") for t in tuslar):  # Win tuşuna tek basış (xcape bunu yollar)
+        yaz("xfce4-keyboard-shortcuts", f"/commands/{'custom' if any(t.startswith('/commands/custom/') for t in tuslar) else 'default'}/XF86LaunchA", "string", "baslat")
+    import masaustu
+    masaustu.ilk()
+    for a, v in (("show-home", False), ("show-trash", True)):  # Ev'in yerine Dosyalarım
+        ayarla("xfce4-desktop", f"/desktop-icons/file-icons/{a}", v)
+    if kimlikler() == KLASIK:  # Panelini kendi düzenlemiş kullanıcının paneline dokunulmaz
+        duzen_uygula("rihtim")
     os.makedirs(AYAR, exist_ok=True)
     with open(isaret, "w", encoding="utf-8") as f:
         f.write(GORUNUM_SURUMU)
@@ -191,6 +207,45 @@ def varsayilan_duvar(eski):
         if secili_duvar() == (f"{DUVAR}/{eski}{ek}.png", 5) and simdiki_tema() == ("orman", bool(ek)):
             duvar_uygula(f"{DUVAR}/{ILK_DUVAR}{ek}.png")
             break
+
+
+KLASIK = [1, 2, 3, 4, 5, 6, 12, 7, 11, 8, 9, 10]  # Panel eklentileri: menü, kısayollar, pencereler, tepsi, saat
+UST = [31, 6, 12, 7, 11, 8, 9, 10]
+DUZEN = os.path.join(AYAR, "dagitim-duzen")
+
+
+def kimlikler():
+    s = komut("xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids").stdout
+    return [int(x) for x in s.splitlines() if x.strip().isdigit()]
+
+
+def duzen_oku():
+    try:
+        with open(DUZEN, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return "klasik"
+
+
+def duzen_uygula(ad):
+    """rihtim: üstte ince çubuk, altta büyüyen rıhtım. klasik: altta tek panel."""
+    rih = ad == "rihtim"
+    yaz("xfce4-panel", "/plugins/plugin-31", "string", "launcher")
+    komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-31/items", "-n", "-a", "-t", "string", "-s", "baslat.desktop")
+    kim = [x for i in (UST if rih else KLASIK) for x in ("-t", "int", "-s", str(i))]
+    komut("xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids", "-n", "-a", *kim)
+    ayarla("xfce4-panel", "/panels/panel-1/position", "p=6;x=0;y=0" if rih else "p=8;x=0;y=0")
+    ayarla("xfce4-panel", "/panels/panel-1/size", 30 if rih else 44)
+    yaz("xfce4-panel", "/panels/panel-1/icon-size", "uint", 16 if rih else 22)
+    saat = saat_yolu()
+    if saat:  # İnce çubukta tarih saatin yanında, panelde altında
+        yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 2 if rih else 1)
+        yaz("xfce4-panel", f"{saat}/digital-date-format", "string", "\u2002%d %B %A\u2002" if rih else TARIH)
+        yaz("xfce4-panel", f"{saat}/digital-date-font", "string", "Inter 10" if rih else "Inter 8")
+    os.makedirs(AYAR, exist_ok=True)
+    with open(DUZEN, "w", encoding="utf-8") as f:
+        f.write(ad)
+    subprocess.Popen(["xfce4-panel", "-r"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def menu_yolu():
@@ -567,6 +622,22 @@ def arayuz():
             f.connect("font-set", lambda *_x: ayarla("xsettings", "/Gtk/FontName", f.get_font()))
             satir(_("Yazı tipi"), f)
 
+            baslik(_("Masaüstü düzeni"))
+            secim(_("Düzen"), [("rihtim", _("Rıhtım (altta) ve üst çubuk")), ("klasik", _("Klasik panel"))], duzen_oku(), lambda v: (duzen_uygula(v), GLib.timeout_add(400, lambda: self.ince_doldur() and False)))
+            if duzen_oku() == "rihtim":
+                try:
+                    with open(os.path.join(AYAR, "dagitim-rihtim.json"), encoding="utf-8") as f:
+                        rih = json.load(f)
+                except (OSError, ValueError):
+                    rih = {}
+
+                def rihtim_gizle(v):
+                    rih["gizle"] = v
+                    rih.setdefault("sabit", ["thunar", "firefox-esr", "libreoffice-writer", "org.gnome.Software", "yalin-ai", "xfce-settings-manager"])
+                    with open(os.path.join(AYAR, "dagitim-rihtim.json"), "w", encoding="utf-8") as f:
+                        json.dump(rih, f)
+                secim(_("Rıhtım gizlensin"), [("oto", _("Küçük ekranda pencere üstüne gelince")), ("asla", _("Hiçbir zaman")), ("hep", _("Her zaman"))], rih.get("gizle", "oto"), rihtim_gizle)
+
             baslik("Panel")
             secim(_("Yeri"), [("p=8;x=0;y=0", _("Altta")), ("p=6;x=0;y=0", _("Üstte"))],
                   "p=6;x=0;y=0" if oku("xfce4-panel", "/panels/panel-1/position").startswith("p=6") else "p=8;x=0;y=0",
@@ -601,6 +672,21 @@ def arayuz():
             secim(_("Kapat, büyüt, küçült düğmeleri"), [("sag", _("Sağda")), ("sol", _("Solda"))],
                   "sol" if oku("xfwm4", "/general/button_layout").startswith("C") else "sag", dugmeler)
             anahtar(_("Gölge ve saydamlık"), "xfwm4", "/general/use_compositing")
+            akici = os.path.join(AYAR, "dagitim-akici")
+            if komut("/usr/lib/dagitim/akici", "--uygun").returncode == 0:
+                w = Gtk.Switch(active=not os.path.exists(akici))
+
+                def akici_degis(*_x):
+                    if w.get_active():
+                        if os.path.exists(akici):
+                            os.remove(akici)
+                        subprocess.Popen(["/usr/lib/dagitim/akici"], start_new_session=True)
+                    else:
+                        with open(akici, "w", encoding="utf-8") as f:
+                            f.write("kapali")
+                        komut("pkill", "-u", str(os.getuid()), "-f", "dagitim/akici")
+                w.connect("notify::active", akici_degis)
+                satir(_("Akıcı pencereler (ekran kartıyla)"), w)
             anahtar(_("Animasyonlar"), "xsettings", "/Gtk/EnableAnimations",
                     lambda a: komut("gsettings", "set", "org.gnome.desktop.interface", "enable-animations", str(a).lower()))
             c = Gtk.SpinButton.new_with_range(1, 8, 1)
@@ -609,7 +695,16 @@ def arayuz():
             satir(_("Çalışma alanı sayısı"), c)
 
             baslik(_("Masaüstü"))
-            anahtar(_("Ev klasörü simgesi"), "xfce4-desktop", "/desktop-icons/file-icons/show-home")
+            import masaustu
+            mv = masaustu.oku() or {"bilinen": [], "ekledik": {}, "yeni": True}
+            w = Gtk.Switch(active=mv["yeni"])
+
+            def yeni_uyg(*_x):
+                v = masaustu.oku() or mv
+                v["yeni"] = w.get_active()
+                masaustu.yaz(v)
+            w.connect("notify::active", yeni_uyg)
+            satir(_("Kurduğum uygulama masaüstüne eklensin"), w)
             anahtar(_("Çöp kutusu simgesi"), "xfce4-desktop", "/desktop-icons/file-icons/show-trash")
             anahtar(_("Takılan diskler görünsün"), "xfce4-desktop", "/desktop-icons/file-icons/show-removable")
             anahtar(_("Tek tıkla aç"), "xfce4-desktop", "/desktop-icons/single-click",

@@ -1,3 +1,6 @@
-Yalın AI geldi: Türkçe yaz ya da Win+Y'ye basıp söyle, yapsın. Uygulama açar, ses ve internet sorununa bakar, ayar değiştirir, hatırlatır. İnternetsiz çalışır, söylediklerin bilgisayarından çıkmaz.
-Windows'tan Taşın: aynı bilgisayardaki Windows'tan belgelerini, fotoğraflarını ve yer imlerini al. Windows'a dokunmaz.
-Telefonunu Bağla: karekodu okut, uygulama kurmadan dosya gönder al, telefonu fare ve sunum kumandası yap. iPhone'da da çalışır.
+Yepyeni masaüstü: altta üstüne gelince büyüyen rıhtım, üstte ince çubuk. Eskisini seviyorsan Görünüm > İnce ayar > Masaüstü düzeni'nden dön.
+Yeni Başlat: Win tuşuna bas. Buzlu camlı tam ekran, uygulama ara, hesapla, Yalın AI'ya sor.
+Sistem çok daha akıcı: pencereler ekran kartıyla çizilir, Yalın uygulamaları hazır bekler, sık kullandıkların belleğe önceden alınır.
+Yalın AI artık senden öğreniyor: “Çalışma modu deyince Writer'ı aç ve sesi kıs”, “Unutma, araba 3. katta”. Yol tarifi de verir.
+Yazılım Merkezi baştan tasarlandı, hızlandı. Resmi eksik uygulama kalmadı.
+Yalın'ın kendi renkli simge takımı. Masaüstünde Bilgisayarım, Dosyalarım, İnternet. Kurduğun uygulama masaüstüne gelir.

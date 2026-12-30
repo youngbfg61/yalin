@@ -5,6 +5,6 @@ Name[tr]=Windows'tan Taşın
 Comment=Copy your documents, photos and bookmarks from Windows
 Comment[tr]=Belgelerini, fotoğraflarını ve yer imlerini Windows'tan al
 Exec=windowstan-tasin
-Icon=system-users
+Icon=yalin-tasin
 Keywords=windows;migrate;import;taşı;aktar;dosya;yer imi;
 Categories=Settings;System;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

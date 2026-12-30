@@ -15,7 +15,7 @@ rsvg-convert -w 256 -h 256 "$K/gorsel/logo.svg" -o "$G/calamares/logo.png"
 # Duvar kağıtları, küçük resimleri ve temalar
 B=$P/usr/share/backgrounds/dagitim; T=$(mktemp -d)
 mkdir -p "$B" "$G/onizleme"
-(cd "$S/tema" && export PYTHONDONTWRITEBYTECODE=1 && python3 duvar.py "$T" && python3 tema.py "$P" "$K/gorsel/logo.svg")
+(cd "$S/tema" && export PYTHONDONTWRITEBYTECODE=1 && python3 duvar.py "$T" && python3 tema.py "$P" "$K/gorsel/logo.svg" && python3 simgeler.py "$P" "$K/gorsel/logo.svg")
 for f in "$T"/*.svg; do
     ad=$(basename "$f" .svg)
     rsvg-convert -w 2560 "$f" -o "$B/$ad.png"
@@ -39,7 +39,7 @@ Package: $KOD-temel
 Version: $SURUM
 Architecture: all
 Maintainer: $AD <$KOD@localhost>
-Depends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, pkexec, apt, libnotify-bin, unattended-upgrades, plymouth, plymouth-themes, x11-xserver-utils, xfconf, fonts-inter, fonts-jetbrains-mono, fonts-dejavu-core, flatpak, appstream, gir1.2-appstream-1.0, gir1.2-flatpak-1.0, webp-pixbuf-loader, pciutils, mesa-utils, pulseaudio-utils, qrencode, xdotool
+Depends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, pkexec, apt, libnotify-bin, unattended-upgrades, plymouth, plymouth-themes, x11-xserver-utils, xfconf, fonts-inter, fonts-jetbrains-mono, fonts-dejavu-core, flatpak, appstream, gir1.2-appstream-1.0, gir1.2-flatpak-1.0, webp-pixbuf-loader, pciutils, mesa-utils, pulseaudio-utils, qrencode, xdotool, x11-utils, gir1.2-wnck-3.0, picom, xcape, elementary-xfce-icon-theme
 Recommends: timeshift, xdg-desktop-portal-gtk
 Section: misc
 Priority: optional

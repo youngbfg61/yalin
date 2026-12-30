@@ -6,6 +6,8 @@ import sys
 
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
+import hizli  # noqa: E402
+hizli.dene()
 import telefon  # noqa: E402
 from ceviri import _  # noqa: E402
 

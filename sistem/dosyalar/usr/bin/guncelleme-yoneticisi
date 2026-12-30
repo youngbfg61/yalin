@@ -10,6 +10,9 @@ import time
 
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
+import hizli  # noqa: E402
+if not {"--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
+    hizli.dene()
 from ceviri import _  # noqa: E402
 
 YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"

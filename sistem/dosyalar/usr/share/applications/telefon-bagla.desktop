@@ -5,6 +5,6 @@ Name[tr]=Telefonunu Bağla
 Comment=Send files and use your phone as a remote, no app needed
 Comment[tr]=Uygulama kurmadan dosya gönder al, telefonu kumanda yap
 Exec=telefon-bagla
-Icon=phone
+Icon=yalin-telefon
 Keywords=phone;android;iphone;transfer;telefon;fotoğraf;aktar;kumanda;karekod;
 Categories=Network;Utility;
