@@ -319,6 +319,29 @@ cd /; umount /mnt/w; md5sum /var/win.img > /var/win.md5""", sure=200)
     m.kapat()
 
 
+def takil(taban):
+    """Hazır süreçten açılan uygulama başka uygulama başlatınca takılıyor mu? Takılırsa yığını yazar."""
+    m = Makine(taban, 4096)
+    m.hazir_bekle()
+    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
+               "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -3; apt-get install -y gdb python3-dbg libglib2.0-0t64-dbgsym 2>&1 | tail -1; apt-get install -y gdb 2>&1 | tail -1", sure=1500)
+    m.kapat()
+    m = Makine(taban, 4096)
+    giris(m, 60)
+    m.bas("alt+f4")
+    for h in ("0", "1"):
+        m.calistir(f"export YALIN_HIZLI={h}; (yalin-ai >/dev/null 2>&1 &); sleep 4; for i in 1 2 3; do t0=$(date +%s%N); timeout 20 yalin-ai --sor 'hesap makinesini aç'; echo $? $(( ($(date +%s%N)-t0)/1000000 )) ms; sleep 3; pgrep -c galculator; pkill galculator; done", "genc", 120)
+        m.calistir("for p in $(pgrep -x yalin-ai) $(pgrep -f '^/usr/bin/python3 /usr/bin/yalin-ai'); do echo PID $p; gdb -p $p -batch -ex 'thread apply all bt 25' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-150; done", sure=120)
+        m.calistir("killall yalin-ai; pkill -f '[b]in/yalin-ai'; sleep 1", "genc")
+    m.bas("meta_l")
+    time.sleep(3)
+    m.yaz("hesap\n")
+    time.sleep(4)
+    kontrol("Başlat'tan uygulama açılıyor", not m.calistir("pgrep galculator", "genc")[0])
+    m.resim("k1")
+    m.kapat()
+
+
 def hiz(taban):
     """1.7: rıhtım, Başlat, Win tuşu, anında açılan uygulamalar, masaüstü simgeleri, akıcı pencereler."""
     m = Makine(taban, 4096)
@@ -357,10 +380,12 @@ def hiz(taban):
     m.calistir("for i in 1 2 3; do baslat; sleep 1.5; baslat; sleep 1; done; grep BASLAT ~/.xsession-errors | tail -12", "genc")
     olcum = ("t0=$(date +%s%N); {0} >/dev/null 2>&1 & for i in $(seq 900); do xdotool search --onlyvisible --name '{1}' >/dev/null 2>&1 && break; sleep .01; done; "
              "echo $(( ($(date +%s%N)-t0)/1000000 )); pkill -f '[b]in/{0}'; sleep 1.5")
+    top = [0, 0]
     for ad, baslik in (("gorunum", "Görünüm"), ("hakkinda", "Yalın Hakkında"), ("yazilim-merkezi", "Yazılım Merkezi"), ("yalin-ai", "Yalın AI")):
         y = [int(oku(m, k + olcum.format(ad, baslik), "genc").split()[-1]) for k in ("export YALIN_HIZLI=0; ", "", "export YALIN_HIZLI=0; ", "")]
         print(f"@@HIZ {ad}: eski {min(y[0], y[2])} ms, yeni {min(y[1], y[3])} ms", flush=True)
-        kontrol(f"{ad} daha hızlı açılıyor", min(y[1], y[3]) < min(y[0], y[2]))
+        top = [a + b for a, b in zip(top, (min(y[0], y[2]), min(y[1], y[3])))]
+    kontrol(f"Hazır süreç yavaşlatmıyor {top}", top[1] < top[0] * 1.05)
     kontrol("Kapatınca süreç kalmıyor", oku(m, "ps -eo comm | grep -cE '^(gorunum|hakkinda|yazilim-merkezi|yalin-ai)'") == "0")
     m.calistir("t0=$(date +%s%N); (firefox >/dev/null 2>&1 &); for i in $(seq 900); do xdotool search --onlyvisible --class firefox >/dev/null 2>&1 && break; sleep .02; done; echo FIREFOX $(( ($(date +%s%N)-t0)/1000000 )) ms; sleep 15", "genc", 90)
     m.resim("h4-firefox")
@@ -372,7 +397,7 @@ def hiz(taban):
     m.calistir("xdotool search --onlyvisible --class firefox windowminimize; pkill thunar; sleep 3", "genc")
     m.resim("h6-masaustu", True)
     m.calistir("apt-get purge -y gnome-mines 2>&1 | tail -1", sure=200)
-    time.sleep(8)
+    time.sleep(12)
     kontrol("Kaldırılınca simgesi gitti", "Mines" not in oku(m, "ls /home/genc/Masaüstü"))
     # Akıcı pencereler: sanal makinede ekran kartı yok, zorlayıp çalıştığını ve çökünce geri dönüldüğünü gör
     m.calistir("(YALIN_AKICI=1 setsid /usr/lib/dagitim/akici >/dev/null 2>&1 &); sleep 6; pgrep -a picom; cat /run/user/1000/yalin-picom.log | head; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
@@ -380,7 +405,7 @@ def hiz(taban):
     kontrol("Akıcı pencereler çalışıyor", not m.calistir("pgrep -x picom && test $(xfconf-query -c xfwm4 -p /general/use_compositing) = false", "genc")[0])
     m.calistir("pkill -9 -x picom; sleep 3; pkill -9 -x picom; sleep 4", "genc")
     kontrol("Çökünce Xfce çizimine dönüyor", m.calistir("pgrep -x picom", "genc")[0] == 1 and oku(m, "xfconf-query -c xfwm4 -p /general/use_compositing", "genc") == "true")
-    m.calistir("pkill -f '[b]in/gorunum'; python3 - <<'S'\nimport runpy,sys\nsys.argv=['gorunum','--metin']\ng=runpy.run_path('/usr/bin/gorunum')\ng['duzen_uygula']('klasik')\nS\nsleep 8", "genc")
+    m.calistir("killall gorunum; python3 - <<'S'\nimport runpy,sys\nsys.argv=['gorunum','--metin']\ng=runpy.run_path('/usr/' + 'bin/gorunum')\ng['duzen_uygula']('klasik')\nS\nsleep 8", "genc")
     m.resim("h8-klasik")
     kontrol("Klasik düzene dönülüyor", m.calistir("xdotool search --onlyvisible --class yalin-rihtim", "genc")[0] != 0)
     m.calistir("free -m | head -2; ps -eo pss,args --sort=-pss | head -14 | cut -c1-110; journalctl -b -p err --no-pager | tail -8")

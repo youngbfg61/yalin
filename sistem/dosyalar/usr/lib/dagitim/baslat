@@ -28,13 +28,13 @@ DOSYA = os.path.join(AYAR, "dagitim-baslat.json")
 PID = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "yalin-baslat.pid")
 ILK = ("firefox-esr", "thunar", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "yalin-ai", "org.gnome.Software", "telefon-bagla", "gorunum",
        "xfce-settings-manager", "guncelleme-yoneticisi", "xfce4-terminal", "windowstan-tasin", "donanim-kontrol")
-GIZLE = {"picom", "baslat", "xfce4-web-browser", "xfce4-mail-reader", "xfce4-file-manager", "xfce4-terminal-emulator", "thunar-bulk-rename", "thunar-volman-settings", "thunar-settings", "xfce4-about",
+GIZLE = {"xfce4-session-logout", "gparted", "libreoffice-base", "picom", "baslat", "xfce4-web-browser", "xfce4-mail-reader", "xfce4-file-manager", "xfce4-terminal-emulator", "thunar-bulk-rename", "thunar-volman-settings", "thunar-settings", "xfce4-about",
          "libreoffice-startcenter", "libreoffice-draw", "libreoffice-math", "libreoffice-xsltfilter", "exe-ac", "nm-connection-editor", "org.gnome.networkdisplays", "xfce4-run", "xfce4-appfinder", "hardinfo2", "xfce-ui-settings",
          "debian-uxterm", "debian-xterm", "uxterm", "xterm", "gcr-prompter", "gcr-viewer", "xfburn", "display-im7.q16", "vim", "python3.13", "system-config-printer", "blueman-manager", "blueman-adapters", "pavucontrol", "redshift-gtk", "xfce4-notifyd-config"}  # Aramada yine bulunur
 KISA = {"thunar": _("Dosyalar"), "firefox-esr": "Firefox", "libreoffice-writer": "Writer", "libreoffice-calc": "Calc", "libreoffice-impress": "Impress", "xfce-settings-manager": _("Ayarlar"), "org.gnome.software": _("Yazılım Merkezi"),
         "guncelleme-yoneticisi": _("Güncellemeler"), "xfce4-terminal": _("Uçbirim"), "xfce4-taskmanager": _("Görev Yöneticisi"), "xfce4-screenshooter": _("Ekran Görüntüsü"), "org.xfce.mousepad": _("Not Defteri"), "org.xfce.ristretto": _("Resimler"),
         "org.xfce.parole": _("Video Oynatıcı"), "atril": _("Belge Görüntüleyici"), "engrampa": _("Arşivleyici"), "galculator": _("Hesap Makinesi"), "org.xfce.catfish": _("Dosya Ara"), "timeshift-gtk": _("Geri Yükleme"), "simple-scan": _("Tarayıcı"),
-        "guc-ekran": _("Güç"), "gufw": _("Güvenlik Duvarı"), "gparted": _("Disk Bölümleri")}
+        "guc-ekran": _("Güç"), "gufw": _("Güvenlik Duvarı"), "org.gnome.diskutility": _("Diskler"), "org.gnome.baobab": _("Disk Kullanımı")}
 OLC = os.environ.get("BASLAT_OLC") or os.path.exists("/run/user/%d/baslat-olc" % os.getuid())
 CSS = b"""
 entry.ara { background-image: none; background-color: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); border-radius: 21px; box-shadow: none;
@@ -121,6 +121,7 @@ class Baslat(Gtk.Window):
         self.sayfa, self.kay, self.surukle, self.tekerlek = 0, 0.0, None, 0.0
         self.sec, self.ustunde, self.basili, self.firlayan = -1, None, None, None
         self.cam = self.anlik = self.duvar = None
+        self.rihtim = False
         self.menude, self.agir, self.kareler = False, False, []
         self.dugmeler, self.cip, self.cip_is = [], None, None
         self.tik = 0
@@ -128,7 +129,7 @@ class Baslat(Gtk.Window):
         self.sabit = self.oku()
         self.topla()
         self.izle = Gio.AppInfoMonitor.get()
-        self.izle.connect("changed", lambda *_x: GLib.timeout_add(1500, self.yenile))
+        self.izle.connect("changed", lambda *_x: [GLib.timeout_add(z, self.yenile) for z in (1500, 6000)])
         self.duvar_izle = Gio.File.new_for_path(os.path.join(AYAR, "dagitim-duvar")).monitor_file(Gio.FileMonitorFlags.NONE, None)
         self.duvar_izle.connect("changed", lambda *_x: GLib.timeout_add(400, self.cam_yap))
         Gtk.IconTheme.get_default().connect("changed", lambda *_x: self.resimleri_at())
@@ -207,7 +208,7 @@ class Baslat(Gtk.Window):
             self.boy = int(min(112, max(56, g.height * .094)))
             self.girdi.set_margin_top(int(g.height * .062))
             self.sutun = 7 if g.width >= 1100 else 5
-            self.ust, alt = int(g.height * .062) + 42 + int(g.height * .05), int(g.height * .13)
+            self.ust, alt = int(g.height * .062) + 42 + int(g.height * .05), int(g.height * .155)
             yer = g.height - self.ust - alt
             self.satir = max(3, min(5, int(yer / (self.boy * 1.95))))
             self.gen = min(g.width * .84, self.boy * 2.35 * self.sutun)
@@ -393,6 +394,11 @@ class Baslat(Gtk.Window):
         return True
 
     def ac(self):
+        try:
+            with open(os.path.join(AYAR, "dagitim-duzen"), encoding="utf-8") as f:
+                self.rihtim = f.read().strip() == "rihtim"
+        except OSError:
+            self.rihtim = False
         self.bas_t = GLib.get_monotonic_time()
         self.hazirla()
         g = self.monitor
@@ -531,9 +537,8 @@ class Baslat(Gtk.Window):
         self.girdi.set_opacity(ust)
         if not self.girdi.get_text():  # GTK odaktayken ipucunu gizler, biz çizelim
             l = self.metin(c, self.girdi.get_placeholder_text(), 11)
-            y = self.girdi.get_allocation()
             c.set_source_rgba(1, 1, 1, .62 * ust)
-            c.move_to(y.x + 50, y.y + (y.height - l.get_pixel_size()[1]) / 2)
+            c.move_to(W / 2 - 190 + 52, self.girdi.get_margin_top() + (max(42, self.girdi.get_allocated_height()) - l.get_pixel_size()[1]) / 2)
             PangoCairo.show_layout(c, l)
         g = max(0, self.son - self.t0) if self.durum == "aciliyor" else 9
         n = self.sutun * self.satir
@@ -601,15 +606,16 @@ class Baslat(Gtk.Window):
         W, H = self.W, self.H
         self.dugmeler = []
         yo = H - int(H * .058)
+        nokta = yo - (62 if self.rihtim else 0)  # Rıhtım açıkken noktalar üstünde durur
         if self.sayfalar > 1:  # Sayfa noktaları: bulunulan sayfa uzar
             konum, x = self.kay / W, W / 2 - (self.sayfalar * 22 + 14) / 2
             for i in range(self.sayfalar):
                 y = max(0, 1 - abs(konum - i))
                 g = 8 + 16 * y
-                kutu(c, x, yo - 4, g, 8, 4)
+                kutu(c, x, nokta - 4, g, 8, 4)
                 c.set_source_rgba(1, 1, 1, (.38 + .57 * y) * s)
                 c.fill()
-                self.dugmeler.append(((x - 7, yo - 16, g + 14, 32), lambda i=i: self.sayfaya(i)))
+                self.dugmeler.append(((x - 7, nokta - 16, g + 14, 32), lambda i=i: self.sayfaya(i)))
                 x += g + 14
         if self.cip:
             l = self.metin(c, self.cip, 12 if self.cip[0] != "=" else 17, kalin=True)
@@ -617,7 +623,7 @@ class Baslat(Gtk.Window):
             l.set_width(int(g * Pango.SCALE))
             l.set_ellipsize(Pango.EllipsizeMode.END)
             x, q = W / 2 - g / 2 - 22, self.ust - 4 + (len(self.gorunen) > 0) * (self.hh * math.ceil(len(self.gorunen) / self.sutun) + 6)
-            q = min(q, yo - 78)
+            q = min(q, nokta - 60)
             kutu(c, x, q, g + 44, y + 22, (y + 22) / 2)
             c.set_source_rgba(1, 1, 1, .2 * s)
             c.fill()

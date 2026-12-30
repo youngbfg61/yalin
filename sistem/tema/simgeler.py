@@ -92,7 +92,7 @@ ADLAR = {
     "yalin-gece": "redshift",
     "yalin-kalkan": "gufw",
     "yalin-geri": "timeshift",
-    "yalin-disk": "gparted org.xfce.gigolo",
+    "yalin-disk": "gparted org.xfce.gigolo org.gnome.DiskUtility gnome-disks",
     "yalin-ara": "org.xfce.catfish catfish org.xfce.appfinder",
     "yalin-windows": "exe-ac wine",
 }

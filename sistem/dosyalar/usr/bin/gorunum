@@ -181,6 +181,7 @@ def yeni_gorunum():
     masaustu.ilk()
     for a, v in (("show-home", False), ("show-trash", True)):  # Ev'in yerine Dosyalarım
         ayarla("xfce4-desktop", f"/desktop-icons/file-icons/{a}", v)
+    yaz("xfwm4", "/general/show_dock_shadow", "bool", False)  # Rıhtım kendi gölgesini çizer
     if kimlikler() == KLASIK:  # Panelini kendi düzenlemiş kullanıcının paneline dokunulmaz
         duzen_uygula("rihtim")
     os.makedirs(AYAR, exist_ok=True)
@@ -239,9 +240,10 @@ def duzen_uygula(ad):
     yaz("xfce4-panel", "/panels/panel-1/icon-size", "uint", 16 if rih else 22)
     saat = saat_yolu()
     if saat:  # İnce çubukta tarih saatin yanında, panelde altında
-        yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 2 if rih else 1)
-        yaz("xfce4-panel", f"{saat}/digital-date-format", "string", "\u2002%d %B %A\u2002" if rih else TARIH)
-        yaz("xfce4-panel", f"{saat}/digital-date-font", "string", "Inter 10" if rih else "Inter 8")
+        yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 3 if rih else 1)
+        yaz("xfce4-panel", f"{saat}/digital-time-format", "string", "\u2002%d %B %A\u2003%H:%M\u2002" if rih else "%H:%M")
+        yaz("xfce4-panel", f"{saat}/digital-date-format", "string", TARIH)
+        yaz("xfce4-panel", f"{saat}/digital-date-font", "string", "Inter 8")
     os.makedirs(AYAR, exist_ok=True)
     with open(DUZEN, "w", encoding="utf-8") as f:
         f.write(ad)
@@ -659,7 +661,8 @@ def arayuz():
                     yaz("xfce4-panel", f"{saat}/digital-date-format", "string", TARIH)
                     yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 1 if w.get_active() else 3)
                 w.connect("notify::active", tarih)
-                satir(_("Saatin altında tarih"), w)
+                if duzen_oku() == "klasik":
+                    satir(_("Saatin altında tarih"), w)
 
             baslik(_("Pencereler"))
 

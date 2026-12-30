@@ -2,7 +2,10 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
+
+from ceviri import _
 
 AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 KAYIT = os.path.join(AYAR, "dagitim-masaustu.json")
@@ -32,7 +35,7 @@ def yaz(v):
     os.replace(KAYIT + ".yeni", KAYIT)
 
 
-def koy(kaynak, ad):
+def koy(kaynak, ad, yazi=""):
     """Kısayolu koyar ve Xfce'ye güvenilir diye işaretler (yoksa her açılışta sorar)."""
     h = os.path.join(klasor(), ad)
     if os.path.lexists(h) or not os.path.exists(kaynak):
@@ -40,6 +43,8 @@ def koy(kaynak, ad):
     os.makedirs(os.path.dirname(h), exist_ok=True)
     with open(kaynak, "rb") as f:
         m = f.read()
+    if yazi:  # "Firefox ESR" yerine "İnternet"
+        m = re.sub(rb"(?m)^Name(\[tr\])?=.*$", lambda x: b"Name" + (x[1] or b"") + b"=" + yazi.encode(), m, count=0)
     with open(h, "wb") as f:
         f.write(m)
     os.chmod(h, 0o755)
@@ -51,7 +56,7 @@ def ilk():
     """İlk giriş ya da 1.7'ye geçiş: sabit simgeler bir kez konur, silen kullanıcıya yeniden dayatılmaz."""
     v = oku() or {"bilinen": [], "ekledik": {}, "yeni": True}
     for ad, k in SABIT:
-        koy(k, ad)
+        koy(k, ad, _("İnternet") if ad == "İnternet.desktop" else "")
     yaz(v)
 
 

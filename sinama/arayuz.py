@@ -9,7 +9,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-SURE = 90
+SURE = 130
 
 
 def tek(yol, *arg):
@@ -86,7 +86,7 @@ def tek(yol, *arg):
         return True
 
     GLib.timeout_add(350, dolas)
-    GLib.timeout_add_seconds(SURE - 15, lambda: os._exit(0))
+    GLib.timeout_add_seconds(SURE - 45, lambda: os._exit(0))
     sys.argv = [yol, *arg]
     runpy.run_path(yol, run_name="__main__")
 
