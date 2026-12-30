@@ -258,16 +258,16 @@ def html_yaz(hepsi, yol):
 
 
 def profil():
-    """Yalın'daki Firefox profili (profiles.ini'nin seçili olanı) ya da ""."""
-    k = os.path.expanduser("~/.mozilla/firefox")
-    try:
-        with open(k + "/profiles.ini", encoding="utf-8") as f:
-            s = f.read()
-    except OSError:
-        return ""
-    for y in re.findall(r"^Default=(.+/?.+)$", s, re.M) + re.findall(r"^Path=(.+)$", s, re.M):
-        if os.path.isfile(os.path.join(k, y, "prefs.js")) or os.path.isdir(os.path.join(k, y)):
-            return os.path.join(k, y)
+    """Yalın'daki Firefox profili (profiles.ini'nin seçili olanı) ya da "". Yeni Firefox ~/.config altını kullanır."""
+    for k in (os.path.expanduser("~/.mozilla/firefox"), os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mozilla/firefox")):
+        try:
+            with open(k + "/profiles.ini", encoding="utf-8") as f:
+                s = f.read()
+        except OSError:
+            continue
+        for y in re.findall(r"^Default=(.*[^\d\s].*)$", s, re.M) + re.findall(r"^Path=(.+)$", s, re.M):
+            if os.path.isdir(os.path.join(k, y)):
+                return os.path.join(k, y)
     return ""
 
 

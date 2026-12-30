@@ -1,13 +1,14 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="referrer" content="no-referrer"><title>Yalın</title><style>
-:root{color-scheme:light dark;--v:#1f7a66;--z:light-dark(#eef1ee,#141c1d);--k:light-dark(#fff,#1f2a2b);--y:light-dark(#1b2325,#e9efed);--s:light-dark(#5c6a6b,#9fb0ae)}
+:root{color-scheme:light dark;--v:#1f7a66;--z:#eef1ee;--k:#fff;--y:#1b2325;--s:#5c6a6b;--n:#145447;--nz:#d5e6e1}
+@media(prefers-color-scheme:dark){:root{--z:#141c1d;--k:#1f2a2b;--y:#e9efed;--s:#9fb0ae;--n:#8fd8c5;--nz:#1f3f38}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:var(--z);color:var(--y);font:17px/1.45 system-ui,sans-serif;padding:16px 16px calc(84px + env(safe-area-inset-bottom))}
 h1{font-size:22px;margin:4px 0 14px}h2{font-size:18px;margin:22px 0 8px}p{margin:6px 0;color:var(--s)}.g{display:none}.g.ac{display:block}
 button,.d{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:12px 16px;border:0;border-radius:14px;background:var(--k);color:var(--y);font:inherit;font-weight:600;text-decoration:none}
 .a{background:var(--v);color:#fff}button:active{opacity:.7}nav{position:fixed;inset:auto 0 0;display:flex;gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--k);box-shadow:0 -1px 0 #8883}
-nav button{min-height:48px;background:none;font-size:15px}nav button[aria-selected=true]{background:color-mix(in srgb,var(--v) 18%,transparent);color:light-dark(#145447,#8fd8c5)}
+nav button{min-height:48px;background:none;font-size:15px}nav button[aria-selected=true]{background:var(--nz);color:var(--n)}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}li{background:var(--k);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere}progress{width:100%;height:8px;accent-color:var(--v)}
 textarea{width:100%;min-height:90px;border:1px solid #8885;border-radius:14px;background:var(--k);color:var(--y);font:inherit;padding:12px}
-#ped{height:44vh;border-radius:20px;background:var(--k);display:grid;place-items:center;color:var(--s);touch-action:none;user-select:none;-webkit-user-select:none;text-align:center;padding:20px}.u{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+#ped{height:44vh;border-radius:20px;background:var(--k);display:grid;place-items:center;color:var(--s);touch-action:none;user-select:none;-webkit-user-select:none;text-align:center;padding:20px}.u button{padding:10px 4px;font-size:16px}.u{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 #bekle{text-align:center;padding-top:20vh}</style></head><body>
 <div id="bekle"><h1>Bilgisayarda onay ver</h1><p>Yalın ekranında çıkan “İzin ver”e bas.</p></div>
 <main id="ana" hidden>

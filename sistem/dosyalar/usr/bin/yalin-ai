@@ -2,6 +2,7 @@
 """Yalın AI: Türkçe yaz ya da söyle, yapsın. İnternetsiz çalışır.
 Kullanım: yalin-ai [--dinle | --sor METİN]"""
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -97,7 +98,8 @@ class Pencere(Gtk.ApplicationWindow):
 
     def asagi(self):
         a = self.kay.get_vadjustment()
-        a.set_value(a.get_upper() - a.get_page_size())
+        if a:  # Pencere bu arada kapanmış olabilir
+            a.set_value(a.get_upper() - a.get_page_size())
         return False
 
     def balon(self, metin, ben=False):
@@ -183,8 +185,6 @@ class Pencere(Gtk.ApplicationWindow):
         if self.dinleyen:
             return
         if not os.path.exists(KULAK) and "YALIN_DINLE" not in os.environ:
-            if self.giris_kutusu.get_parent():
-                self.akis.remove(self.giris_kutusu)
             self.yanitla(ai.Yanit("Seni duyabilmem için ses paketini bir kez kurmam gerek (yaklaşık 45 MB). Sonrası internetsiz çalışır.", [("Kulağını kur", self.kulak_kur)]))
             return
         self.girdi.set_text("")
@@ -212,7 +212,7 @@ class Pencere(Gtk.ApplicationWindow):
             self.girdi.set_text("")
             if tur == "son" and metin:
                 self.sesli = True
-                self.sor(metin)
+                self.sor(re.sub(r"^(yılın|yalın|yarın) (?=\S)", "Yalın, ", metin))  # Model adımızı "yılın" diye duyuyor
             elif tur == "son":
                 self.sesli = False
                 self.yanitla(ai.Yanit("Bir şey duymadım. Mikrofona basıp yeniden söyle."))
