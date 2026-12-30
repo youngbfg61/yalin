@@ -228,7 +228,16 @@ cd /; umount /mnt/w; md5sum /var/win.img > /var/win.md5""", sure=200)
     m.resim("a1-win-y")
     kontrol("Win+Y Yalın AI'yı açıyor", not m.calistir("xdotool search --onlyvisible --name 'Yalın AI'", "genc")[0])
     kontrol("Boştayken bellek", int(oku(m, "ps -C yalin-ai -o pss= | awk '{t+=$1}END{print int(t/1024)}'") or 999) < 90)
-    m.calistir("yalin-ai --sor 'sesi yüzde 40 yap'; sleep 3; yalin-ai --sor '3 kere 15 kaç eder'; sleep 3; yalin-ai --sor 'karanlık moda geç'; sleep 5", "genc")
+    m.calistir("""cat > /usr/local/bin/sor <<'S'
+#!/bin/bash
+yalin-ai --sor "$1" & P=$!
+for i in $(seq 32); do kill -0 $P 2>/dev/null || exit 0; sleep .25; done
+echo "TAKILDI $1"; touch /tmp/takildi; wait $P; echo "$SECONDS sn sonra bitti"
+S
+chmod +x /usr/local/bin/sor; rm -f /tmp/takildi
+(for i in $(seq 900); do [ -e /tmp/takildi ] && break; sleep .3; done; [ -e /tmp/takildi ] && for p in $(pgrep -x yalin-ai) $(pgrep -f '^/usr/bin/python3'); do echo PID $p $(cat /proc/$p/comm) $(tr '\\0' ' ' </proc/$p/cmdline | cut -c1-90); timeout 20 gdb -p $p -batch -ex 'thread apply all bt 34' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-150; done) > /tmp/iz.txt 2>&1 &""")
+    m.calistir("sor 'sesi yüzde 40 yap'; sleep 3; sor '3 kere 15 kaç eder'; sleep 3; sor 'karanlık moda geç'; sleep 5", "genc", 150)
+    m.calistir("grep -a . /tmp/iz.txt | head -300")
     kontrol("Yazınca ses değişti", "40%" in oku(m, "LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@", "genc"))
     kontrol("Yazınca koyu moda geçti", oku(m, "xfconf-query -c xsettings -p /Net/ThemeName", "genc").endswith("-koyu"))
     m.calistir("yalin-ai --sor 'internet yok'; sleep 8; yalin-ai --sor 'karanlık modu kapat'; sleep 5", "genc")
