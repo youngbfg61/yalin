@@ -33,7 +33,10 @@ def tek(yol, *arg):
                 GLib.timeout_add(700, lambda p=p: p.response(Gtk.ResponseType.ACCEPT) or False)
                 return True
             if isinstance(p, Gtk.Dialog):
-                p.response(Gtk.ResponseType.OK if tur[0] % 2 else Gtk.ResponseType.CLOSE)
+                m = p.get_property("text") if isinstance(p, Gtk.MessageDialog) else str(tur[0] % 2)  # Aynı soruya önce evet, sonra hayır
+                p.response(Gtk.ResponseType.OK if m not in basilan and m != "0" else Gtk.ResponseType.CLOSE)
+                if len(m) > 1:
+                    basilan.discard(m) if m in basilan else basilan.add(m)
                 return True
         hepsi = []
         for p in ust:

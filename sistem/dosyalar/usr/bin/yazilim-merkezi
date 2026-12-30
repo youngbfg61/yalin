@@ -1232,6 +1232,8 @@ def main():
         h = hedef_coz(k.get_arguments())
         if h:
             p.istek(*h)
+        if hasattr(k, "done"):
+            k.done()  # Çağıran komut hemen dönsün
         return 0
     uyg.connect("command-line", komut)
     return uyg.run(sys.argv)

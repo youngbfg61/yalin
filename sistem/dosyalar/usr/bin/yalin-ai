@@ -247,6 +247,8 @@ def main():
             p.dinle_degis()
         elif a[:1] == ["--sor"] and len(a) > 1:
             p.sor(" ".join(a[1:]))
+        if hasattr(k, "done"):
+            k.done()  # Çağıran komut hemen dönsün, Python'un çöp toplamasını beklemesin
         return 0
     uyg.connect("command-line", komut)
     return uyg.run(sys.argv)
