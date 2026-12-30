@@ -1,0 +1,22 @@
+name: Sesli komut dene
+on:
+  workflow_dispatch:
+  push:
+    branches: ['surum-*']
+    paths: ['sinama/ses.py', '.github/workflows/ses.yml']
+permissions:
+  contents: read
+jobs:
+  ses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sed -i 's/model.vosk_model_find_word(s) < 0/vosk._c.vosk_model_find_word(model._handle, s.encode()) < 0/' sinama/ses.py
+          pip install -q vosk piper-tts 2>&1 | tail -2
+          curl -sSfLO https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip
+          ls -l ./*.zip; sha256sum ./*.zip; unzip -q ./*.zip; cat vosk-model-small-tr-0.3/README* | head -20; du -sh vosk-model-small-tr-0.3
+          b=https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx
+          curl -sSfLO $b; curl -sSfLO $b.json
+          python3 sinama/ses.py vosk-model-small-tr-0.3 tr_TR-dfki-medium.onnx
