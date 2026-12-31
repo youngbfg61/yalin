@@ -2,6 +2,38 @@
 # Yetkili kısım. Sadece pkexec üzerinden, sabit komutlarla çalışır.
 set -eu
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
+A="-y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+K=/usr/share/keyrings/debian-archive-keyring
+[ -e "$K.pgp" ] && K=$K.pgp || K=$K.gpg
+
+yedek_depo() { # Yeni bilgisayarlar için yeni çekirdek ve donanım yazılımları
+    printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: __TEMEL__-backports\nComponents: main contrib non-free-firmware\nSigned-By: %s\n' "$K" > /etc/apt/sources.list.d/yalin-yedek.sources
+}
+kapali_depo() {
+    cat > /etc/apt/sources.list.d/nvidia-non-free.sources <<S
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: __TEMEL__ __TEMEL__-updates
+Components: non-free
+Signed-By: $K
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: __TEMEL__-security
+Components: non-free
+Signed-By: $K
+S
+}
+eski_cekirdek() { # Kapalı sürücüler (NVIDIA, Broadcom) yeni çekirdekte derlenmiyor: Debian'ın kararlı çekirdeğine geç, menüde o başa gelsin
+    V=$(apt-cache madison linux-headers-amd64 | awk '$0 !~ /backports/ {print $3; exit}')
+    [ -n "$V" ] || { echo "Kararlı çekirdek bulunamadı" >&2; exit 3; }
+    printf 'Package: linux-image-amd64 linux-headers-amd64\nPin: release n=__TEMEL__-backports\nPin-Priority: -1\n' > /etc/apt/preferences.d/yalin-cekirdek
+    # shellcheck disable=SC2016
+    printf '# Kapalı sürücü bu çekirdeği ister\nGRUB_TOP_LEVEL=$(ls -v /boot/vmlinuz-%s.* 2>/dev/null | tail -1)\n' "$(echo "$V" | cut -d. -f1,2)" > /etc/default/grub.d/yz-eski-cekirdek.cfg
+    # shellcheck disable=SC2086
+    apt-get $A --allow-downgrades install "linux-image-amd64=$V" "linux-headers-amd64=$V"
+}
+
 case "${1:-}" in
     denetle)
         exec apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 \
@@ -65,22 +97,7 @@ case "${1:-}" in
             install "$gecici/paket.deb" ;;
     nvidia)
         # NVIDIA'nın sürücüsü Debian'ın non-free deposunda. Depo sadece istenirse açılır
-        K=/usr/share/keyrings/debian-archive-keyring
-        [ -e "$K.pgp" ] && K=$K.pgp || K=$K.gpg
-        cat > /etc/apt/sources.list.d/nvidia-non-free.sources <<S
-Types: deb
-URIs: http://deb.debian.org/debian
-Suites: __TEMEL__ __TEMEL__-updates
-Components: non-free
-Signed-By: $K
-
-Types: deb
-URIs: http://security.debian.org/debian-security
-Suites: __TEMEL__-security
-Components: non-free
-Signed-By: $K
-S
-        A="-y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1"
+        kapali_depo
         # shellcheck disable=SC2086
         apt-get $A update
         # shellcheck disable=SC2086
@@ -89,8 +106,43 @@ S
         PAKET=$(nvidia-detect | sed -n 's/^ *\(nvidia-[a-z0-9-]*driver\) *$/\1/p' | head -1)
         [ -n "$PAKET" ] || { echo "Uygun sürücü bulunamadı"; exit 3; }
         echo "Kurulacak sürücü: $PAKET"
+        eski_cekirdek
         # shellcheck disable=SC2086
-        exec apt-get $A install linux-headers-amd64 "$PAKET" ;;
+        apt-get $A install "$PAKET"
+        update-grub ;;
+    wifi)
+        # Wi-Fi kartı görünmüyorsa: önce kilidi aç, sonra karta göre sürücü. 5 = yapılacak bir şey kalmadı
+        rfkill unblock wifi 2>/dev/null || true
+        nmcli radio wifi on 2>/dev/null || true
+        sleep 3
+        if ls -d /sys/class/net/*/wireless >/dev/null 2>&1; then echo "Kart çalışıyor"; exit 0; fi
+        [ -d /run/live/medium ] && { echo "USB oturumunda kurulmaz" >&2; exit 2; }
+        BROADCOM=${DENEME_BROADCOM:-}
+        for y in /sys/bus/pci/devices/*; do
+            case "$(cat "$y/class")" in 0x0280*) [ "$(cat "$y/vendor")" != 0x14e4 ] || BROADCOM=1 ;; esac
+        done
+        if [ -n "$BROADCOM" ]; then
+            # Broadcom'un kendi sürücüsü kapalı ve yeni çekirdekte derlenmiyor
+            kapali_depo
+            # shellcheck disable=SC2086
+            apt-get $A -o APT::Update::Error-Mode=any update
+            eski_cekirdek
+            # shellcheck disable=SC2086
+            apt-get $A install broadcom-sta-dkms
+            update-grub
+            exit 0
+        fi
+        yedek_depo
+        # shellcheck disable=SC2086
+        apt-get $A -o APT::Update::Error-Mode=any update
+        P=$(dpkg-query -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' | sed -n 's/^installed //p')
+        [ -e /etc/apt/preferences.d/yalin-cekirdek ] || P="$P linux-image-amd64"
+        ONCE=$(dpkg-query -W $P | sha256sum)
+        # shellcheck disable=SC2086
+        apt-get $A --no-remove -t __TEMEL__-backports install $P
+        # shellcheck disable=SC2086
+        [ "$ONCE" != "$(dpkg-query -W $P | sha256sum)" ] || { echo "Çekirdek ve yazılımlar zaten en yeni"; exit 5; }
+        ;;
     wine)
         # Windows uygulamaları: 64 ve 32 bit Wine, 32 bit ekran kartı kitaplıklarıyla
         [ -d /run/live/medium ] && { echo "USB oturumunda kurulmaz" >&2; exit 2; }
@@ -199,5 +251,5 @@ S
         "$0" klavye "${3:-us}"
         "$0" dil "${2:-}"
         systemctl restart lightdm.service ;;
-    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wine|deb DOSYA|kur PAKET|kaldir PAKET|flathub-oto ac/kapat|donanim|telefon|gelistirici web/sql/microsoft" >&2; exit 2 ;;
+    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wifi|wine|deb DOSYA|kur PAKET|kaldir PAKET|flathub-oto ac/kapat|donanim|telefon|gelistirici web/sql/microsoft" >&2; exit 2 ;;
 esac

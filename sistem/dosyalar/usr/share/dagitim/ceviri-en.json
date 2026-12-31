@@ -603,5 +603,13 @@
  "Tek sayfa, hemen açılır": "Single page, opens right away",
  "Veritabanıyla birlikte hazırlanır": "Prepared together with its database",
  "Composer ile iner, birkaç dakika sürebilir": "Downloads with Composer, may take a few minutes",
- "Proje hazırlanıyor…": "Preparing the project…"
+ "Proje hazırlanıyor…": "Preparing the project…",
+ "Çalışıyor… Bilgisayarı kapatma, 5-10 dakika sürebilir.": "Working… Do not turn off the computer, this can take 5-10 minutes.",
+ "Wi-Fi açıldı. Paneldeki ağ simgesinden ağını seç.": "Wi-Fi is on. Pick your network from the network icon in the panel.",
+ "Kuruldu. Şimdi bilgisayarı yeniden başlat.": "Installed. Now restart the computer.",
+ "USB'den açıkken sürücü kurulmaz. Önce Yalın'ı diske kur.": "Drivers cannot be installed while running from USB. Install Yalın to disk first.",
+ "Çekirdek ve sürücüler zaten en yeni, kart yine görünmüyor. “Raporu kopyala” ile bize gönder.": "The kernel and drivers are already the newest and the card is still missing. Send us the report with “Copy report”.",
+ "Kurulamadı. İnternete kabloyla ya da telefonun USB bağlantısıyla bağlan, yeniden dene.": "Could not install. Connect to the internet with a cable or your phone's USB tethering and try again.",
+ "Wi-Fi'yi düzelt": "Fix Wi-Fi",
+ "USB'den açıksın. Burada yapılan güncelleme bilgisayar kapanınca silinir. Önce Yalın'ı diske kur, USB belleği çıkar, sonra güncelle.": "You are running from USB. Updates made here are lost when the computer turns off. Install Yalın to disk first, remove the USB stick, then update."
 }

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Yeni bilgisayarların Wi-Fi, ekran ve ses kartları için Debian'ın yedek deposundan yeni çekirdek ve donanım yazılımları
+set -e
+[ "$(. /etc/os-release; echo "$ID")" = debian ] || exit 0
+K=/usr/share/keyrings/debian-archive-keyring
+[ -e "$K.pgp" ] && K=$K.pgp || K=$K.gpg
+printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: __TEMEL__-backports\nComponents: main contrib non-free-firmware\nSigned-By: %s\n' "$K" > /etc/apt/sources.list.d/yalin-yedek.sources
+apt-get update
+ESKI=$(dpkg-query -W -f '${Package}\n' 'linux-image-[0-9]*')
+P=$(dpkg-query -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' | sed -n 's/^installed //p')
+# shellcheck disable=SC2086
+apt-get install -y --no-install-recommends -t __TEMEL__-backports linux-image-amd64 $P
+# shellcheck disable=SC2086
+apt-get purge -y $ESKI
+[ "$(ls /boot/vmlinuz-* | wc -l)" = 1 ]
+ls -la /boot; dpkg -l 'linux-image-*' 'firmware-*' | grep ^ii

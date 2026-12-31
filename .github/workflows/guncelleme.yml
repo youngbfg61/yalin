@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       senaryo:
-        description: "Tek senaryo: olc, guncelle, merkez, ai, hiz, onarim ya da gelistir (boş: hepsi)"
+        description: "Tek senaryo: olc, guncelle, merkez, ai, hiz, onarim, gelistir ya da wifi (boş: hepsi)"
         type: string
   push:
     branches: [main, 'surum-*']
@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["olc","guncelle","merkez","ai","hiz","onarim","gelistir"]') }}
+        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["olc","guncelle","merkez","ai","hiz","onarim","gelistir","wifi"]') }}
     steps:
       - uses: actions/checkout@v5
       - run: sudo mkdir -p /mnt/taban; sudo chown "$USER" /mnt/taban

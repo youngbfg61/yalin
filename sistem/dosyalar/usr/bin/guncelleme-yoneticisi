@@ -120,6 +120,10 @@ def arayuz():
             kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=16)
             self.add(kutu)
 
+            if os.path.isdir("/run/live/medium"):  # USB'den açık: yapılan güncelleme kapanınca silinir
+                u = Gtk.InfoBar(message_type=Gtk.MessageType.WARNING)
+                u.get_content_area().add(Gtk.Label(label=_("USB'den açıksın. Burada yapılan güncelleme bilgisayar kapanınca silinir. Önce Yalın'ı diske kur, USB belleği çıkar, sonra güncelle."), wrap=True, xalign=0))
+                kutu.pack_start(u, False, False, 0)
             self.baslik = Gtk.Label(xalign=0, wrap=True)
             nitelik = Pango.AttrList()
             nitelik.insert(Pango.attr_scale_new(1.35))

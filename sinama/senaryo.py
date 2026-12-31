@@ -606,6 +606,34 @@ def gelistir(taban):
     m.kapat()
 
 
+def wifi(taban):
+    """Kartı olmayan makinede Wi-Fi'yi düzelt: yeni çekirdek gelir ve açılır. Sonra Broadcom yolu: kararlı çekirdeğe döner, sürücü derlenir."""
+    m = Makine(taban, 3072)
+    m.hazir_bekle()
+    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
+               "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -4", sure=1500)
+    r = m.calistir("/usr/lib/dagitim/guncelle-yardimci wifi > /tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -8; exit $k", sure=1500)
+    kontrol("Yeni çekirdek kuruldu", r[0] == 0)
+    kontrol("İkinci basışta yapacak iş yok", m.calistir("/usr/lib/dagitim/guncelle-yardimci wifi >/dev/null 2>&1", sure=300)[0] == 5)
+    m.kapat()
+    m = Makine(taban, 3072)
+    giris(m, 60)
+    kontrol("Yeni çekirdekle açıldı", oku(m, "uname -r").startswith("7."))
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.bas("alt+f4")
+    m.calistir("(donanim-kontrol >/dev/null 2>&1 &); sleep 15", "genc")
+    m.resim("k1-donanim", True)
+    r = m.calistir("DENEME_BROADCOM=1 /usr/lib/dagitim/guncelle-yardimci wifi > /tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -8; dkms status; grep -n TOP_LEVEL /etc/grub.d/10_linux | head -2; exit $k", sure=1500)
+    kontrol("Broadcom sürücüsü derlendi", r[0] == 0 and "installed" in oku(m, "dkms status"))
+    m.calistir("apt-get -s --with-new-pkgs upgrade | grep -E '^(Inst|Remv) linux'; apt-cache policy linux-image-amd64 | head -4")
+    m.kapat()
+    m = Makine(taban, 3072)
+    giris(m, 50)
+    kontrol("Kapalı sürücü kararlı çekirdekle açılıyor", oku(m, "uname -r").startswith("6.12"))
+    kontrol("Sürücü yüklenebiliyor", m.calistir("modprobe wl")[0] == 0)
+    m.kapat()
+
+
 def onarim(taban):
     """Güncelle, sonra giriş ekranını boz: üçüncü açılışta kendi kendine önceki hale dönmeli."""
     m = Makine(taban, 2048)

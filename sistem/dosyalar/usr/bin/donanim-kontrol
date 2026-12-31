@@ -314,6 +314,33 @@ def pencere():
     DUR = {IYI: "emblem-ok-symbolic", DIKKAT: "dialog-warning-symbolic", KOTU: "dialog-error-symbolic", YOK: "list-remove-symbolic"}
     YAZI = {IYI: _("Çalışıyor"), DIKKAT: _("Dikkat"), KOTU: _("Çalışmıyor"), YOK: _("Yok ya da denenmedi")}
 
+    def wifi_duzelt(dugme, yazi):
+        """Kartın kilidini açar, sürücüsü yoksa indirir. İnternet için kablo ya da telefon gerekir."""
+        dugme.set_sensitive(False)
+        yazi.set_text(_("Çalışıyor… Bilgisayarı kapatma, 5-10 dakika sürebilir."))
+
+        def is_():
+            try:
+                s = subprocess.Popen(["pkexec", YARDIMCI, "wifi"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+                hazir = False
+                for x in s.stdout:
+                    hazir |= "Kart çalışıyor" in x
+                    if x.startswith(("dlstatus:", "pmstatus:")):
+                        try:
+                            GLib.idle_add(yazi.set_text, ("%{0}  " + (_("İndiriliyor") if x[0] == "d" else _("Kuruluyor"))).format(int(float(x.split(":")[2]))))
+                        except (ValueError, IndexError):
+                            pass
+                k = s.wait()
+            except OSError:
+                k, hazir = 1, False
+            m = (_("Wi-Fi açıldı. Paneldeki ağ simgesinden ağını seç.") if hazir else _("Kuruldu. Şimdi bilgisayarı yeniden başlat.")) if not k else {
+                126: _("İzin verilmedi, kurulmadı."), 127: _("İzin verilmedi, kurulmadı."),
+                2: _("USB'den açıkken sürücü kurulmaz. Önce Yalın'ı diske kur."),
+                5: _("Çekirdek ve sürücüler zaten en yeni, kart yine görünmüyor. “Raporu kopyala” ile bize gönder.")}.get(k, _("Kurulamadı. İnternete kabloyla ya da telefonun USB bağlantısıyla bağlan, yeniden dene."))
+            GLib.idle_add(yazi.set_text, m)
+            GLib.idle_add(dugme.set_sensitive, bool(k))
+        threading.Thread(target=is_, daemon=True).start()
+
     def satir(ad, simge, d, metin, ne):
         s = Gtk.Box(spacing=14)
         s.pack_start(Gtk.Image.new_from_icon_name(simge, Gtk.IconSize.DND), False, False, 0)
@@ -327,6 +354,12 @@ def pencere():
         if ne and d != IYI:
             b = Gtk.Label(label=ne, xalign=0, wrap=True, max_width_chars=62)
             b.get_style_context().add_class("dim-label")
+            y.add(b)
+        if simge == "network-wireless" and d != IYI:
+            b = Gtk.Label(xalign=0, wrap=True, max_width_chars=62)
+            w = Gtk.Button(label=_("Wi-Fi'yi düzelt"), halign=Gtk.Align.START, margin_top=4)
+            w.connect("clicked", wifi_duzelt, b)
+            y.add(w)
             y.add(b)
         s.pack_start(y, True, True, 0)
         i = Gtk.Image.new_from_icon_name(DUR[d], Gtk.IconSize.LARGE_TOOLBAR)

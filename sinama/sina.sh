@@ -91,7 +91,7 @@ sihirbaz; t tab tab tab; sleep 1; t up spc; sleep 4; g 07-disk; kur_bitir; kapat
 echo "== Diskten aç"
 (cd "$(dirname "$ISO")" && exec python3 -m http.server 8000 >/dev/null 2>&1) & SUNUCU=$!
 ac disk; sleep 60; g 12-giris; giris
-t ctrl-alt-t; sleep 4; y "sudo whoami"; t ret; sleep 2; y deneme1; t ret; sleep 2; y "systemctl --failed"; t ret; sleep 2; y "df -h /"; t ret; sleep 2
+t ctrl-alt-t; sleep 4; y "sudo whoami"; t ret; sleep 2; y deneme1; t ret; sleep 2; y "systemctl --failed"; t ret; sleep 2; y "df -h /"; t ret; sleep 2; y "uname -r"; t ret; sleep 1
 y "flatpak remotes"; t ret; sleep 4; g 14-sudo
 t meta_l-apostrophe; sleep 6; g 15-ayarlar; t alt-f4; sleep 2; t meta_l-k; sleep 9; g 16-yansit; t alt-f4; sleep 2
 t meta_l-l; sleep 6; t shift; sleep 3; t shift; sleep 2; g 16b-kilit; y deneme1; t ret; sleep 5

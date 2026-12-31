@@ -1,8 +1,5 @@
-Windows tarzı masaüstü: altta tek çubuk, solda yeni Başlat. Eski menü ya da rıhtım istersen Görünüm > İnce ayar > Masaüstü düzeni.
-Yalın Tarayıcı: sekmeler yanda, Yalın AI yan çubukta. Korumalı yayınlar için gereken modül kendiliğinden gelir. Yer imlerin ve parolaların istersen taşınır.
-Yalın AI artık sohbet ediyor. “Sohbeti kur” de: 3 GB iner, sonra internetsiz çalışır, yazdıkların bilgisayarından çıkmaz. 8 GB bellek önerilir.
-Yalın AI senden öğreniyor: “Çalışma modu deyince Writer'ı aç ve sesi kıs”, “Unutma, araba 3. katta”. Yol tarifi de verir.
-Yalın Geliştirici: PHP, MySQL, phpMyAdmin, WordPress, Laravel ve SQL Server tek pencerede. VS Code ve .NET tek düğmeyle.
-Kendini onarır: bir güncellemeden sonra bilgisayar iki kez açılamazsa üçüncüde önceki haline kendisi döner.
-Yazılım Merkezi baştan tasarlandı ve hızlandı. Yeni 3D göl manzarası (koyu modda gecesi), yeni renkli simgeler, masaüstünde Bilgisayarım, Dosyalarım, İnternet.
-Sistem daha akıcı: Yalın uygulamaları hazır bekler, sık kullandıkların belleğe önceden alınır.
+Yeni ISO: Yalın kurulur kurulmaz yeni görünümüyle açılır, güncelleme beklemez.
+Yeni bilgisayarlar: Linux 7.3 çekirdeği ve en yeni Wi-Fi, ekran kartı ve ses yazılımları ISO'nun içinde.
+Wi-Fi'yi düzelt düğmesi: Wi-Fi görünmüyorsa Donanım Kontrolü'nü aç. Kartın kilidini açar, uygun sürücüyü bulup kurar.
+Bilgisayarda tek sistem varsa açılışta menü çıkmaz. Gerekirse açılırken Esc'e bas.
+USB'den açıkken Güncelleme Yöneticisi artık uyarır: orada yapılan güncelleme kalıcı olmaz.
