@@ -108,7 +108,7 @@ class Sonuncu:
     """Aynı anda tek iş: sürerken gelenlerden yalnız sonuncusu bekler. Uygulamalar arasında hızlı gezince sorgular birikip belleği doldurmasın."""
 
     def __init__(self):
-        self.suruyor, self.bekleyen = False, None
+        self.suruyor, self.bekleyen, self.isci = False, None, ThreadPoolExecutor(1)
 
     def __call__(self, is_, bitince):
         if self.suruyor:
@@ -123,7 +123,7 @@ class Sonuncu:
                 self(*b)
             else:
                 bitince(s, h)
-        arkada(is_, bitti)
+        arkada(is_, bitti, self.isci)
 
 
 # --- Veri
@@ -174,6 +174,7 @@ class Flat:
             self.F = Flatpak
         except (ValueError, ImportError):
             pass
+        self.boylar, self.sorgu = {}, None  # İnecek boyutlar bir kez sorulur, hepsi tek bağlantıdan
 
     def kurulum(self):
         return self.F.Installation.new_system(None)
@@ -188,7 +189,10 @@ class Flat:
 
     def inecek(self, ref):
         """İnecek boyut. Uygulamanın ortamı henüz kurulu değilse o da sayılır."""
-        k, F = self.kurulum(), self.F
+        if ref in self.boylar:
+            return self.boylar[ref]
+        self.sorgu = self.sorgu or self.kurulum()
+        k, F = self.sorgu, self.F
         _s, top, _k = k.fetch_remote_size_sync("flathub", F.Ref.parse(ref), None)
         try:
             m = GLib.KeyFile()
@@ -198,6 +202,7 @@ class Flat:
                 top += k.fetch_remote_size_sync("flathub", F.Ref.parse(o), None)[1]
         except GLib.Error:
             pass
+        self.boylar[ref] = top
         return top
 
     def eskiler(self):
@@ -541,6 +546,7 @@ class Merkez(Gtk.ApplicationWindow):
     def kurulu_geldi(self, s, _hata):
         if s:
             self.debler, self.flatler = s
+        self.flat.boylar, self.flat.sorgu = {}, None  # Kurulu ortamlar değişmiş olabilir, inecek boyut yeniden hesaplansın
         ad = self.yigin.get_visible_child_name()
         if ad == "kurulu":
             self.kurulu_doldur()
