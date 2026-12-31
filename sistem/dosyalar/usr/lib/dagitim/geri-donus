@@ -38,4 +38,6 @@ fi
 echo "$SON" | head -n -2 | while read -r ad; do
     [ -n "$ad" ] && timeshift --delete --scripted --snapshot "$ad" >/dev/null 2>&1
 done
+# Yeni hali açılamazsa buraya dönülür (onarim)
+mkdir -p /var/lib/dagitim-onarim; rm -f /var/lib/dagitim-onarim/*; echo "$YENI" > /var/lib/dagitim-onarim/bekliyor
 echo "@anlik-tamam:$YENI"

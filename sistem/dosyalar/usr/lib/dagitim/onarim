@@ -1,0 +1,39 @@
+#!/bin/sh
+# Kendini onarma. Güncellemeden önce alınan nokta /var/lib/dagitim-onarim/bekliyor dosyasında durur.
+#   acilis: her açılışın başında sayar; giriş ekranı iki kez gelmediyse üçüncüde o noktaya döner
+#   tamam:  giriş ekranı 30 sn ayakta kalınca güncellemeyi sağlam sayar
+# Çekirdek hiç açılmazsa buraya gelinemez; o zaman açılış menüsündeki eski çekirdek kullanılır.
+export LC_ALL=C.UTF-8 HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin
+V=/var/lib/dagitim-onarim
+IZ=/timeshift/yalin-onarim  # Geri dönüş bu klasöre dokunmaz
+de() { echo "$1"; plymouth display-message --text="$1" 2>/dev/null || true; }
+case "${1:-}" in
+    acilis)
+        [ ! -e "$IZ" ] || { cp "$IZ" /run/yalin-onarildi; chmod 644 /run/yalin-onarildi; rm -f "$IZ"; }
+        [ -s $V/bekliyor ] || exit 0
+        N=$(($(cat $V/sayac 2>/dev/null || echo 0) + 1))
+        echo $N > $V/sayac; sync
+        [ $N -ge 3 ] || { echo "Güncellemeden sonraki $N. açılış"; exit 0; }
+        NOKTA=$(cat $V/bekliyor)
+        # Bir kez denenir: olmazsa sonraki açılışlar yine denenip döngüye girmesin
+        mv $V/bekliyor $V/denendi; sync
+        [ -e "/timeshift/snapshots/$NOKTA/info.json" ] || { echo "Geri dönüş noktası yok"; exit 0; }
+        KOK=$(findmnt -nvo SOURCE /)
+        de "Güncellemeden sonra açılamadı, önceki hale dönülüyor. Kapatma…"
+        date +%F > "$IZ"; sync
+        timeshift --restore --scripted --yes --snapshot "$NOKTA" --target-device "$KOK" --skip-grub
+        # Olağan durumda Timeshift bilgisayarı kendisi yeniden başlatır, buraya gelinmez
+        sleep 20
+        rm -f "$IZ"; de "Geri dönülemedi, açılış sürüyor" ;;
+    tamam)
+        [ -s $V/bekliyor ] || exit 0
+        ES= N=0
+        for _i in $(seq 240); do
+            sleep 5
+            S=$(loginctl show-seat seat0 -p ActiveSession --value 2>/dev/null)
+            if [ -n "$S" ] && [ "$S" = "$ES" ] && systemctl -q is-active display-manager.service; then N=$((N + 1)); else N=0; fi
+            ES=$S
+            if [ $N -ge 6 ]; then rm -f $V/bekliyor $V/sayac; echo "Güncelleme sağlam"; exit 0; fi
+        done ;;
+    *) exit 2 ;;
+esac

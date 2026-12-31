@@ -1,0 +1,14 @@
+[Unit]
+Description=Güncellemeden sonra açılamıyorsa önceki hale dön
+DefaultDependencies=no
+After=local-fs.target systemd-tmpfiles-setup.service plymouth-start.service
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=!/run/live/medium
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/lib/dagitim/onarim acilis
+TimeoutStartSec=infinity
+[Install]
+WantedBy=sysinit.target

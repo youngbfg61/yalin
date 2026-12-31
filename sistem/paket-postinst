@@ -33,6 +33,7 @@ if [ -d /run/systemd/system ]; then
 fi
 # Bellek ayarları yeniden başlatmadan da geçerli olsun
 if [ -d /run/systemd/system ]; then sysctl -q -p /etc/sysctl.d/90-dagitim.conf || true; systemd-tmpfiles --create /usr/lib/tmpfiles.d/dagitim.conf 2>/dev/null || true; fi
+if [ -z "${2:-}" ] || dpkg --compare-versions "$2" lt 2.0; then systemctl enable dagitim-onarim.service dagitim-onarim-tamam.service 2>/dev/null || true; fi
 # Sohbet kapısı: her kullanıcıda ilk istekte açılır
 if command -v systemctl >/dev/null; then systemctl --global enable yalin-sohbet.socket >/dev/null 2>&1 || true; fi
 # Uygulama menüsü ve dosya türleri

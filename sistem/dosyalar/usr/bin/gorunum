@@ -775,5 +775,8 @@ if __name__ == "__main__":
         # Girişte çalışır: yeni takılan ekranlara da duvar kağıdını verir
         yeni_gorunum()
         duvar_uygula(*secili_duvar())
+        if os.path.exists("/run/yalin-onarildi"):  # Güncelleme bilgisayarı açtırmadı, onarim geri aldı
+            subprocess.Popen(["notify-send", "-u", "critical", "-i", "system-software-update", _("Bilgisayarın kendini onardı"),
+                              _("Son güncellemeden sonra açılamadı, güncellemeden önceki haline döndü. Dosyaların yerinde. Güncellemeyi birkaç gün sonra yeniden dene.")])
     else:
         sys.exit(arayuz())

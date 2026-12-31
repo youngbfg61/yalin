@@ -552,6 +552,60 @@ def guncelle(taban):
     m.kapat()
 
 
+def onarim(taban):
+    """Güncelle, sonra giriş ekranını boz: üçüncü açılışta kendi kendine önceki hale dönmeli."""
+    m = Makine(taban, 2048)
+    giris(m, 90)
+    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; "
+               "python3 -c \"import urllib.request as u;open('/usr/share/keyrings/dagitim.gpg','wb').write(u.urlopen('http://10.0.2.2:8000/anahtar.gpg').read())\"")
+    # Önce yeni sürüm, sonra yeni yardımcıyla bir güncelleme daha (nokta 2.0'ı tutar)
+    m.calistir("systemd-run --unit=yk --wait sh -c '/usr/lib/dagitim/guncelle-yardimci denetle; /usr/lib/dagitim/guncelle-yardimci yukle' >/tmp/yk.log 2>&1 &", sure=20)
+    for _i in range(60):
+        time.sleep(20)
+        if oku(m, "systemctl is-active yk") != "active":
+            break
+    kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
+    m.calistir("systemd-run --unit=an /usr/lib/dagitim/geri-donus", sure=20)
+    for _i in range(60):
+        time.sleep(15)
+        if oku(m, "systemctl is-active an") != "active":
+            break
+    kontrol("Nokta işaretlendi", oku(m, "cat /var/lib/dagitim-onarim/bekliyor").startswith("20"))
+    m.calistir("echo iyi > /etc/onarim-deneme; echo benim > /home/genc/yeni.txt; sync")
+    m.kapat()
+    m = Makine(taban, 2048)  # Sağlam açılış işareti kaldırır
+    giris(m, 90)
+    kontrol("Sağlam açılış onaylandı", oku(m, "ls /var/lib/dagitim-onarim") == "")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.calistir("rm -f /etc/onarim-deneme; systemd-run --unit=an2 /usr/lib/dagitim/geri-donus", sure=20)
+    for _i in range(60):
+        time.sleep(10)
+        if oku(m, "systemctl is-active an2") != "active":
+            break
+    m.calistir("cat /var/lib/dagitim-onarim/bekliyor; echo bozuk > /etc/onarim-deneme; mv /usr/bin/Xorg /usr/bin/Xorg.yok; mv /usr/lib/xorg/Xorg /usr/lib/xorg/Xorg.yok; sync")
+    m.kapat()
+    for i in (1, 2):
+        m = Makine(taban, 2048)
+        time.sleep(100)
+        m.resim(f"o{i}-bozuk")
+        kontrol(f"Bozuk açılış {i} sayıldı", oku(m, "cat /var/lib/dagitim-onarim/sayac") == str(i))
+        m.kapat()
+    m = Makine(taban, 2048)
+    for i in range(14):
+        time.sleep(30)
+        if i < 6 or i % 3 == 0:
+            m.resim(f"o3-donuyor{i:02}")
+    m.a = None
+    m.kapat()
+    m = Makine(taban, 2048)
+    giris(m, 60)
+    m.resim("o4-onarildi")
+    kontrol("Kendini onardı", oku(m, "ls /etc/onarim-deneme /usr/bin/Xorg.yok 2>/dev/null") == "" and oku(m, "test -x /usr/bin/Xorg && echo var") == "var")
+    kontrol("Onarımda kişisel dosya duruyor", oku(m, "cat /home/genc/yeni.txt") == "benim")
+    m.calistir("ls -la /timeshift /run/yalin-onarildi /var/lib/dagitim-onarim; journalctl -b -u dagitim-onarim --no-pager | tail; tail -5 /var/log/timeshift/*restore* | tail -30")
+    m.kapat()
+
+
 def main():
     ad, taban = sys.argv[1:3]
     ham = "/mnt/disk.raw"

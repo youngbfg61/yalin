@@ -549,5 +549,7 @@
  "Boş başla": "Start fresh",
  "Getir": "Bring them",
  "Yer imlerin Yalın Tarayıcı'yı açınca gelecek.": "Your bookmarks will appear when you open Yalın Browser.",
- "Yer imlerin Belgeler klasöründeki “Yer imleri.html” dosyasında. Tarayıcıda Ctrl+Shift+O'ya bas, İçe Aktar ve Yedekle > HTML'den yer imlerini içe aktar de.": "Your bookmarks are in “Yer imleri.html” in Documents. In the browser press Ctrl+Shift+O, then Import and Backup > Import Bookmarks from HTML."
+ "Yer imlerin Belgeler klasöründeki “Yer imleri.html” dosyasında. Tarayıcıda Ctrl+Shift+O'ya bas, İçe Aktar ve Yedekle > HTML'den yer imlerini içe aktar de.": "Your bookmarks are in “Yer imleri.html” in Documents. In the browser press Ctrl+Shift+O, then Import and Backup > Import Bookmarks from HTML.",
+ "Bilgisayarın kendini onardı": "Your computer repaired itself",
+ "Son güncellemeden sonra açılamadı, güncellemeden önceki haline döndü. Dosyaların yerinde. Güncellemeyi birkaç gün sonra yeniden dene.": "It could not start after the last update, so it went back to how it was before. Your files are safe. Try the update again in a few days."
 }
