@@ -1,0 +1,22 @@
+name: Intel Wi-Fi yazılımını denetle
+on:
+  push:
+    branches: ['surum-*']
+    paths: ['.github/workflows/iwl.yml']
+permissions:
+  contents: read
+jobs:
+  iwl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          curl -sSfL --retry 4 -o y.iso https://github.com/youngbfg61/yalin/releases/download/v2.1/yalin-2.1-amd64.iso
+          mkdir m r; sudo mount -o loop,ro y.iso m; find m -name '*.squashfs' | head; sudo mount -o loop,ro "$(find m -name '*.squashfs' | head -1)" r
+          k=$(ls r/lib/modules); echo "K=$k"; find r/lib/modules/$k -name 'iwl*' -o -name 'mac80211.ko*' -o -name 'cfg80211.ko*' | sort
+          echo "@@ dosyalar"; ls -la r/lib/firmware/ r/lib/firmware/intel/iwlwifi 2>/dev/null | grep -E "so-a0-gf|ty-a0-gf|regulatory" 
+          echo "@@ istenen"; sudo apt-get install -y -qq zstd xz-utils kmod >/dev/null 2>&1
+          for m in iwlwifi iwlmvm iwlmld; do echo "== $m"; modinfo -b "$PWD/r" -k "$k" $m | grep -E "^(filename|depends|parm|firmware:.*so-a0-gf|alias:.*51F1)" ; done
+          echo "@@ modprobe"; sudo grep -rniE "iwl|cfg80211|blacklist|wifi" r/etc/modprobe.d r/usr/lib/modprobe.d r/etc/modules* | head -20
+          sudo grep -rn "CONFIG_IWL" r/boot/config-$k
+          strings -a r/usr/lib/firmware/iwlwifi-so-a0-gf-a0-89.ucode 2>/dev/null | head -3
