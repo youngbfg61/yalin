@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: |
           curl -sSf https://youngbfg61.github.io/yalin/ > /tmp/s.html; grep -o 'const DEPO = [^;]*' /tmp/s.html; grep -c "Yalın Geliştirici" /tmp/s.html
+          e=$(grep -oP 'ETIKET = "\K[^"]+' /tmp/s.html); i=$(grep -oP ' ISO = "\K[^"]+' /tmp/s.html); mkdir /tmp/iso; (cd /tmp/iso; for f in "$i" "$i.sha256"; do curl -sSfLO --retry 4 "https://github.com/youngbfg61/yalin/releases/download/$e/$f"; done; sha256sum -c ./*.sha256; ls -la; file "$i")
           for i in orman d-orman orman-koyu; do curl -sSf https://youngbfg61.github.io/yalin/img/$i.webp | cmp - site/img/$i.webp && echo "resim $i güncel"; done
           docker run --rm -v "$PWD:/k:ro" debian:trixie bash -c '
             set -e; export DEBIAN_FRONTEND=noninteractive; . /k/ayarlar.conf
