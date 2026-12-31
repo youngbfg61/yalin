@@ -52,5 +52,6 @@ print(g.sql_durum()); b = time.time()
 g.sql_kur(lambda s: None); print("kuruldu", int(time.time() - b)); print("@@TAMAM SQL Server" if g.sql_bekle() else "@@KALDI SQL Server", g.sql_durum(), int(time.time() - b))
 print(g.podman("logs", "--tail", "5", "yalin-sql").stdout[-600:])
 P
+mkdir -p /etc/containers; printf '[containers]\ncgroups="disabled"\n[engine]\ncgroup_manager="cgroupfs"\n' > /etc/containers/containers.conf
 mount -t tmpfs tmpfs /var/lib/containers 2>/dev/null; python3 /tmp/s.py || H=1; podman stats --no-stream 2>/dev/null; podman images
 exit $H

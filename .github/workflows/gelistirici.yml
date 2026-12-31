@@ -2,7 +2,7 @@ name: Geliştirici araçlarını dene
 on:
   workflow_dispatch:
   push:
-    branches: ['surum-*']
+    branches: ['surum-*', 'dene-*']
     paths: ['sistem/dosyalar/usr/share/dagitim/gelistirici.py', 'sinama/gelistirici.sh', '.github/workflows/gelistirici.yml']
 permissions:
   contents: read

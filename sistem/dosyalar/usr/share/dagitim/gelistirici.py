@@ -284,7 +284,7 @@ def sql_kur(satir):
             satir(son[:90])
     if s.wait():
         raise OSError(son)
-    r = podman("run", "-d", "--name", "yalin-sql", "--memory", "3g", "-e", "ACCEPT_EULA=Y", "-e", "MSSQL_PID=Developer", "-e", "MSSQL_SA_PASSWORD", "-p", f"127.0.0.1:{SQL}:1433", "-v", "yalin-sql:/var/opt/mssql", IMAJ,
+    r = podman("run", "-d", "--name", "yalin-sql", "-e", "MSSQL_MEMORY_LIMIT_MB=2048", "-e", "ACCEPT_EULA=Y", "-e", "MSSQL_PID=Developer", "-e", "MSSQL_SA_PASSWORD", "-p", f"127.0.0.1:{SQL}:1433", "-v", "yalin-sql:/var/opt/mssql", IMAJ,
                sure=180, env={**os.environ, "MSSQL_SA_PASSWORD": parola("sqlserver")})
     if r.returncode:
         podman("rm", "-f", "yalin-sql")
