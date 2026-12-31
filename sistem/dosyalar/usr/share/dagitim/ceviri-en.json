@@ -492,8 +492,6 @@
  "Rıhtım gizlensin": "Hide the dock",
  "Akıcı pencereler (ekran kartıyla)": "Smooth windows (uses the graphics card)",
  "Rıhtım (altta) ve üst çubuk": "Dock (bottom) and top bar",
- "Klasik panel": "Classic panel",
- "Küçük ekranda pencere üstüne gelince": "On small screens, when a window covers it",
  "Müziğin yanında": "Your music, always with you",
  "Fotoğraflarını düzenle": "Edit your photos",
  "Oyun kütüphanen burada": "Your game library is here",
@@ -540,5 +538,7 @@
  "Sağa al": "Move right",
  "Yalın 1.7 için en az 4 GB önerilir.": "At least 4 GB is recommended for Yalın 1.7.",
  "Diskler": "Disks",
- "Disk Kullanımı": "Disk Usage"
+ "Disk Kullanımı": "Disk Usage",
+ "Altta tek çubuk, yeni Başlat": "One bar at the bottom, new Start",
+ "Altta tek çubuk, eski menü": "One bar at the bottom, old menu"
 }

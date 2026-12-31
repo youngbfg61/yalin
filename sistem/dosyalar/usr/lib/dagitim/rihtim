@@ -229,7 +229,7 @@ class Rihtim(Gtk.Window):
         self.move(g.x, g.y + g.height - self.H - self.panel)
         for o in self.ogeler:
             o.resim = None
-        ayir = self.gizle == "asla" or self.gizle == "oto" and g.height >= 900
+        ayir = self.gizle == "asla"
         self.ayrilan = ayir
         w = self.get_window()
         if w:

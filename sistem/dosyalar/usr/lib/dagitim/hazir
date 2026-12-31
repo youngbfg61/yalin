@@ -219,7 +219,7 @@ if __name__ == "__main__":
     def rihtim_gerek():
         try:
             with open(DUZEN, encoding="utf-8") as f:
-                return f.read().strip() != "klasik"
+                return f.read().strip() == "rihtim"
         except OSError:
             return False
     COCUK["/usr/lib/dagitim/rihtim"] = [0, 0.0, 0]
