@@ -1,6 +1,8 @@
 # Yalın
 
-Debian 13 üzerine kurulu, sade masaüstü dağıtımı. JeOS mantığı: önerilen ek paketler kurulmaz, listede ne varsa o ve bağımlılıkları gelir.
+Ubuntu 26.04 LTS (Minimal) üzerine kurulu, sade masaüstü dağıtımı. Ubuntu'nun genel çekirdeği, tam `linux-firmware` ve ağ ayarları olduğu gibi kullanılır; masaüstü ve uygulamalar Yalın'ındır. Snap yoktur. JeOS mantığı: önerilen ek paketler kurulmaz, listede ne varsa o ve bağımlılıkları gelir.
+
+> **Dal:** Bu, Ubuntu tabanlı 3.x dalıdır (`ubuntu-26.04`). Debian 13 tabanlı 2.x `main` dalında durur. Ayrıntı: [TABAN.md](TABAN.md)
 
 ## İndir
 
@@ -13,10 +15,10 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 ## İçindekiler
 
 - **Masaüstü:** Xfce üzerinde Windows tarzı alt çubuk ve kendi Başlat ekranı (istersen rıhtım ya da klasik menü), kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), 20 özgün duvar kağıdı
-- **Uygulamalar:** Yalın Tarayıcı (Firefox motoru, dikey sekmeler, kendi yeni sekme sayfası), LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Debian ve Flathub), uçbirim
+- **Uygulamalar:** Yalın Tarayıcı (Firefox motoru, dikey sekmeler, kendi yeni sekme sayfası), LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Ubuntu ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
 - **Yalın AI:** Türkçe yaz ya da Win+Y'ye basıp söyle. Uygulama açar, ayar değiştirir, ses, internet ve yavaşlık sorununa bakar, hatırlatır, nasıl yapılacağını anlatır. Komutları kurallarla tanır. İstersen “sohbeti kur” dersin: 3 GB'lık Gemma 4 E2B modeli iner ve soru yanıtlar, metin yazar. Model bilgisayarın içinde llama.cpp ile çalışır, yazdıkların dışarı çıkmaz, 4-5 GB bellek kullanır, yanlış söyleyebilir. “Çalışma modu deyince Writer'ı aç” gibi yeni komutlar öğrenir, öğrendikleri `~/.local/share/yalin-ai/hafiza.json` dosyasında kalır. Yol tarifi ve web araması tarayıcıda açılır
-- **Yalın Geliştirici:** Apache, PHP, MariaDB, phpMyAdmin ve SQL Server 2022 (Linux sürümü) tek pencerede; boş PHP, WordPress ve Laravel projesi açar. Sunucular senin hesabında ve sadece bu bilgisayara açık çalışır. VS Code ve .NET, Microsoft'un deposundan kurulur
+- **Yalın Geliştirici:** Apache, PHP, MariaDB, phpMyAdmin ve SQL Server 2022 (Linux sürümü) tek pencerede; boş PHP, WordPress ve Laravel projesi açar. Sunucular senin hesabında ve sadece bu bilgisayara açık çalışır. .NET Ubuntu deposundan, VS Code Microsoft'un deposundan kurulur
 - **Windows'tan Taşın:** aynı bilgisayardaki Windows'tan belge, fotoğraf ve yer imi alır, Windows'a yazmaz
 - **Telefonunu Bağla:** karekodla dosya gönderip alma, telefonu fare ve sunum kumandası yapma (aynı Wi-Fi, Android ve iPhone)
 - **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Yazılım Merkezi, Donanım Kontrolü, Yalın Hakkında, Paket Kurucu (`.deb`)
@@ -38,13 +40,13 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 
 3. Depoda Actions > ISO üret > Run workflow. Bitince sayfanın altındaki `iso` dosyasını indir.
 
-### Debian 13 makinede
+### Ubuntu 26.04 makinede
     sudo ./derle.sh
 
 20 GB boş alan gerekir. Sonuç `cikti/` klasörüne yazılır.
 
 ### Docker olan herhangi bir Linux'ta
-    docker run --rm --privileged -v "$PWD:/is" -w /is debian:trixie bash ./derle.sh
+    docker run --rm --privileged -v "$PWD:/is" -w /is ubuntu:26.04 bash ./derle.sh
 
 ## Yeni sürüm yayınlamak
 
@@ -59,7 +61,7 @@ Kullanıcılar ISO'yu yeniden indirmez. Sana ait her şey `KOD-temel` adlı tek 
 Gizli anahtarı yedekle, kimseyle paylaşma, bu depoya koyma. Kaybolursa kurulu sistemlere yeni sürüm gönderilemez. Projeyi kendi adına çoğaltıyorsan `sistem/anahtar/depo.gpg` dosyasını sil, `./anahtar-yap.sh` ile kendi anahtarını üret ve `ayarlar.conf` içindeki adresleri değiştir.
 
 ### Web sitesi ve güncelleme deposu
-Actions > **Yayınla** > Run workflow. Site https://youngbfg61.github.io/yalin adresinde, depo altındaki `/depo` klasöründe açılır. İndirme düğmesi son sürüme, asıl sürüm yoksa deneme sürümüne gider.
+Actions > **Yayınla** > Run workflow. Site https://youngbfg61.github.io/yalin adresinde, 3.x deposu altındaki `/ubuntu`, Debian tabanlı 2.x deposu `/depo` klasöründe açılır. İkisi hiç karışmaz. İndirme düğmesi son sürüme, asıl sürüm yoksa deneme sürümüne gider.
 
 ### Her sürümde
 Yeni ISO gerekmez.
@@ -70,7 +72,7 @@ Yeni ISO gerekmez.
 
 Sonuç: kurulu sistemlerde "yeni sürüm çıktı" bildirimi görünür, Releases sayfasında notlar yayınlanır, sitedeki indirme düğmesi ISO'su olan en yeni sürümde kalır.
 
-Yeni ISO sadece ilk kurulum değişecekse gerekir (yeni Debian ara sürümü, sihirbaz, yeni donanım). O zaman Actions > ISO üret, bitince Yayınla'da ISO kutusunu işaretle.
+Yeni ISO sadece ilk kurulum değişecekse gerekir (yeni Ubuntu ara sürümü, sihirbaz, yeni donanım). O zaman Actions > ISO üret, bitince Yayınla'da ISO kutusunu işaretle.
 
 Kurulu sistemde kullanıcının kendi seçtiği ayarlar değiştirilmez. Yeni bir varsayılan (yazı tipi, duvar kağıdı) `gorunum` içindeki `yeni_gorunum` ile bir kez ve sadece eski varsayılan duruyorsa uygulanır.
 
@@ -78,10 +80,10 @@ Kurulu sistemde kullanıcının kendi seçtiği ayarlar değiştirilmez. Yeni bi
 
 ## Güncelleme ve destek süresi
 
-- Güvenlik güncellemeleri (Debian güvenlik deposu) her gün kendiliğinden kurulur. Yeni çekirdek yeniden başlatınca devreye girer.
+- Güvenlik güncellemeleri (Ubuntu güvenlik deposu ve tarayıcı motoru için Mozilla deposu) her gün kendiliğinden kurulur. Yeni çekirdek yeniden başlatınca devreye girer.
 - Diğerleri Güncelleme Yöneticisi'nden ya da `sudo apt update && sudo apt full-upgrade` ile kurulur.
-- Debian 13 desteği 9 Ağustos 2028'e, LTS desteği 30 Haziran 2030'a kadar sürer.
-- Debian 14'e geçiş otomatik değildir. Zamanı gelince ayrıca hazırlanıp denenmelidir.
+- Ubuntu 26.04 LTS'in standart desteği 5 yıldır (2031 baharına kadar). Bu süre `main` ve `restricted` depolarını kapsar: çekirdek, donanım yazılımları, ağ, LibreOffice. Xfce gibi `universe` paketlerine güvenlik düzeltmesini topluluk yapar, Canonical'ın garantili desteği için Ubuntu Pro gerekir.
+- 2.x'ten 3.x'e güncellemeyle geçilmez, yeni kurulum gerekir.
 
 ## USB'ye yazmak
 
@@ -97,11 +99,11 @@ Bilgisayarı USB'den başlat (çoğunda F12, F9 ya da Esc). UEFI, Secure Boot ve
 | güvenli görüntü | Ekran siyah kalırsa bunu dene |
 | USB belleği denetle | Yazma hatası var mı bakar |
 
-**"Diski sil" seçeneği o diskteki her şeyi siler. Önce yedek al.** Canlı oturumun parolası gerekirse: `live`
+**"Diski sil" seçeneği o diskteki her şeyi siler. Önce yedek al.** Canlı oturumda parola yoktur, sorulursa boş bırak.
 
 ## Önce sanal makinede denemek
 
-VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem bölümünde **EFI'yi etkinleştir**. ISO'yu tak ve başlat.
+VirtualBox'ta yeni makine: Ubuntu 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem bölümünde **EFI'yi etkinleştir**. ISO'yu tak ve başlat.
 
 ## Değiştirmek
 
@@ -113,7 +115,7 @@ VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 | USB açılış menüsü | `sistem/acilis-menusu.cfg` |
 | Tema renkleri | `sistem/tema/renkler.py` |
 | Duvar kağıtları | `sistem/tema/duvar.py`, 3D göl manzarası `gorsel/duvar/gol.py` (Blender) |
-| Kurulum sihirbazı | `sistem/kancalar/5040-kurulum.hook.chroot` |
+| Kurulum sihirbazı | `sistem/iso-dosyalari/etc/calamares/`, `sistem/iso-dosyalari/usr/lib/yalin-kurulum/` |
 | Panel ve tema | `sistem/dosyalar/etc/skel/.config/` |
 | Güncelleme yöneticisi | `sistem/dosyalar/usr/bin/guncelleme-yoneticisi` |
 | ISO üretimi | `derle.sh`, `sistem/acilis-yap.sh` |
@@ -141,14 +143,15 @@ VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 - Güvenlik duvarı açık gelir: dışarıdan gelen bağlantılar kapalıdır (yazıcı bulma ve ekran yansıtma hariç).
 - "Konumdan bul" ve "Her girişte konumuma göre ayarla" geoip.kde.org hizmetine bağlanır. İkincisi kapalı gelir.
 
-- Bilgisayarın BIOS/UEFI listesinde sistem "debian" adıyla görünür. Debian'ın imzalı açılış yükleyicisi bu adı arar, değiştirmek açılışı bozar. Yalın'ın kendi menüsünde ad doğru görünür.
-- NVIDIA'nın kapalı sürücüsü ISO'da yoktur, "Güç ve Ekran Kartı" uygulamasından kurulur. Secure Boot açıkken çalışmaz. Çok yeni NVIDIA kartları Debian 13 deposundaki sürücüyle çalışmayabilir.
+- Bilgisayarın BIOS/UEFI listesinde sistem "ubuntu" adıyla görünür. Ubuntu'nun imzalı açılış yükleyicisi bu adı arar, değiştirmek açılışı bozar. Yalın'ın kendi menüsünde ad doğru görünür.
+- NVIDIA'nın kapalı sürücüsü ISO'da yoktur, "Güç ve Ekran Kartı" uygulamasından kurulur. Ubuntu'nun imzalı hazır modülü kullanılır, bu yüzden Secure Boot'u kapatmak gerekmez.
+- Yalın Tarayıcı'nın motoru (`firefox-esr`) Mozilla'nın resmi deposundan gelir, çünkü Ubuntu'nun `firefox` paketi Snap kurar.
 - Kurulum sırasında konumu bulmak için KDE'nin geoip.kde.org hizmetine bir kez bağlanılır. İnternet yoksa İstanbul seçilir.
 - Güncelleme Yöneticisi kurmadan önce geri dönüş noktası alır (kapatılabilir) ve son ikisini saklar. Kişisel dosyaları kapsamaz, yedek yerine geçmez. Kendiliğinden gelen güvenlik güncellemelerinde alınmaz.
 - **Windows'un yanına kurmadan önce** önemli dosyalarını yedekle. Windows'ta Hızlı Başlatma'yı kapatıp bilgisayarı tamamen kapat. BitLocker açıksa kurtarma anahtarını sakla ve korumayı kapat, yoksa bölüm küçültülemez. Bu yol sanal makinede Windows'a benzeyen bir diskle denendi, gerçek Windows ile henüz denenmedi.
 - Hile koruması olan oyunlar, yeni Microsoft Office ve Adobe sürümleri ile sürücü kuran Windows programları çoğunlukla çalışmaz.
 - Sadece 64-bit Intel/AMD bilgisayarlar içindir.
-- Dağıtmadan önce Debian'ın marka kurallarına ve paket lisanslarına bak. Bu sistem resmi bir Debian ürünü değildir.
+- Dağıtmadan önce Canonical'ın marka kurallarına ve paket lisanslarına bak. Yalın resmi bir Ubuntu ürünü değildir ve Canonical ile bağı yoktur.
 
 ## Lisans
 

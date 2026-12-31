@@ -90,7 +90,7 @@ def yazi(metin, olcek=1.0, kalin=False, soluk=False, **k):
     return e
 
 
-def arkada(is_, bitince):
+def arkada(is_, bitince, havuz=None):
     """is_() ayrı parçacıkta çalışır, sonucu ana döngüde bitince(sonuç, hata) alır."""
     def calis():
         try:
@@ -98,7 +98,32 @@ def arkada(is_, bitince):
         except Exception as x:
             s, h = None, x
         GLib.idle_add(lambda: bitince(s, h) and False)
-    threading.Thread(target=calis, daemon=True).start()
+    if havuz:
+        havuz.submit(calis)
+    else:
+        threading.Thread(target=calis, daemon=True).start()
+
+
+class Sonuncu:
+    """Aynı anda tek iş: sürerken gelenlerden yalnız sonuncusu bekler. Uygulamalar arasında hızlı gezince sorgular birikip belleği doldurmasın."""
+
+    def __init__(self):
+        self.suruyor, self.bekleyen = False, None
+
+    def __call__(self, is_, bitince):
+        if self.suruyor:
+            self.bekleyen = (is_, bitince)
+            return
+        self.suruyor = True
+
+        def bitti(s, h):
+            self.suruyor = False
+            b, self.bekleyen = self.bekleyen, None
+            if b:
+                self(*b)
+            else:
+                bitince(s, h)
+        arkada(is_, bitti)
 
 
 # --- Veri
@@ -342,6 +367,7 @@ class Merkez(Gtk.ApplicationWindow):
         self.kat, self.flat = Katalog(), Flat()
         self.debler, self.flatler, self.simgeler = {}, {}, {}
         self.indirici, self.ones = ThreadPoolExecutor(6), 0
+        self.bilgi_al = Sonuncu()
         self.kuyruk, self.bekleyen, self.suren, self.iptal = queue.Queue(), {}, None, None
         self.acik, self.gecmis, self.eski_liste, self.arama_z, self.gizli = None, "kesfet", [], 0, False
 
@@ -881,6 +907,8 @@ class Merkez(Gtk.ApplicationWindow):
 
     def goruntu(self, serit, kay, url):
         def is_():
+            if r.get_parent() is None:  # Bu arada başka uygulamaya geçildi
+                raise OSError(url)
             y = indir(url)
             pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(y, 1000, 320, True)
             return pb
@@ -896,7 +924,7 @@ class Merkez(Gtk.ApplicationWindow):
                     kay.destroy()
             else:
                 r.set_from_pixbuf(pb)
-        arkada(is_, geldi)
+        arkada(is_, geldi, self.indirici)
 
     def flat_adi(self, u):
         return u["flat"].split("/")[1] if u["flat"] else ""
@@ -945,7 +973,7 @@ class Merkez(Gtk.ApplicationWindow):
                 _("Sürüm {0}").format(v) if v else "", _("{0} indirilecek").format(b) if b and not kurulu else "",
                 (_("Sistemle uyumlu, az yer kaplar") if kay == "deb" else _("En yeni sürüm, ilk kurulumda ortak dosyalar da iner")) if len(self.kaynaklar) > 1 else ""))))
         self.kaynak_yazi.set_text("")
-        arkada(bak, yazdir)
+        self.bilgi_al(bak, yazdir)
 
     def kaldir_dugmesi(self, ad, kay, hedef):
         d = Gtk.Button(label=_("Kaldır"))
