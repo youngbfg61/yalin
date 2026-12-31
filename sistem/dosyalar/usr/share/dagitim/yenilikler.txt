@@ -1,5 +1,2 @@
-Yeni ISO: Yalın kurulur kurulmaz yeni görünümüyle açılır, güncelleme beklemez.
-Yeni bilgisayarlar: Linux 7.3 çekirdeği ve en yeni Wi-Fi, ekran kartı ve ses yazılımları ISO'nun içinde.
-Wi-Fi'yi düzelt düğmesi: Wi-Fi görünmüyorsa Donanım Kontrolü'nü aç. Kartın kilidini açar, uygun sürücüyü bulup kurar.
-Bilgisayarda tek sistem varsa açılışta menü çıkmaz. Gerekirse açılırken Esc'e bas.
-USB'den açıkken Güncelleme Yöneticisi artık uyarır: orada yapılan güncelleme kalıcı olmaz.
+Takılı kalan Intel Wi-Fi kartını Yalın açılışta kendisi uyandırmayı dener, senin bir şey yapman gerekmez.
+Kart yine uyanmazsa Donanım Kontrolü nedenini gösterir. Wi-Fi'yi düzelt düğmesi artık USB'den açıkken ve internetsiz de çalışır.

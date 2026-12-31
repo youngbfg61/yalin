@@ -345,6 +345,8 @@
  "Modeme yaklaş, bir dakika sonra yeniden dene.": "Move closer to the router and try again in a minute.",
  "Kart var ama çalışmıyor: {0}": "Card found but not working: {0}",
  "Kablo ya da telefonla internete bağlanıp sistemi güncelle, sonra yeniden başlat.": "Get online by cable or phone, update the system, then restart.",
+ "Kart var ama uyanmıyor: {0}": "The card is there but won't wake up: {0}",
+ "Yalın kartı uyandırmayı denedi, olmadı. Windows varsa oradan tam kapat, şarjı 2 dakika çek, yeniden aç. Olmazsa bu ekranın fotoğrafını bize gönder:": "Yalın tried to wake the card and couldn't. If you have Windows, shut down fully from there, unplug the charger for 2 minutes and start again. If that fails, send us a photo of this screen:",
  "Wi-Fi kartı bulunamadı": "No Wi-Fi card found",
  "USB Wi-Fi takılıysa çıkarıp yeniden tak. Masaüstü bilgisayarlarda olmaması normal.": "If it's a USB adapter, plug it in again. Desktops often don't have one.",
  "Sistemi güncelleyip yeniden başlat.": "Update the system and restart.",

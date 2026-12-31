@@ -94,6 +94,8 @@ def wifi(d):
             DIKKAT, _("Kart çalışıyor ama ağ bulamadı ({0})").format(ad), _("Modeme yaklaş, bir dakika sonra yeniden dene."))
     olu = [x for x in pci("0280") if not x[2] or not kart]
     if olu:
+        if os.path.exists("/run/yalin-wifi.txt"):
+            return KOTU, _("Kart var ama uyanmıyor: {0}").format(olu[0][1]), _("Yalın kartı uyandırmayı denedi, olmadı. Windows varsa oradan tam kapat, şarjı 2 dakika çek, yeniden aç. Olmazsa bu ekranın fotoğrafını bize gönder:") + "\n\n" + open("/run/yalin-wifi.txt", errors="replace").read().strip()
         return KOTU, _("Kart var ama çalışmıyor: {0}").format(olu[0][1]), eksik(d) or _("Kablo ya da telefonla internete bağlanıp sistemi güncelle, sonra yeniden başlat.")
     return YOK, _("Wi-Fi kartı bulunamadı"), _("USB Wi-Fi takılıysa çıkarıp yeniden tak. Masaüstü bilgisayarlarda olmaması normal.")
 
