@@ -717,6 +717,10 @@ def niyet_bul(ham):
     m = re.fullmatch(r"(.+?)(?:'|\s)?(?:yi|yu|i|u|a|e|ya|ye)?(?: (?:sitesini|sitesi))? (?:ac|agac|sac|gir|acar misin|acsana)", s)
     if m and m[1].strip() in SITE and not uygulama_bul(m[1].strip()):
         return "site", lambda: site_ac(m[1].strip())
+    if re.fullmatch(r"(?:(?:internet|web) )?(?:tarayici|internet|browser)(?:yi|i|e|ye|'i|'e)? (?:ac|gir|baslat|acsana|acar misin|agac|sac)", s):
+        return "tarayici", lambda: Yanit("Yalın Tarayıcı açılıyor.") if ac("yalin-tarayici") else Yanit("Açılamadı.")
+    if re.search(r"\b(php|phpmyadmin|xampp|laragon|wamp|mysql|mariadb|sql server|mssql|ssms|management studio|visual studio)\w*\b.*\b(kur|ac|yukle|indir|baslat|calistir|lazim|istiyorum)\w*$", s) and not uygulama_bul(re.sub(r" \w+$", "", s)):
+        return "gelistirici", lambda: Yanit("Yalın Geliştirici açılıyor: PHP, veritabanı, SQL Server ve kod araçları orada tek düğmeyle kurulur.") if ac("yalin-gelistirici") else Yanit("Açılamadı.")
     if s in ("kapat", "kapa", "ac", "bagla", "sil", "kur"):
         return "eksik", lambda: Yanit({"kapat": "Neyi kapatayım?", "kapa": "Neyi kapatayım?", "ac": "Neyi açayım?", "bagla": "Neyi bağlayayım?", "sil": "Neyi sileyim?", "kur": "Ne kurayım?"}[s] + " Biraz daha uzun söyle.",
                                       [("Bilgisayarı kapat", onay("Bilgisayar kapatılsın mı? Açık belgelerini kaydet.", "Kapat", "systemctl", "poweroff")), ("Sesi kapat", ses_ayarla("sus"))] if s[:3] == "kap" else [])

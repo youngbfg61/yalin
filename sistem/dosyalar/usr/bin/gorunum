@@ -13,7 +13,7 @@ DUVAR = "/usr/share/backgrounds/dagitim"
 sys.path.insert(0, VERI)
 sys.dont_write_bytecode = True
 import hizli  # noqa: E402
-if not {"--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
+if not {"--duzen", "--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
     hizli.dene()
 from renkler import AILELER, EK_DUVAR  # noqa: E402
 from ceviri import _  # noqa: E402
@@ -771,6 +771,8 @@ if __name__ == "__main__":
         ad = os.path.basename(yol).removesuffix(".png").removesuffix("-koyu")
         if os.path.dirname(yol) == DUVAR and os.path.exists(f"{DUVAR}/{ad}{'-koyu' if koyu else ''}.png"):
             duvar_uygula(f"{DUVAR}/{ad}{'-koyu' if koyu else ''}.png", bicim)
+    elif "--duzen" in sys.argv:  # tek, rihtim ya da klasik
+        duzen_uygula(sys.argv[sys.argv.index("--duzen") + 1])
     elif "--oturum" in sys.argv:
         # Girişte çalışır: yeni takılan ekranlara da duvar kağıdını verir
         yeni_gorunum()

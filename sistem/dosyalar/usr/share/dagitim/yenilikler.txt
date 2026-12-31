@@ -1,6 +1,8 @@
-Yepyeni masaüstü: altta üstüne gelince büyüyen rıhtım, üstte ince çubuk. Eskisini seviyorsan Görünüm > İnce ayar > Masaüstü düzeni'nden dön.
-Yeni Başlat: Win tuşuna bas. Buzlu camlı tam ekran, uygulama ara, hesapla, Yalın AI'ya sor.
-Sistem çok daha akıcı: pencereler ekran kartıyla çizilir, Yalın uygulamaları hazır bekler, sık kullandıkların belleğe önceden alınır.
-Yalın AI artık senden öğreniyor: “Çalışma modu deyince Writer'ı aç ve sesi kıs”, “Unutma, araba 3. katta”. Yol tarifi de verir.
-Yazılım Merkezi baştan tasarlandı, hızlandı. Resmi eksik uygulama kalmadı.
-Yalın'ın kendi renkli simge takımı. Masaüstünde Bilgisayarım, Dosyalarım, İnternet. Kurduğun uygulama masaüstüne gelir.
+Windows tarzı masaüstü: altta tek çubuk, solda yeni Başlat. Eski menü ya da rıhtım istersen Görünüm > İnce ayar > Masaüstü düzeni.
+Yalın Tarayıcı: sekmeler yanda, Yalın AI yan çubukta. Korumalı yayınlar için gereken modül kendiliğinden gelir. Yer imlerin ve parolaların istersen taşınır.
+Yalın AI artık sohbet ediyor. “Sohbeti kur” de: 3 GB iner, sonra internetsiz çalışır, yazdıkların bilgisayarından çıkmaz. 8 GB bellek önerilir.
+Yalın AI senden öğreniyor: “Çalışma modu deyince Writer'ı aç ve sesi kıs”, “Unutma, araba 3. katta”. Yol tarifi de verir.
+Yalın Geliştirici: PHP, MySQL, phpMyAdmin, WordPress, Laravel ve SQL Server tek pencerede. VS Code ve .NET tek düğmeyle.
+Kendini onarır: bir güncellemeden sonra bilgisayar iki kez açılamazsa üçüncüde önceki haline kendisi döner.
+Yazılım Merkezi baştan tasarlandı ve hızlandı. Yeni renkli simgeler, masaüstünde Bilgisayarım, Dosyalarım, İnternet.
+Sistem daha akıcı: Yalın uygulamaları hazır bekler, sık kullandıkların belleğe önceden alınır.

@@ -1,0 +1,390 @@
+#!/usr/bin/python3
+"""Yalın Geliştirici: PHP, veritabanı ve SQL Server tek pencerede. Başlat'a bas, yaz, sitende gör."""
+import os
+import subprocess
+import sys
+import threading
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+import hizli  # noqa: E402
+hizli.dene()
+import gelistirici as g  # noqa: E402
+from ceviri import _  # noqa: E402
+
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+
+YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
+CSS = b"""
+.kart { background-color: @theme_base_color; border-radius: 16px; border: 1px solid alpha(@theme_fg_color, .09); padding: 18px; }
+.proje { padding: 8px 4px; border-top: 1px solid alpha(@theme_fg_color, .07); }
+.nokta { border-radius: 6px; min-width: 11px; min-height: 11px; background-color: alpha(@theme_fg_color, .25); }
+.nokta.acik { background-color: #2fae7c; }
+.nokta.bekle { background-color: #e0a13a; }
+.hata { color: #d1453b; }
+"""
+
+
+def yazi(m, olcek=1.0, kalin=False, soluk=False, **k):
+    e = Gtk.Label(label=m, wrap=True, xalign=0, **k)
+    n = Pango.AttrList()
+    n.insert(Pango.attr_scale_new(olcek))
+    if kalin:
+        n.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+    e.set_attributes(n)
+    if soluk:
+        e.get_style_context().add_class("dim-label")
+    return e
+
+
+def ac(*k):
+    subprocess.Popen(k, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def dugme(m, is_, onemli=False, **k):
+    d = Gtk.Button(label=m, valign=Gtk.Align.CENTER, **k)
+    d.connect("clicked", lambda *_x: is_())
+    if onemli:
+        d.get_style_context().add_class("suggested-action")
+    return d
+
+
+def kart():
+    k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    k.get_style_context().add_class("kart")
+    return k
+
+
+class Pencere(Gtk.Window):
+    def __init__(self):
+        super().__init__(title=_("Yalın Geliştirici"), window_position=Gtk.WindowPosition.CENTER)
+        self.set_default_size(760, 660)
+        self.set_icon_name("yalin-gelistirici")
+        s = Gtk.CssProvider()
+        s.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), s, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.connect("destroy", Gtk.main_quit)
+        kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=18)
+        kay.add(self.dis)
+        self.add(kay)
+        self.mesgul, self.web, self.sql, self.onceki = "", False, "yok", None
+        self.web_kart, self.sql_kart, self.arac_kart = kart(), kart(), kart()
+        for k in (self.web_kart, self.sql_kart, self.arac_kart):
+            self.dis.add(k)
+        self.araclari_ciz()
+        self.web_ciz()
+        self.sql_ciz()
+        self.show_all()
+        self.bak()
+        GLib.timeout_add_seconds(3, self.bak)
+
+    # --- Durum
+    def bak(self):
+        """Durumu arkada sorar, değiştiyse çizer."""
+        def is_():
+            y = (g.web_kurulu(), g.web_calisiyor() if g.web_kurulu() else False, g.sql_durum(), [p[0] for p in g.projeler()])
+            GLib.idle_add(bitti, y)
+
+        def bitti(y):
+            if y != self.onceki and not self.mesgul:
+                yeni_proje = self.onceki and y[3] != self.onceki[3]
+                self.onceki, self.web, self.sql = y, y[1], y[2]
+                self.web_ciz()
+                self.sql_ciz()
+                if yeni_proje:
+                    threading.Thread(target=g.web_yenile, daemon=True).start()
+            return False
+        if not self.mesgul:
+            threading.Thread(target=is_, daemon=True).start()
+        return True
+
+    def arkada(self, mesaj, is_, sonra=None):
+        """Uzun iş. is_(yaz) hata metni ya da boş döndürür."""
+        if self.mesgul:
+            return
+        self.mesgul = mesaj
+        self.web_ciz()
+        self.sql_ciz()
+
+        def ilerle(m):
+            GLib.idle_add(lambda: self.ilerleme.set_text(m) and False)
+
+        def calis():
+            try:
+                h = is_(ilerle) or ""
+            except (OSError, ValueError, subprocess.SubprocessError) as x:
+                h = str(x) or type(x).__name__
+            GLib.idle_add(bitti, h)
+
+        def bitti(h):
+            self.mesgul, self.onceki = "", None
+            self.bak()
+            if h:
+                d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.OK, text=_("Olmadı"), secondary_text=h)
+                d.connect("response", lambda d, _r: d.destroy())
+                d.show()
+            elif sonra:
+                sonra()
+            return False
+        threading.Thread(target=calis, daemon=True).start()
+
+    def kur(self, ne):
+        """Paketleri yönetici izniyle kurar, ilerlemeyi yüzde olarak yazar."""
+        def is_(yaz):
+            p = subprocess.Popen(["pkexec", YARDIMCI, "gelistirici", ne], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+            hata = []
+            t = threading.Thread(target=lambda: hata.extend(p.stderr), daemon=True)
+            t.start()
+            for x in p.stdout:
+                if x.startswith(("dlstatus:", "pmstatus:")):
+                    a = x.split(":")
+                    try:
+                        yaz(f"%{float(a[2]):.0f}  " + (_("İndiriliyor") if x[0] == "d" else _("Kuruluyor")))
+                    except (ValueError, IndexError):
+                        pass
+            p.wait()
+            t.join(2)
+            if p.returncode in (126, 127):
+                return _("İzin verilmedi, kurulmadı.")
+            return "".join(hata[-4:]).strip() or _("Kurulamadı.") if p.returncode else ""
+        return is_
+
+    # --- Çizim
+    def bas(self, k, ad, alt, durum=None):
+        for c in k.get_children():
+            c.destroy()
+        s = Gtk.Box(spacing=12)
+        if durum is not None:
+            n = Gtk.Box(valign=Gtk.Align.CENTER)
+            n.get_style_context().add_class("nokta")
+            if self.mesgul:
+                n.get_style_context().add_class("bekle")
+            elif durum:
+                n.get_style_context().add_class("acik")
+            s.add(n)
+        m = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        m.add(yazi(ad, 1.25, True))
+        m.add(yazi(alt, soluk=True))
+        s.pack_start(m, True, True, 0)
+        k.add(s)
+        return s
+
+    def bekle_ciz(self, k):
+        s = Gtk.Box(spacing=10)
+        d = Gtk.Spinner()
+        d.start()
+        s.add(d)
+        s.add(yazi(self.mesgul))
+        self.ilerleme = yazi("", soluk=True, ellipsize=Pango.EllipsizeMode.END)
+        s.add(self.ilerleme)
+        k.add(s)
+
+    def web_ciz(self):
+        k = self.web_kart
+        if not g.web_kurulu():
+            s = self.bas(k, _("PHP ve veritabanı"), _("Apache, PHP, MariaDB, phpMyAdmin ve Composer. XAMPP ve Laragon'un yaptığını yapar. Yaklaşık 100 MB iner."))
+            if not self.mesgul:
+                s.pack_end(dugme(_("Kur"), lambda: self.arkada(_("PHP araçları kuruluyor…"), self.kur("web"), self.baslat), True), False, False, 0)
+        else:
+            s = self.bas(k, _("Web sunucusu"), (_("Çalışıyor") if self.web else _("Kapalı")) + f"  ·  Apache, PHP {g.php_surum()}, MariaDB", self.web)
+            if not self.mesgul:
+                s.pack_end(dugme(_("Durdur") if self.web else _("Başlat"), self.durdur if self.web else self.baslat, not self.web, width_request=110), False, False, 0)
+                a = Gtk.Box(spacing=8)
+                a.add(dugme(_("Yeni proje"), self.yeni))
+                a.add(dugme(_("Projeler klasörü"), lambda: (os.makedirs(g.PROJE, exist_ok=True), ac("thunar", g.PROJE))))
+                b = dugme("phpMyAdmin", lambda: ac("xdg-open", f"http://localhost:{g.WEB}/phpmyadmin/"))
+                b.set_sensitive(self.web)
+                a.add(b)
+                a.add(dugme(_("Veritabanı bilgileri"), lambda: self.bilgi(_("Veritabanı bilgileri"), (
+                    (_("Sunucu"), "127.0.0.1"), (_("Kapı"), "3306"), (_("Kullanıcı"), g.KULLANICI), (_("Parola"), g.parola())))))
+                k.add(a)
+                for ad, yol, url in g.projeler():
+                    r = Gtk.Box(spacing=8)
+                    r.get_style_context().add_class("proje")
+                    m = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                    m.add(yazi(ad, kalin=True, ellipsize=Pango.EllipsizeMode.END))
+                    m.add(yazi(url.replace("http://", ""), .9, soluk=True, ellipsize=Pango.EllipsizeMode.END))
+                    r.pack_start(m, True, True, 0)
+                    d = dugme(_("Aç"), lambda url=url: ac("xdg-open", url))
+                    d.set_sensitive(self.web)
+                    r.add(d)
+                    r.add(dugme(_("Kod"), lambda yol=yol: self.kod(yol)))
+                    r.add(dugme(_("Klasör"), lambda yol=yol: ac("thunar", yol)))
+                    k.add(r)
+                o = Gtk.CheckButton(label=_("Oturum açılınca kendiliğinden başlasın"), active=os.path.exists(os.path.join(os.environ.get("XDG_CONFIG_HOME") or g.EV + "/.config", "systemd/user/default.target.wants", g.SERVIS[1])))
+                o.connect("toggled", lambda d: threading.Thread(target=g.servis, args=("enable" if d.get_active() else "disable", *g.SERVIS), daemon=True).start())
+                k.add(o)
+        if self.mesgul:
+            self.bekle_ciz(k)
+        k.show_all()
+
+    def sql_ciz(self):
+        k = self.sql_kart
+        acik = self.sql == "acik"
+        s = self.bas(k, "SQL Server 2022", {"yok": _("Microsoft'un Linux sürümü, geliştirme için ücretsiz. Yaklaşık 1,6 GB iner, çalışırken 2 GB bellek ister."),
+                                            "kapali": _("Kapalı"), "acik": _("Çalışıyor") + f"  ·  localhost,{g.SQL}"}[self.sql], None if self.sql == "yok" else acik)
+        if not self.mesgul:
+            if self.sql == "yok":
+                s.pack_end(dugme(_("Kur"), self.sql_sor, True), False, False, 0)
+            else:
+                s.pack_end(dugme(_("Durdur") if acik else _("Başlat"), lambda: self.arkada(_("SQL Server durduruluyor…") if acik else _("SQL Server açılıyor…"), self.sql_kapat if acik else self.sql_ac), not acik, width_request=110), False, False, 0)
+                a = Gtk.Box(spacing=8)
+                a.add(dugme(_("Bağlantı bilgileri"), lambda: self.bilgi(_("Bağlantı bilgileri"), (
+                    (_("Sunucu"), f"localhost,{g.SQL}"), (_("Kullanıcı"), "sa"), (_("Parola"), g.parola("sqlserver")),
+                    (_("Bağlantı metni"), f"Server=localhost,{g.SQL};User Id=sa;Password={g.parola('sqlserver')};TrustServerCertificate=True")))))
+                k.add(a)
+        k.show_all()
+
+    def araclari_ciz(self):
+        k = self.arac_kart
+        self.bas(k, _("Kod yazma araçları"), _("Visual Studio ve SQL Server Management Studio'nun Linux sürümü yok, Wine ile de çalışmazlar. Burada yerlerini tutanlar var."))
+        magaza = lambda x: lambda: ac("yazilim-merkezi", "--uygulama=" + x)  # noqa: E731
+        for ad, alt, m, is_ in (
+                ("Visual Studio Code + .NET 10", _("C#, PHP, web ve SQL Server eklentileriyle. Microsoft'un kendi deposundan kurulur."), _("Kur"), self.vscode),
+                ("JetBrains Rider", _("Visual Studio'ya en yakını: C#, ASP.NET, tasarım ve hata ayıklama. Ticari olmayan kullanım ücretsiz."), _("Göster"), magaza("com.jetbrains.Rider")),
+                ("DBeaver", _("Management Studio'nun yerine: SQL Server, MySQL ve diğerlerinde tablo gez, sorgu yaz."), _("Göster"), magaza("io.dbeaver.DBeaverCommunity")),
+                (_("Sanal Windows"), _("Asıl Visual Studio şartsa: Windows'u pencere içinde çalıştırır. En az 16 GB bellek ve kendi Windows lisansın gerekir."), _("Göster"), magaza("org.gnome.Boxes"))):
+            r = Gtk.Box(spacing=10)
+            r.get_style_context().add_class("proje")
+            y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            y.add(yazi(ad, kalin=True))
+            y.add(yazi(alt, .92, soluk=True))
+            r.pack_start(y, True, True, 0)
+            if is_ == self.vscode and os.path.exists("/usr/bin/code"):
+                m = _("Aç")
+            r.pack_end(dugme(m, is_), False, False, 0)
+            k.add(r)
+
+    # --- İşler
+    def baslat(self):
+        self.arkada(_("Başlatılıyor…"), lambda _y: g.web_ac())
+
+    def durdur(self):
+        self.arkada(_("Durduruluyor…"), lambda _y: g.web_kapat())
+
+    def kod(self, yol):
+        ac("code", yol) if os.path.exists("/usr/bin/code") else ac("thunar", yol)
+
+    def vscode(self):
+        if os.path.exists("/usr/bin/code"):
+            ac("code")
+            return
+        def eklenti():
+            for e in ("ms-dotnettools.csharp", "ms-mssql.mssql", "bmewburn.vscode-intelephense-client", "MS-CEINTL.vscode-language-pack-tr"):
+                subprocess.run(["code", "--install-extension", e], capture_output=True, timeout=180)
+
+        def bitti():
+            for c in self.arac_kart.get_children():
+                c.destroy()
+            self.araclari_ciz()
+            self.arac_kart.show_all()
+            threading.Thread(target=eklenti, daemon=True).start()
+        self.arkada(_("VS Code ve .NET kuruluyor…"), self.kur("microsoft"), bitti)
+
+    def sql_sor(self):
+        with open("/proc/meminfo", encoding="ascii") as f:
+            az = int(f.readline().split()[1]) < 5_500_000
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE, text=_("SQL Server kurulsun mu?"),
+                              secondary_text=_("Microsoft'un Developer sürümü kurulur: tüm özellikler açık, geliştirme ve deneme için ücretsiz, canlı sitede kullanılamaz. Kurarsan Microsoft'un lisans şartlarını kabul etmiş olursun.")
+                              + ("\n\n" + _("Belleğin az: SQL Server çalışırken bilgisayar yavaşlayabilir.") if az else ""))
+        d.get_message_area().add(Gtk.LinkButton.new_with_label("https://go.microsoft.com/fwlink/?linkid=857698", _("Lisans şartlarını oku")))
+        d.add_button(_("Vazgeç"), Gtk.ResponseType.CANCEL)
+        d.add_button(_("Kabul et ve kur"), Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+
+        def yanit(d, r):
+            d.destroy()
+            if r == Gtk.ResponseType.OK:
+                self.arkada(_("SQL Server kuruluyor…"), self.sql_kur)
+        d.connect("response", yanit)
+        d.show_all()
+
+    def sql_kur(self, yaz):
+        import shutil
+        if not shutil.which("podman"):
+            h = self.kur("sql")(yaz)
+            if h:
+                return h
+        if g.acik(g.SQL):
+            return _("1433 kapısını başka bir program kullanıyor.")
+        g.sql_kur(yaz)
+        yaz(_("Açılıyor…"))
+        return "" if g.sql_bekle() else _("SQL Server açılamadı. Bellek yetmemiş olabilir.")
+
+    def sql_ac(self, _y):
+        r = g.podman("start", "yalin-sql")
+        return r.stderr.strip() if r.returncode else "" if g.sql_bekle() else _("SQL Server açılamadı. Bellek yetmemiş olabilir.")
+
+    def sql_kapat(self, _y):
+        r = g.podman("stop", "-t", "30", "yalin-sql")
+        return r.stderr.strip() if r.returncode else ""
+
+    def bilgi(self, baslik, satirlar):
+        d = Gtk.Dialog(title=baslik, transient_for=self, modal=True)
+        d.add_button(_("Kapat"), Gtk.ResponseType.CLOSE)
+        t = Gtk.Grid(row_spacing=8, column_spacing=10, margin=16)
+        for i, (a, v) in enumerate(satirlar):
+            t.attach(yazi(a, soluk=True), 0, i, 1, 1)
+            e = Gtk.Entry(text=v, editable=False, hexpand=True, width_chars=34)
+            t.attach(e, 1, i, 1, 1)
+            b = Gtk.Button.new_from_icon_name("edit-copy-symbolic", Gtk.IconSize.BUTTON)
+            b.set_tooltip_text(_("Kopyala"))
+            b.connect("clicked", lambda _b, v=v: Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(v, -1))
+            t.attach(b, 2, i, 1, 1)
+        d.get_content_area().add(t)
+        d.connect("response", lambda d, _r: d.destroy())
+        d.show_all()
+
+    def yeni(self):
+        d = Gtk.Dialog(title=_("Yeni proje"), transient_for=self, modal=True)
+        d.add_button(_("Vazgeç"), Gtk.ResponseType.CANCEL)
+        t = d.add_button(_("Oluştur"), Gtk.ResponseType.OK)
+        t.get_style_context().add_class("suggested-action")
+        d.set_default_response(Gtk.ResponseType.OK)
+        k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=16)
+        e = Gtk.Entry(placeholder_text=_("Projenin adı"), activates_default=True, width_chars=36)
+        adres = yazi(" ", soluk=True)
+        t.set_sensitive(False)
+
+        def degisti(*_x):
+            a = g.ad_yap(e.get_text())
+            var = a and os.path.exists(os.path.join(g.PROJE, a))
+            adres.set_text(_("Bu adda bir proje var") if var else f"{a}.localhost:{g.WEB}" if a else " ")
+            t.set_sensitive(bool(a) and not var)
+        e.connect("changed", degisti)
+        k.add(e)
+        k.add(adres)
+        ilk, l = None, []
+        for m, alt, f in ((_("Boş PHP"), _("Tek sayfa, hemen açılır"), g.proje_bos), ("WordPress", _("Veritabanıyla birlikte hazırlanır"), g.proje_wordpress), ("Laravel", _("Composer ile iner, birkaç dakika sürebilir"), g.proje_laravel)):
+            r = Gtk.RadioButton.new_with_label_from_widget(ilk, f"{m}: {alt}")
+            ilk = ilk or r
+            l.append((r, f))
+            k.add(r)
+        d.get_content_area().add(k)
+
+        def yanit(d, r):
+            a, f = g.ad_yap(e.get_text()), next(f for r_, f in l if r_.get_active())
+            d.destroy()
+            if r != Gtk.ResponseType.OK or not a:
+                return
+
+            def is_(_y):
+                if not g.web_calisiyor():
+                    h = g.web_ac()
+                    if h:
+                        return h
+                f(a)
+                g.web_yenile()
+                return ""
+            self.arkada(_("Proje hazırlanıyor…"), is_, lambda: ac("xdg-open", f"http://{a}.localhost:{g.WEB}"))
+        d.connect("response", yanit)
+        d.show_all()
+
+
+if __name__ == "__main__":
+    GLib.set_prgname("yalin-gelistirici")
+    Pencere()
+    Gtk.main()

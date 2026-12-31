@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Yalın Developer
+Name[tr]=Yalın Geliştirici
+Comment=PHP, MySQL, phpMyAdmin and SQL Server in one window
+Comment[tr]=PHP, MySQL, phpMyAdmin ve SQL Server tek pencerede
+Exec=yalin-gelistirici
+Icon=yalin-gelistirici
+Keywords=php;mysql;mariadb;apache;xampp;laragon;phpmyadmin;wordpress;laravel;sql;server;ssms;visual studio;kod;yazılım;developer;
+Categories=Development;
+StartupWMClass=yalin-gelistirici

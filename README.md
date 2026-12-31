@@ -12,17 +12,18 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 
 ## İçindekiler
 
-- **Masaüstü:** Xfce üzerinde kendi Başlat ekranı ve rıhtımı, kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), 18 özgün duvar kağıdı
-- **Uygulamalar:** Firefox, LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Debian ve Flathub), uçbirim
+- **Masaüstü:** Xfce üzerinde Windows tarzı alt çubuk ve kendi Başlat ekranı (istersen rıhtım ya da klasik menü), kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), 18 özgün duvar kağıdı
+- **Uygulamalar:** Yalın Tarayıcı (Firefox motoru, dikey sekmeler, kendi yeni sekme sayfası), LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Debian ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
-- **Yalın AI:** Türkçe yaz ya da Win+Y'ye basıp söyle. Uygulama açar, ayar değiştirir, ses, internet ve yavaşlık sorununa bakar, hatırlatır, nasıl yapılacağını anlatır. Hazır komutları tanıyan kurallı bir yardımcıdır, sohbet robotu değildir. İnternetsiz çalışır. “Çalışma modu deyince Writer'ı aç” gibi yeni komutlar öğrenir, öğrendikleri `~/.local/share/yalin-ai/hafiza.json` dosyasında kalır. Yol tarifi ve web araması tarayıcıda açılır
+- **Yalın AI:** Türkçe yaz ya da Win+Y'ye basıp söyle. Uygulama açar, ayar değiştirir, ses, internet ve yavaşlık sorununa bakar, hatırlatır, nasıl yapılacağını anlatır. Komutları kurallarla tanır. İstersen “sohbeti kur” dersin: 3 GB'lık Gemma 4 E2B modeli iner ve soru yanıtlar, metin yazar. Model bilgisayarın içinde llama.cpp ile çalışır, yazdıkların dışarı çıkmaz, 4-5 GB bellek kullanır, yanlış söyleyebilir. “Çalışma modu deyince Writer'ı aç” gibi yeni komutlar öğrenir, öğrendikleri `~/.local/share/yalin-ai/hafiza.json` dosyasında kalır. Yol tarifi ve web araması tarayıcıda açılır
+- **Yalın Geliştirici:** Apache, PHP, MariaDB, phpMyAdmin ve SQL Server 2022 (Linux sürümü) tek pencerede; boş PHP, WordPress ve Laravel projesi açar. Sunucular senin hesabında ve sadece bu bilgisayara açık çalışır. VS Code ve .NET, Microsoft'un deposundan kurulur
 - **Windows'tan Taşın:** aynı bilgisayardaki Windows'tan belge, fotoğraf ve yer imi alır, Windows'a yazmaz
 - **Telefonunu Bağla:** karekodla dosya gönderip alma, telefonu fare ve sunum kumandası yapma (aynı Wi-Fi, Android ve iPhone)
 - **Yalın araçları:** Görünüm (tema, duvar kağıdı, menü stili), Güncelleme Yöneticisi, Güç ve Ekran Kartı, Dil ve Saat, Yazılım Merkezi, Donanım Kontrolü, Yalın Hakkında, Paket Kurucu (`.deb`)
 - **Ayarlar:** Xfce Ayarlar tek merkezdir. Ekran, ses, bağlantılar, Bluetooth, yazıcı, klavye, sahip bilgisi, donanım bilgisi, GParted, güvenlik duvarı ve gece ışığı oradan açılır
 - **Dil:** kurulumda ve Ayarlar'da dil, konum ve klavye seçimi. Yalın'ın kendi araçları Türkçe ve İngilizcedir, diğer dillerde İngilizce görünür
 - **Donanım:** kablolu ağ, Wi-Fi, Bluetooth, yazıcı ve tarayıcı, AMD/Intel/NVIDIA ekran kartı, Thunderbolt harici kart
-- **Sağlamlık:** otomatik güvenlik güncellemesi, sıkıştırılmış bellek (zram), bellek dolunca donmayı önleme (earlyoom), geri dönüş noktası (Timeshift)
+- **Sağlamlık:** otomatik güvenlik güncellemesi, sıkıştırılmış bellek (zram), bellek dolunca donmayı önleme (earlyoom), güncellemeden önce geri dönüş noktası (Timeshift), güncellemeden sonra üç açılışta giriş ekranı gelmezse kendiliğinden o noktaya dönme
 - **Açılış:** Yalın temalı açılış menüsü, yükleme ekranı, giriş ekranı
 
 ## ISO üretmek

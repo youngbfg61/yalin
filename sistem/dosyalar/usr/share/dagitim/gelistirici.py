@@ -287,6 +287,7 @@ def sql_kur(satir):
     r = podman("run", "-d", "--name", "yalin-sql", "--memory", "3g", "-e", "ACCEPT_EULA=Y", "-e", "MSSQL_PID=Developer", "-e", "MSSQL_SA_PASSWORD", "-p", f"127.0.0.1:{SQL}:1433", "-v", "yalin-sql:/var/opt/mssql", IMAJ,
                sure=180, env={**os.environ, "MSSQL_SA_PASSWORD": parola("sqlserver")})
     if r.returncode:
+        podman("rm", "-f", "yalin-sql")
         raise OSError(r.stderr.strip()[-300:])
 
 

@@ -287,7 +287,7 @@ chmod +x /usr/local/bin/sor; rm -f /tmp/takildi
     kontrol("Windows diski bırakıldı ve değişmedi", oku(m, "findmnt -n -S LABEL=Windows") == "" and not m.calistir("md5sum -c /var/win.md5")[0])
     m.calistir("(firefox >/dev/null 2>&1 &); sleep 30", "genc", 60)
     m.resim("w5-firefox")
-    m.calistir("pkill -f firefox-esr; sleep 5", "genc")
+    m.calistir("pkill -x firefox-esr; sleep 5", "genc")
     kontrol("Yer imi Firefox'ta", oku(m, "python3 -c \"import sys;sys.path.insert(0,'/usr/share/dagitim');import tasin;print(list(tasin.duz(tasin.firefox_oku(tasin.profil()+'/places.sqlite'))))\"", "genc").count("ornek.com") == 1)
 
     # --- Telefonunu Bağla
@@ -389,6 +389,21 @@ def hiz(taban):
     m.bas("esc")
     m.calistir("systemd-analyze | head -1; free -m | head -2; pgrep -af 'dagitim/|xcape|picom|xfce4-panel'; ls -la ~/Masaüstü; ls -la /run/user/1000 | grep yalin; cat ~/.xsession-errors | grep -vE 'WARN|^$' | tail -20", "genc")
     kontrol("Hazır süreç çalışıyor", not m.calistir("pgrep -f dagitim/hazir && test -S /run/user/1000/yalin-hazir", "genc")[0])
+    kontrol("Windows düzeni: rıhtım yok", m.calistir("xdotool search --onlyvisible --class yalin-rihtim", "genc")[0] != 0)
+    kontrol("Windows düzeni: çubuk altta", oku(m, "xfconf-query -c xfce4-panel -p /panels/panel-1/position", "genc").startswith("p=8"))
+    kontrol("Çubukta Yalın Tarayıcı", "yalin-tarayici" in oku(m, "xfconf-query -c xfce4-panel -p /plugins/plugin-2/items", "genc"))
+    # Yalın Tarayıcı ve sohbet kapısı
+    m.calistir("t0=$(date +%s%N); (yalin-tarayici --sorma >/tmp/yt.log 2>&1 &); for i in $(seq 900); do xdotool search --onlyvisible --class yalin-tarayici >/dev/null 2>&1 && break; sleep .02; done; echo TARAYICI $(( ($(date +%s%N)-t0)/1000000 )) ms; sleep 20; cat /tmp/yt.log", "genc", 90)
+    m.resim("t1-tarayici", True)
+    m.calistir("yalin-tarayici https://tr.wikipedia.org/ ; sleep 15", "genc", 60)
+    m.resim("t2-vikipedi", True)
+    kontrol("Sohbet kapısı hazır", '"kurulu": false' in oku(m, "curl -s --max-time 20 http://localhost:8767/api/durum", "genc"))
+    m.calistir("yalin-tarayici http://localhost:8767/ ; sleep 8", "genc", 60)
+    m.resim("t3-sohbet")
+    m.calistir("pkill -x firefox-esr; sleep 3; (yalin-ai --sor 'gökyüzü neden mavi' >/dev/null 2>&1 &); sleep 5", "genc")
+    m.resim("t4-sohbet-kur")
+    m.calistir("pkill -f '[b]in/yalin-ai'; systemctl --user status yalin-sohbet.socket --no-pager | head -4; gorunum --duzen rihtim; sleep 6; cat ~/.config/dagitim-duzen", "genc")
+    m.resim("h1b-rihtim", True)
     kontrol("Rıhtım açık", not m.calistir("xdotool search --onlyvisible --class yalin-rihtim", "genc")[0])
     kontrol("Masaüstü simgeleri", all(x in oku(m, "ls /home/genc/Masaüstü") for x in ("Bilgisayarım", "Dosyalarım", "İnternet")))
     kontrol("picom kendiliğinden başlamıyor", m.calistir("pgrep -x picom")[0] == 1)
@@ -433,6 +448,12 @@ def hiz(taban):
     kontrol("Çubuk alttayken rıhtım üstünde", oku(m, yer, "genc") in ("768", "769", "770"))
     m.calistir("xfconf-query -c xfce4-panel -p /panels/panel-1/position -s 'p=6;x=0;y=0'; sleep 4", "genc")
     kontrol("Çubuk üste dönünce rıhtım yerine iniyor", oku(m, yer, "genc") in ("799", "800"))
+    m.calistir("gorunum --duzen klasik; sleep 5", "genc")
+    m.resim("h10-klasik")
+    kontrol("Klasikte rıhtım yok", m.calistir("xdotool search --onlyvisible --class yalin-rihtim", "genc")[0] != 0)
+    m.calistir("gorunum --duzen tek; sleep 5", "genc")
+    m.resim("h11-tek")
+    kontrol("Geri dönünce çubuk altta", oku(m, "xfconf-query -c xfce4-panel -p /panels/panel-1/position", "genc").startswith("p=8"))
     # Akıcı pencereler: sanal makinede ekran kartı yok, zorlayıp çalıştığını ve çökünce geri dönüldüğünü gör
     m.calistir("(YALIN_AKICI=1 setsid /usr/lib/dagitim/akici >/dev/null 2>&1 &); sleep 6; pgrep -a picom; cat /run/user/1000/yalin-picom.log | head; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
     m.resim("h7-akici", True)
@@ -549,6 +570,39 @@ def guncelle(taban):
         kontrol("1.2'ye dönüldü", oku(m, ". /usr/share/dagitim/surum; echo $SURUM") == "1.2" and oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == "1.2")
         kontrol("Geri dönüşte kişisel dosya duruyor", oku(m, "cat /home/genc/dosyam.txt") == "benim")
         kontrol("Geri dönüşten sonra hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.kapat()
+
+
+def gelistir(taban):
+    """Yalın Geliştirici kurulu sistemde: kullanıcı servisleri, SQL Server, pencere."""
+    m = Makine(taban, 6144)
+    m.hazir_bekle()
+    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
+               "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -8", sure=1500)
+    m.kapat()
+    m = Makine(taban, 6144)
+    giris(m, 80)
+    m.bas("alt+f4")
+    m.calistir("(yalin-gelistirici >/tmp/yg.log 2>&1 &); sleep 5; cat /tmp/yg.log", "genc")
+    m.resim("d1-ilk")
+    m.calistir("/usr/lib/dagitim/guncelle-yardimci gelistirici web 2>&1 | grep -v status | tail -3; /usr/lib/dagitim/guncelle-yardimci gelistirici sql 2>&1 | grep -v status | tail -3", sure=900)
+    py = "python3 -c 'import sys; sys.path.insert(0, \"/usr/share/dagitim\"); import gelistirici as g; {0}'"
+    kontrol("Sunucular açıldı", oku(m, py.format('print(repr(g.web_ac()), g.web_calisiyor())'), "genc") == "'' True")
+    m.calistir(py.format('g.proje_bos("dukkan"); g.proje_bos("blog"); g.web_yenile()'), "genc")
+    kontrol("Proje adresi açılıyor", "Merhaba" in oku(m, "sleep 3; curl -s http://dukkan.localhost:8080/", "genc"))
+    m.calistir("systemctl --user --no-pager status yalin-web yalin-veritabani | head -30; ss -ltnp | head -20", "genc")
+    time.sleep(6)
+    m.resim("d2-calisiyor", True)
+    m.calistir("(yalin-tarayici --sorma http://localhost:8080/phpmyadmin/ >/dev/null 2>&1 &); sleep 30", "genc", 60)
+    m.resim("d3-phpmyadmin", True)
+    m.calistir("pkill -x firefox-esr", "genc")
+    m.calistir("cat > /tmp/s.py <<'S'\nimport sys\nsys.path.insert(0, '/usr/share/dagitim')\nimport gelistirici as g\ntry:\n    g.sql_kur(lambda s: None)\n    print('SQLTAMAM' if g.sql_bekle(200) else 'SQLYOK', g.sql_durum())\n"
+               "except Exception as h:\n    print('SQLHATA', h)\nS\npython3 /tmp/s.py > /tmp/s.log 2>&1; cat /tmp/s.log; podman logs --tail 5 yalin-sql; free -m", "genc", 900)
+    kontrol("SQL Server çalışıyor", "SQLTAMAM" in oku(m, "cat /tmp/s.log"))
+    time.sleep(6)
+    m.resim("d4-sql", True)
+    kontrol("Kapanıp yeniden açılıyor", oku(m, py.format('g.web_kapat(); print(g.web_calisiyor(), repr(g.web_ac()), g.web_calisiyor())'), "genc") == "False '' True")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "" and oku(m, "systemctl --user --failed --no-legend --plain", "genc") == "")
     m.kapat()
 
 

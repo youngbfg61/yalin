@@ -120,7 +120,7 @@ S
             sql)
                 apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 update || true
                 # shellcheck disable=SC2086
-                apt-get $A --no-install-recommends install podman uidmap passt slirp4netns fuse-overlayfs crun netavark aardvark-dns dbus-user-session ;;
+                apt-get $A --no-install-recommends install podman nftables uidmap passt slirp4netns fuse-overlayfs crun netavark aardvark-dns dbus-user-session ;;
             microsoft)
                 # VS Code ve .NET, Microsoft'un kendi deposundan. Depo sadece bu paketler için kullanılır
                 cat > /etc/apt/sources.list.d/yalin-microsoft.sources <<S

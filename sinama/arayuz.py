@@ -140,7 +140,7 @@ def hepsi():
     B, L = "/usr/bin/", "/usr/lib/dagitim/"
     isler = [(B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
              (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "exe-ac", exe, "+wine"), (B + "exe-ac", "+wine"), (B + "baslarken",),
-             (B + "hakkinda",), (B + "donanim-kontrol",), (B + "yalin-ai",), (B + "yalin-ai", "--sor", "karanlık moda geç"), (B + "windowstan-tasin",), (B + "telefon-bagla",), (B + "yazilim-merkezi", "--kurulu"), (B + "yazilim-merkezi",), (B + "yazilim-merkezi", "--uygulama=org.gimp.GIMP"), (B + "yazilim-merkezi", "--ara=timeshift")]
+             (B + "hakkinda",), (B + "donanim-kontrol",), (B + "yalin-ai",), (B + "yalin-ai", "--sor", "karanlık moda geç"), (B + "windowstan-tasin",), (B + "telefon-bagla",), (B + "yalin-gelistirici",), (B + "yalin-ai", "--sor", "sohbeti kur"), (B + "yazilim-merkezi", "--kurulu"), (B + "yazilim-merkezi",), (B + "yazilim-merkezi", "--uygulama=org.gimp.GIMP"), (B + "yazilim-merkezi", "--ara=timeshift")]
     def bir(dil, kod, i):
         ev = tempfile.mkdtemp()
         w = i[-1] == "+wine"

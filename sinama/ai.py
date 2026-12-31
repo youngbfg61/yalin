@@ -13,6 +13,14 @@ SAHTE = {"firefox esr": ("Firefox ESR", "firefox-esr.desktop"), "firefox": ("Fir
          "gorev yoneticisi": ("Görev Yöneticisi", "xfce4-taskmanager.desktop")}
 ai.uygulamalar = lambda: SAHTE
 BEKLE = """
+tarayıcıyı aç|tarayici
+interneti aç|tarayici
+internete gir|tarayici
+xampp kur|gelistirici
+phpmyadmin'i aç|gelistirici
+sql server kur|gelistirici
+visual studio yükle|gelistirici
+sohbeti kur|sohbet-kur
 sesim çıkmıyor|ses-yok
 Yalın, ses yok|ses-yok
 hoparlörden ses gelmiyor|ses-yok
