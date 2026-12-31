@@ -840,29 +840,24 @@ def tarayici_simgesi():
     """Yalın Tarayıcı'nın pencereleri Firefox simgesi taşır: çubukta bizimkisi görünsün."""
     gi.require_version("Wnck", "3.0")
     from gi.repository import Wnck
-    tema, ekran = Gtk.IconTheme.get_default(), Wnck.Screen.get_default()
-    resim = []
 
     def acildi(_e, p):
-        if (p.get_class_group_name() or "").lower() != "yalin-tarayici":
-            return
-        if not resim and tema.has_icon("yalin-tarayici"):
-            resim.extend(tema.load_icon("yalin-tarayici", b, Gtk.IconLookupFlags.FORCE_SIZE) for b in (16, 24, 32, 48, 64))
-        Gdk.error_trap_push()  # Pencere bu arada kapanmış olabilir
-        w = GdkX11.X11Window.foreign_new_for_display(Gdk.Display.get_default(), p.get_xid())
-        if w and resim:
-            w.set_icon_list(resim)
-        Gdk.error_trap_pop_ignored()
-    ekran.connect("window-opened", lambda e, p: (acildi(e, p), GLib.timeout_add(1500, lambda: acildi(e, p) and False)))
+        if (p.get_class_group_name() or "").lower() == "yalin-tarayici":
+            Gio.Subprocess.new(["/usr/lib/dagitim/pencere-simgesi", str(p.get_xid()), "/usr/share/icons/Yalin/apps/scalable/yalin-tarayici.svg"], Gio.SubprocessFlags.STDERR_SILENCE)
+    ekran = Wnck.Screen.get_default()
+    ekran.connect("window-opened", acildi)
     return False
 
 
 def main():
-    p = Baslat()
-    GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, p.degis)
+    # Numara baştan yazılır: yavaş bilgisayarda Başlat hazırlanırken Win'e basılırsa ikinci bir süreç açılmasın, basış unutulmasın
+    basildi = []
+    signal.signal(signal.SIGUSR1, lambda *_x: basildi.append(1))
     with open(PID, "w", encoding="ascii") as f:
         f.write(f"{os.getpid()}\n")
-    if "--ac" in sys.argv:
+    p = Baslat()
+    GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, p.degis)
+    if "--ac" in sys.argv or len(basildi) % 2:
         p.ac()
     GLib.timeout_add_seconds(2, tarayici_simgesi)
     Gtk.main()

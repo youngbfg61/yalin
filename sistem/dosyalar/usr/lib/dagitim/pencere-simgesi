@@ -1,0 +1,29 @@
+#!/usr/bin/python3
+"""pencere-simgesi PENCERE_NO RESİM.svg: pencerenin çubukta görünen simgesini değiştirir (_NET_WM_ICON).
+Ayrı süreçtir: pencere bu arada kapandıysa sadece bu süreç hatayla biter."""
+import ctypes
+import sys
+import time
+
+import gi
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf  # noqa: E402
+
+no, yol = int(sys.argv[1]), sys.argv[2]
+sayi = []
+for b in (16, 24, 32, 48, 64):
+    r = GdkPixbuf.Pixbuf.new_from_file_at_size(yol, b, b)
+    g, y, n, a, p = r.get_width(), r.get_height(), r.get_n_channels(), r.get_rowstride(), r.get_pixels()
+    sayi += [g, y] + [(p[k + 3] if n == 4 else 255) << 24 | p[k] << 16 | p[k + 1] << 8 | p[k + 2] for x in range(y) for k in range(x * a, x * a + g * n, n)]
+x = ctypes.CDLL("libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XInternAtom.restype = ctypes.c_ulong
+e = x.XOpenDisplay(None)
+if not e:
+    sys.exit(1)
+e = ctypes.c_void_p(e)
+veri = (ctypes.c_ulong * len(sayi))(*sayi)
+for bekle in (0, 1.5, 3):  # Uygulama kendi simgesini sonradan yazabilir
+    time.sleep(bekle)
+    x.XChangeProperty(e, ctypes.c_ulong(no), ctypes.c_ulong(x.XInternAtom(e, b"_NET_WM_ICON", 0)), ctypes.c_ulong(6), 32, 0, veri, len(sayi))
+    x.XSync(e, 0)
