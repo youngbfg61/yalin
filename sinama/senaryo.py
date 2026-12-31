@@ -623,14 +623,15 @@ def wifi(taban):
     m.bas("alt+f4")
     m.calistir("(donanim-kontrol >/dev/null 2>&1 &); sleep 15", "genc")
     m.resim("k1-donanim", True)
-    r = m.calistir("DENEME_BROADCOM=1 /usr/lib/dagitim/guncelle-yardimci wifi > /tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -8; dkms status; grep -n TOP_LEVEL /etc/grub.d/10_linux | head -2; exit $k", sure=1500)
+    kontrol("Secure Boot açıksa önce söylüyor", m.calistir("DENEME_BROADCOM=1 /usr/lib/dagitim/guncelle-yardimci wifi", sure=60)[0] == 6)
+    r = m.calistir("DENEME_BROADCOM=kur /usr/lib/dagitim/guncelle-yardimci wifi > /tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -8; dkms status; grep -n TOP_LEVEL /etc/grub.d/10_linux | head -2; exit $k", sure=1500)
     kontrol("Broadcom sürücüsü derlendi", r[0] == 0 and "installed" in oku(m, "dkms status"))
     m.calistir("apt-get -s --with-new-pkgs upgrade | grep -E '^(Inst|Remv) linux'; apt-cache policy linux-image-amd64 | head -4")
     m.kapat()
     m = Makine(taban, 3072)
     giris(m, 50)
     kontrol("Kapalı sürücü kararlı çekirdekle açılıyor", oku(m, "uname -r").startswith("6.12"))
-    kontrol("Sürücü yüklenebiliyor", m.calistir("modprobe wl")[0] == 0)
+    kontrol("Sürücü bu çekirdeğe hazır", m.calistir("modinfo wl | head -3; modinfo -n wl | grep -q $(uname -r)")[0] == 0)
     m.kapat()
 
 

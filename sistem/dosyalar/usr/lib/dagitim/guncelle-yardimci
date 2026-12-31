@@ -111,7 +111,7 @@ case "${1:-}" in
         apt-get $A install "$PAKET"
         update-grub ;;
     wifi)
-        # Wi-Fi kartı görünmüyorsa: önce kilidi aç, sonra karta göre sürücü. 5 = yapılacak bir şey kalmadı
+        # Wi-Fi kartı görünmüyorsa: önce kilidi aç, sonra karta göre sürücü. 5 = yapılacak bir şey kalmadı, 6 = Secure Boot açık
         rfkill unblock wifi 2>/dev/null || true
         nmcli radio wifi on 2>/dev/null || true
         sleep 3
@@ -122,6 +122,8 @@ case "${1:-}" in
             case "$(cat "$y/class")" in 0x0280*) [ "$(cat "$y/vendor")" != 0x14e4 ] || BROADCOM=1 ;; esac
         done
         if [ -n "$BROADCOM" ]; then
+            # İmzasız sürücüyü Secure Boot yükletmez: boşuna kurma, önce kullanıcı kapatsın
+            if [ "$BROADCOM" != kur ] && [ "$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | tr -d ' ')" = 1 ]; then echo "Secure Boot açık"; exit 6; fi
             # Broadcom'un kendi sürücüsü kapalı ve yeni çekirdekte derlenmiyor
             kapali_depo
             # shellcheck disable=SC2086

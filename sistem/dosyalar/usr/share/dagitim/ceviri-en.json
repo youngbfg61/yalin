@@ -534,7 +534,7 @@
  "Çöpü boşalt…": "Empty trash…",
  "Sola al": "Move left",
  "Sağa al": "Move right",
- "Yalın 1.7 için en az 4 GB önerilir.": "At least 4 GB is recommended for Yalın 1.7.",
+ "Yalın için en az 4 GB önerilir.": "At least 4 GB is recommended for Yalın 1.7.",
  "Diskler": "Disks",
  "Disk Kullanımı": "Disk Usage",
  "Altta tek çubuk, yeni Başlat": "One bar at the bottom, new Start",
@@ -611,5 +611,6 @@
  "Çekirdek ve sürücüler zaten en yeni, kart yine görünmüyor. “Raporu kopyala” ile bize gönder.": "The kernel and drivers are already the newest and the card is still missing. Send us the report with “Copy report”.",
  "Kurulamadı. İnternete kabloyla ya da telefonun USB bağlantısıyla bağlan, yeniden dene.": "Could not install. Connect to the internet with a cable or your phone's USB tethering and try again.",
  "Wi-Fi'yi düzelt": "Fix Wi-Fi",
- "USB'den açıksın. Burada yapılan güncelleme bilgisayar kapanınca silinir. Önce Yalın'ı diske kur, USB belleği çıkar, sonra güncelle.": "You are running from USB. Updates made here are lost when the computer turns off. Install Yalın to disk first, remove the USB stick, then update."
+ "USB'den açıksın. Burada yapılan güncelleme bilgisayar kapanınca silinir. Önce Yalın'ı diske kur, USB belleği çıkar, sonra güncelle.": "You are running from USB. Updates made here are lost when the computer turns off. Install Yalın to disk first, remove the USB stick, then update.",
+ "Bu Broadcom kartın sürücüsü Secure Boot açıkken çalışmaz. BIOS ayarlarından Secure Boot'u kapat, Yalın'ı açıp bu düğmeye yeniden bas.": "The driver for this Broadcom card does not work with Secure Boot on. Turn off Secure Boot in the BIOS settings, start Yalın and press this button again."
 }

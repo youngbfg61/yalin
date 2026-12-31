@@ -220,7 +220,7 @@ def disk(d):
 def bellek(_d):
     m = re.search(r"MemTotal:\s+(\d+)", oku("/proc/meminfo"))
     gb = round(int(m[1]) / 1048576, 1) if m else 0
-    return (IYI if gb > 3.3 else DIKKAT), _("{0} GB").format(f"{gb:g}"), "" if gb > 3.3 else _("Yalın 1.7 için en az 4 GB önerilir.")
+    return (IYI if gb > 3.3 else DIKKAT), _("{0} GB").format(f"{gb:g}"), "" if gb > 3.3 else _("Yalın için en az 4 GB önerilir.")
 
 
 def surucusuz(d):
@@ -336,6 +336,7 @@ def pencere():
             m = (_("Wi-Fi açıldı. Paneldeki ağ simgesinden ağını seç.") if hazir else _("Kuruldu. Şimdi bilgisayarı yeniden başlat.")) if not k else {
                 126: _("İzin verilmedi, kurulmadı."), 127: _("İzin verilmedi, kurulmadı."),
                 2: _("USB'den açıkken sürücü kurulmaz. Önce Yalın'ı diske kur."),
+                6: _("Bu Broadcom kartın sürücüsü Secure Boot açıkken çalışmaz. BIOS ayarlarından Secure Boot'u kapat, Yalın'ı açıp bu düğmeye yeniden bas."),
                 5: _("Çekirdek ve sürücüler zaten en yeni, kart yine görünmüyor. “Raporu kopyala” ile bize gönder.")}.get(k, _("Kurulamadı. İnternete kabloyla ya da telefonun USB bağlantısıyla bağlan, yeniden dene."))
             GLib.idle_add(yazi.set_text, m)
             GLib.idle_add(dugme.set_sensitive, bool(k))
