@@ -14,6 +14,8 @@ os-prober
 grub-common
 grub2-common
 grub-pc-bin
+# Ubuntu'da grub-pc bunu ister, internetsiz BIOS kurulumu için hazır dursun
+grub-gfxpayload-lists
 grub-efi-amd64-bin
 grub-efi-amd64-signed
 shim-signed

@@ -86,11 +86,13 @@ mount --bind /dev "$KOK/dev"; mount --bind /dev/pts "$KOK/dev/pts"
 mount -t proc proc "$KOK/proc"; mount -t sysfs sys "$KOK/sys"; mount -t tmpfs run "$KOK/run"
 printf '#!/bin/sh\nexit 101\n' > "$KOK/usr/sbin/policy-rc.d"; chmod 755 "$KOK/usr/sbin/policy-rc.d"
 chroot "$KOK" apt-get update
+mv "$KOK/etc/apt/sources.list.d/yalin-mozilla.sources" "$IS/" 2>/dev/null || true  # derleme boyunca aynı depo iki kez yazılı olmasın
 for k in "$KOK"/root/kanca/*; do
     echo "-- $(basename "$k")"
     chroot "$KOK" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
         DEBIAN_FRONTEND=noninteractive sh "/root/kanca/$(basename "$k")"
 done
+[ -n "$DENEME" ] || mv "$IS/yalin-mozilla.sources" "$KOK/etc/apt/sources.list.d/"
 chroot "$KOK" update-initramfs -u -k all
 
 echo "== 5/7 Temizlik"
