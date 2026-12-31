@@ -27,7 +27,7 @@ for p in grub-pc grub-efi-amd64; do
 done
 # Sihirbazda adı geçen her adım gerçekten var mı?
 for m in $(sed -n '/^- exec:/,/^- show:/s/^  - //p' /etc/calamares/settings.conf); do
-    ls -d /usr/lib/calamares/modules/"$m" /usr/lib/*/calamares/modules/"$m" >/dev/null 2>&1 || { echo "Calamares adımı yok: $m" >&2; exit 1; }
+    [ -n "$(ls -d /usr/lib/calamares/modules/"$m" /usr/lib/*/calamares/modules/"$m" 2>/dev/null)" ] || { echo "Calamares adımı yok: $m" >&2; exit 1; }
 done
 # Bizim yazdığımız casper.conf açılış imajına girmiş mi (update-initramfs en sonda, derle.sh'de)
 grep -q '^export FLAVOUR="..*"' /etc/casper.conf
