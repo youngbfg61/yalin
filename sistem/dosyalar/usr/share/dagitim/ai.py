@@ -199,7 +199,7 @@ def yavas():
     for x in s.splitlines():
         p = x.split(None, 4)
         if len(p) == 5:
-            a = uyg.setdefault(re.sub(r"^(Isolated|Web|WebExtensions|Privileged|RDD|Socket|Utility).*", "firefox-esr", p[4]), [0.0, 0])
+            a = uyg.setdefault(re.sub(r"^(firefox|forkserver|Isolated|Web|WebExtensions|Privileged|RDD|Socket|Utility).*", "firefox-esr", p[4]), [0.0, 0])
             a[0] += float(p[2])
             a[1] += int(p[3])
     m = dict(re.findall(r"^(\w+):\s+(\d+)", open("/proc/meminfo", encoding="ascii").read(), re.M))

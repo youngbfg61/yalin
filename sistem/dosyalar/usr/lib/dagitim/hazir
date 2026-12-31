@@ -168,7 +168,7 @@ def onbellek():
     subprocess.run(["ionice", "-c3", "-p", str(os.getpid())], capture_output=True)
     bos = int(next(x for x in open("/proc/meminfo", encoding="ascii") if x.startswith("MemAvailable")).split()[1]) * 1024
     hak = min(bos * .3, 900e6)
-    for d in ("/usr/lib/firefox-esr/libxul.so", "/usr/lib/firefox-esr/omni.ja", "/usr/lib/firefox-esr/browser/omni.ja",
+    for d in (*(x for y in ("libxul.so", "omni.ja", "browser/omni.ja") for x in glob.glob("/usr/lib/firefox*/" + y)),
               *(f"/usr/lib/libreoffice/program/{x}" for x in ("libmergedlo.so", "libswlo.so", "libsclo.so", "libvclplug_gtk3lo.so", "soffice.bin", "types.rdb", "services/services.rdb")),
               *glob.glob("/usr/lib/x86_64-linux-gnu/libicudata.so.*"), "/usr/share/icons/elementary-xfce/icon-theme.cache"):
         try:

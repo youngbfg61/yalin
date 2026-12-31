@@ -53,7 +53,7 @@ def olc(taban):
     m.calistir("(libreoffice --writer >/dev/null 2>&1 &) ; sleep 40", "genc", 90)
     m.resim("o2-writer")
     m.calistir("free -m; swapon --show; cat /proc/pressure/memory")
-    kontrol("Firefox ve Writer açık", not m.calistir("pgrep soffice.bin && pgrep firefox-esr | head -1")[0])
+    kontrol("Firefox ve Writer açık", not m.calistir("pgrep soffice.bin && pgrep -af '[f]irefox-esr' | cut -c1-120 | head -2 | grep .")[0])
     m.calistir("(yazilim-merkezi >/dev/null 2>&1 &) ; sleep 60", "genc", 90)
     m.resim("o3-merkez")
     m.calistir("free -m; ps -eo pss,args --sort=-pss | cut -c1-100 | grep -iE 'software|packagekit|yazilim' | head -5")
@@ -66,7 +66,7 @@ def olc(taban):
                "https://en.wikipedia.org/wiki/Istanbul https://www.reddit.com; do yalin-tarayici --new-tab $s >/dev/null 2>&1; sleep 7; done; sleep 20", "genc", 300)
     m.resim("o4-zor")
     m.calistir("free -m; swapon --show; cat /proc/pressure/memory; uptime; journalctl -b --no-pager | grep -iE 'earlyoom.*sending|out of memory|killed process' | tail")
-    kontrol("Zorlanınca Firefox ayakta", not m.calistir("pgrep -x firefox-esr | head -1 | grep .")[0])
+    kontrol("Zorlanınca Firefox ayakta", not m.calistir("pgrep -af '[f]irefox-esr' | head -1 | grep .")[0])
     kontrol("Zorlanınca Writer ayakta", not m.calistir("pgrep soffice.bin")[0])
     kontrol("Zorlanınca masaüstü ayakta", not m.calistir("pgrep xfce4-panel && pgrep xfwm4 && pgrep xfdesktop")[0])
     b = time.time()
@@ -286,7 +286,7 @@ chmod +x /usr/local/bin/sor; rm -f /tmp/takildi
     kontrol("Windows diski bırakıldı ve değişmedi", oku(m, "findmnt -n -S LABEL=Windows") == "" and not m.calistir("md5sum -c /var/win.md5")[0])
     m.calistir("(yalin-tarayici --sorma >/dev/null 2>&1 &); sleep 30", "genc", 60)
     m.resim("w5-firefox")
-    m.calistir("pkill -x firefox-esr; sleep 5", "genc")
+    m.calistir("pkill -f '[f]irefox-esr'; sleep 5", "genc")
     kontrol("Yer imi tarayıcıda", oku(m, "python3 -c \"import sys;sys.path.insert(0,'/usr/share/dagitim');import tasin;print(list(tasin.duz(tasin.firefox_oku('/home/genc/.local/share/yalin-tarayici/places.sqlite'))))\"", "genc").count("ornek.com") == 1)
 
     # --- Telefonunu Bağla
@@ -399,7 +399,7 @@ def hiz(taban):
     kontrol("Sohbet kapısı hazır", '"kurulu": false' in oku(m, "curl -s --max-time 20 http://localhost:8767/api/durum", "genc"))
     m.calistir("yalin-tarayici http://localhost:8767/ ; sleep 8", "genc", 60)
     m.resim("t3-sohbet")
-    m.calistir("pkill -x firefox-esr; sleep 3; (yalin-ai --sor 'gökyüzü neden mavi' >/dev/null 2>&1 &); sleep 5", "genc")
+    m.calistir("pkill -f '[f]irefox-esr'; sleep 3; (yalin-ai --sor 'gökyüzü neden mavi' >/dev/null 2>&1 &); sleep 5", "genc")
     m.resim("t4-sohbet-kur")
     m.calistir("pkill -f '[b]in/yalin-ai'; systemctl --user status yalin-sohbet.socket --no-pager | head -4; gorunum --duzen rihtim; sleep 6; cat ~/.config/dagitim-duzen", "genc")
     m.resim("h1b-rihtim", True)
@@ -595,7 +595,7 @@ def gelistir(taban):
     m.resim("d2-calisiyor", True)
     m.calistir("(yalin-tarayici --sorma http://localhost:8080/phpmyadmin/ >/dev/null 2>&1 &); sleep 30", "genc", 60)
     m.resim("d3-phpmyadmin", True)
-    m.calistir("pkill -x firefox-esr", "genc")
+    m.calistir("pkill -f '[f]irefox-esr'", "genc")
     m.calistir("cat > /tmp/s.py <<'S'\nimport sys\nsys.path.insert(0, '/usr/share/dagitim')\nimport gelistirici as g\ntry:\n    g.sql_kur(lambda s: None)\n    print('SQLTAMAM' if g.sql_bekle(200) else 'SQLYOK', g.sql_durum())\n"
                "except Exception as h:\n    print('SQLHATA', h)\nS\npython3 /tmp/s.py > /tmp/s.log 2>&1; cat /tmp/s.log; podman logs --tail 5 yalin-sql; free -m", "genc", 900)
     kontrol("SQL Server çalışıyor", "SQLTAMAM" in oku(m, "cat /tmp/s.log"))
@@ -712,7 +712,7 @@ def temel(taban):
     kontrol("Tarayıcı korumalı alanda çalışıyor", "denied" not in o("journalctl -k -b --no-pager | grep -i 'apparmor.*denied.*firefox' | head -3").lower())
     for u in ("hakkinda", "gorunum", "guc-ekran", "dil-saat", "guncelleme-yoneticisi", "yazilim-merkezi", "yalin-gelistirici", "telefon-bagla", "windowstan-tasin", "exe-ac", "baslarken"):
         kontrol(f"Açılıyor: {u}", not m.calistir(f"n=$(xdotool search --onlyvisible --name . 2>/dev/null | wc -l); ({u} >/tmp/u.log 2>&1 &); for i in $(seq 60); do sleep .25; [ $(xdotool search --onlyvisible --name . 2>/dev/null | wc -l) -gt $n ] && k=0 && break; done; tail -3 /tmp/u.log; pkill -f '[b]in/{u}'; pkill -x {u[:15]}; sleep 1; exit ${{k:-1}}", "genc")[0])
-    m.calistir("pkill -x firefox-esr; (hakkinda >/dev/null 2>&1 &); sleep 5", "genc")
+    m.calistir("pkill -f '[f]irefox-esr'; (hakkinda >/dev/null 2>&1 &); sleep 5", "genc")
     m.resim("t3-hakkinda")
     m.kapat()
 
