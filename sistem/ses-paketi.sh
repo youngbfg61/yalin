@@ -8,7 +8,7 @@ CIKTI=$(readlink -f "$1"); SES_SURUM=1.0
 G=$(mktemp -d); trap 'rm -rf "$G"' EXIT; cd "$G"
 pip download -q --no-deps --python-version 3.12 --platform manylinux2010_x86_64 --only-binary=:all: vosk==0.3.45 -d .
 mv vosk-*.whl vosk.whl
-curl -sSfL --retry 4 -o tr.zip https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip
+curl -sSfL --retry 4 --connect-timeout 20 --speed-limit 5000 --speed-time 30 -o tr.zip https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip
 sha256sum -c - <<S
 25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f  vosk.whl
 8c8d07cec1bce31add14967c16891c84152cdf76d391e33c08278119b9ea96e5  tr.zip

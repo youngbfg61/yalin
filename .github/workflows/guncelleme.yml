@@ -70,7 +70,7 @@ jobs:
           if [ "${{ matrix.senaryo }}" = ai ]; then  # Yalın AI'ya söylenecek cümleler
             pip install -q piper-tts 2>&1 | tail -1
             b=https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx
-            curl -sSfL --retry 4 -o /tmp/s.onnx $b; curl -sSfL --retry 4 -o /tmp/s.onnx.json $b.json
+            curl -sSfL --retry 4 --connect-timeout 20 --speed-limit 5000 --speed-time 30 -o /tmp/s.onnx $b; curl -sSfL --retry 4 -o /tmp/s.onnx.json $b.json
             echo "yalın sesi yüzde yirmi yap" | piper -m /tmp/s.onnx -f /tmp/depo/soz1.wav
             echo "yalın karanlık moda geç" | piper -m /tmp/s.onnx -f /tmp/depo/soz2.wav
           fi
