@@ -1,4 +1,4 @@
-name: Dil modeli dene
+name: Sohbet motoru ve modeli
 on:
   workflow_dispatch:
   push:
@@ -7,28 +7,15 @@ on:
 permissions:
   contents: read
 jobs:
-  model:
+  ozet:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        m: ['Qwen3.5-2B', 'Qwen3.5-4B', 'gemma-4-E2B-it', 'gemma-3-4b-it']
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for t in $(gh release list -R ggml-org/llama.cpp -L 25 --json tagName -q '.[].tagName'); do
-            gh release download "$t" -R ggml-org/llama.cpp -p '*bin-ubuntu-x64.tar.gz' -D /tmp/l 2>/dev/null && { echo "llama $t"; break; }
-          done
-          ls /tmp/l || gh release view -R ggml-org/llama.cpp --json assets -q '.assets[].name'
-          mkdir /tmp/ll; tar xf /tmp/l/*.tar.gz -C /tmp/ll; b=$(find /tmp/ll -name llama-server | head -1); export LD_LIBRARY_PATH=$(dirname $b)
-          for k in unsloth bartowski ggml-org; do
-            for r in "$k/${{ matrix.m }}-GGUF" "$k/google_${{ matrix.m }}-GGUF" "$k/Qwen_${{ matrix.m }}-GGUF"; do
-              f=$(curl -sSf "https://huggingface.co/api/models/$r/tree/main" 2>/dev/null | python3 -c 'import sys,json;l=[(x["path"],x["size"]) for x in json.load(sys.stdin) if "Q4_K_M" in x["path"] and "mmproj" not in x["path"]];print(l[0][0] if l else "")' || true)
-              [ -n "$f" ] && break 2
-            done
-          done
-          echo "MODEL $r $f"; curl -sSfL -o /tmp/m.gguf "https://huggingface.co/$r/resolve/main/$f"; ls -la /tmp/m.gguf; mv /tmp/m.gguf "/tmp/${{ matrix.m }}.gguf"; nproc
-          python3 sinama/model.py $b "/tmp/${{ matrix.m }}.gguf"
+          gh release download b13841 -R ggml-org/llama.cpp -p '*bin-ubuntu-x64.tar.gz' -D /tmp/l; sha256sum /tmp/l/*; ls -la /tmp/l
+          mkdir /tmp/ll; tar xf /tmp/l/*.tar.gz -C /tmp/ll; find /tmp/ll -type f -printf '%s %p\n' | sort -n | tail -40; find /tmp/ll -type l | head -20
+          docker run --rm -v /tmp/ll:/ll debian:trixie bash -c 'apt-get update -qq; apt-get install -y -qq libgomp1 libstdc++6 >/dev/null; b=$(find /ll -name llama-server); ldd $b; cd $(dirname $b); for f in *.so*; do ldd $f | grep "not found" && echo $f; done; $b --version'
+          curl -sS https://huggingface.co/api/models/unsloth/gemma-4-E2B-it-GGUF | python3 -c 'import sys,json;d=json.load(sys.stdin);print("REV",d["sha"],d.get("gated"),d.get("cardData",{}).get("license"),d.get("cardData",{}).get("base_model"))'
+          curl -sS https://huggingface.co/api/models/unsloth/gemma-4-E2B-it-GGUF/tree/main | python3 -c 'import sys,json;[print(x["path"],x["size"],x.get("lfs",{}).get("oid")) for x in json.load(sys.stdin)]'

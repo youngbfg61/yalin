@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True
 
 VERI = "/usr/share/yalin-tarayici"
 P = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "yalin-tarayici")
-TASI = ("places.sqlite", "favicons.sqlite", "key4.db", "logins.json", "cert9.db", "cookies.sqlite", "formhistory.sqlite", "permissions.sqlite")
+TASI = ("places.sqlite", "favicons.sqlite", "key4.db", "logins.json", "logins.db", "cert9.db", "cookies.sqlite", "formhistory.sqlite", "permissions.sqlite")
 
 
 def eski_profil():

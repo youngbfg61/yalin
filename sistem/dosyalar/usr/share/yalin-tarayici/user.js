@@ -9,6 +9,8 @@ user_pref("sidebar.main.tools", "aichat,bookmarks,history,syncedtabs");
 user_pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
 user_pref("browser.tabs.groups.enabled", true);
 user_pref("browser.uidensity", 0);
+user_pref("browser.tabs.inTitlebar", 1);  // Başlık çubuğu ayrı yer kaplamasın
+user_pref("browser.translations.neverTranslateLanguages", "tr");
 user_pref("browser.toolbars.bookmarks.visibility", "newtab");
 // Açılış ve karşılama
 user_pref("browser.startup.homepage", "file:///usr/share/yalin-tarayici/yeni.html");
