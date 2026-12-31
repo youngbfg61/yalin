@@ -22,7 +22,7 @@ AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "backgrounds")
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
 YAZI = "Inter 10"
-ILK_DUVAR = "zeytin"  # Kullanıcı seçene kadar gelen duvar kağıdı
+ILK_DUVAR = "gol"  # Kullanıcı seçene kadar gelen duvar kağıdı
 GORUNUM_SURUMU = "2.0"
 TARIH = "\u2002%d.%m.%Y\u2002"  # Boşluklar saati panelin kenarından ayırır
 UCBIRIM = (("color-background", "string", "#182225"), ("color-foreground", "string", "#e4eae8"), ("color-cursor", "string", "#7bd0ca"),
@@ -107,6 +107,12 @@ def ekranlar():
     return [x.split()[-1] for x in s if x.strip()]
 
 
+def duvar_yolu(ad):
+    """Çizimler .png, 3D manzara .jpg"""
+    y = f"{DUVAR}/{ad}.jpg"
+    return y if os.path.exists(y) else f"{DUVAR}/{ad}.png"
+
+
 def duvar_uygula(yol, bicim=5):
     for e in ekranlar():
         p = f"/backdrop/screen0/monitor{e}/workspace0"
@@ -126,7 +132,7 @@ def secili_duvar():
     except (OSError, IndexError, ValueError):
         pass
     kod, koyu = simdiki_tema()
-    return f"{DUVAR}/{ILK_DUVAR if kod in (None, 'orman') else kod}{'-koyu' if koyu else ''}.png", 5
+    return duvar_yolu(f"{ILK_DUVAR if kod in (None, 'orman') else kod}{'-koyu' if koyu else ''}"), 5
 
 
 def saat_yolu():
@@ -206,8 +212,8 @@ def yeni_yazi_ve_duvar():
 
 def varsayilan_duvar(eski):
     for ek in ("", "-koyu"):
-        if secili_duvar() == (f"{DUVAR}/{eski}{ek}.png", 5) and simdiki_tema() == ("orman", bool(ek)):
-            duvar_uygula(f"{DUVAR}/{ILK_DUVAR}{ek}.png")
+        if secili_duvar() == (duvar_yolu(eski + ek), 5) and simdiki_tema() == ("orman", bool(ek)):
+            duvar_uygula(duvar_yolu(ILK_DUVAR + ek))
             break
 
 
@@ -411,7 +417,7 @@ def arayuz():
             koyu = self.koyu.get_active()
             tema_uygula(self.kod, koyu)
             if self.birlikte.get_active():
-                duvar_uygula(f"{DUVAR}/{self.kod}{'-koyu' if koyu else ''}.png")
+                duvar_uygula(duvar_yolu(f"{self.kod}{'-koyu' if koyu else ''}"))
                 self.duvar_isaretle()
 
         def tema_secildi(self, _w, c):
@@ -442,9 +448,9 @@ def arayuz():
                                         min_children_per_line=2, homogeneous=True, column_spacing=6, row_spacing=6,
                                         activate_on_single_click=True, valign=Gtk.Align.START)
             self.duvarlar.connect("child-activated", lambda _w, c: duvar_uygula(c.yol, int(self.bicim.get_active_id())))
-            for kod in (*AILELER, *EK_DUVAR):
+            for kod in (*EK_DUVAR, *AILELER):
                 for ek in ("", "-koyu"):
-                    self.duvar_karti(f"{DUVAR}/{kod}{ek}.png", f"{VERI}/onizleme/{kod}{ek}.png")
+                    self.duvar_karti(duvar_yolu(kod + ek), f"{VERI}/onizleme/{kod}{ek}.png")
             for yol in sorted(glob.glob(f"{glob.escape(KISISEL)}/*")):
                 self.duvar_karti(yol, yol)
             kutu.pack_start(self.duvarlar, True, True, 0)
@@ -762,7 +768,7 @@ def arayuz():
                 self.menu_doldur()
             self.kod = "orman"
             tema_uygula("orman", False)
-            duvar_uygula(f"{DUVAR}/{ILK_DUVAR}.png")
+            duvar_uygula(duvar_yolu(ILK_DUVAR))
             self.dolduruyor = True
             self.koyu.set_active(False)
             self.bicim.set_active_id("5")
@@ -782,9 +788,9 @@ if __name__ == "__main__":
         kod, _k = simdiki_tema()
         tema_uygula(kod or "orman", koyu)
         yol, bicim = secili_duvar()
-        ad = os.path.basename(yol).removesuffix(".png").removesuffix("-koyu")
-        if os.path.dirname(yol) == DUVAR and os.path.exists(f"{DUVAR}/{ad}{'-koyu' if koyu else ''}.png"):
-            duvar_uygula(f"{DUVAR}/{ad}{'-koyu' if koyu else ''}.png", bicim)
+        ad = os.path.splitext(os.path.basename(yol))[0].removesuffix("-koyu")
+        if os.path.dirname(yol) == DUVAR and os.path.exists(duvar_yolu(f"{ad}{'-koyu' if koyu else ''}")):
+            duvar_uygula(duvar_yolu(f"{ad}{'-koyu' if koyu else ''}"), bicim)
     elif "--duzen" in sys.argv:  # tek, rihtim ya da klasik
         duzen_uygula(sys.argv[sys.argv.index("--duzen") + 1])
     elif "--oturum" in sys.argv:

@@ -22,6 +22,8 @@ for f in "$T"/*.svg; do
     rsvg-convert -w 336 "$f" -o "$G/onizleme/$ad.png"
 done
 rm -rf "$T"
+# Göl: Blender ile modellenmiş 3D manzara (kaynağı gorsel/duvar/gol.py), hazır resim olarak durur
+for ad in gol gol-koyu; do install -m644 "$K/gorsel/duvar/$ad.jpg" "$B/$ad.jpg"; install -m644 "$K/gorsel/duvar/kucuk-$ad.png" "$G/onizleme/$ad.png"; done
 cp "$S/tema/renkler.py" "$G/"
 cp "$K/gorsel/logo.svg" "$G/"
 if [ -n "$DEPO_URL" ]; then

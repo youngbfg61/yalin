@@ -9,4 +9,4 @@ AILELER = {
     "komur": ("Kömür", "#46525e", "#74869a", "#1c2126", "slate"),
 }
 # Kendi teması olmayan duvar kağıtları
-EK_DUVAR = ("zeytin", "sedir", "bogaz")
+EK_DUVAR = ("gol", "zeytin", "sedir", "bogaz")

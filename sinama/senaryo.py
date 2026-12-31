@@ -38,9 +38,9 @@ def olc(taban):
     # Site için bütün temaların resimleri
     for kod in ("orman", "deniz", "kiremit", "erik", "cinar", "komur"):
         for ek in ("", "-koyu"):
-            duvar = "zeytin" if kod == "orman" else kod
+            duvar, uz = ("gol", "jpg") if kod == "orman" else (kod, "png")
             m.calistir(f"pkill -f '[b]in/gorunum'; xfconf-query -c xsettings -p /Net/ThemeName -s Yalin-{kod}{ek}; xfconf-query -c xfwm4 -p /general/theme -s Yalin-{kod}{ek}; "
-                       f"printf '/usr/share/backgrounds/dagitim/{duvar}{ek}.png\\n5\\n' > ~/.config/dagitim-duvar; gorunum --oturum; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
+                       f"printf '/usr/share/backgrounds/dagitim/{duvar}{ek}.{uz}\\n5\\n' > ~/.config/dagitim-duvar; gorunum --oturum; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
             m.resim(f"site-{kod}{ek}", True)
     m.calistir("pkill -f '[b]in/gorunum'; sleep 1; baslat; sleep 3", "genc")
     kontrol("Tema değişince de açılıyor", not m.calistir("xdotool search --onlyvisible --class yalin-baslat; xprop -root _NET_ACTIVE_WINDOW", "genc")[0])
@@ -531,7 +531,7 @@ def guncelle(taban):
     kontrol("Sürüm adı görünüyor", f"{surum} {adi}" in oku(m, ". /etc/os-release; echo $PRETTY_NAME"))
     kontrol("Yazı tipi yeni", oku(m, "xfconf-query -c xsettings -p /Gtk/FontName", "genc") == "Inter 10")
     kontrol("Uçbirim yazı tipi yeni", "JetBrains" in oku(m, "fc-match monospace"))
-    kontrol("Duvar kağıdı yeni", "zeytin.png" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
+    kontrol("Duvar kağıdı yeni", "gol.jpg" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
     kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
     kontrol("Kişisel dosya duruyor", oku(m, "cat /home/genc/dosyam.txt") == "benim")
     kontrol("Mevcut ayar dosyaları sorunsuz", oku(m, "find /etc -name '*.dpkg-dist' -o -name '*.dpkg-new' | grep -v dagitim.sources") == "")

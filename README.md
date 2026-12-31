@@ -12,7 +12,7 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 
 ## İçindekiler
 
-- **Masaüstü:** Xfce üzerinde Windows tarzı alt çubuk ve kendi Başlat ekranı (istersen rıhtım ya da klasik menü), kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), 18 özgün duvar kağıdı
+- **Masaüstü:** Xfce üzerinde Windows tarzı alt çubuk ve kendi Başlat ekranı (istersen rıhtım ya da klasik menü), kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), 20 özgün duvar kağıdı
 - **Uygulamalar:** Yalın Tarayıcı (Firefox motoru, dikey sekmeler, kendi yeni sekme sayfası), LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Debian ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
 - **Yalın AI:** Türkçe yaz ya da Win+Y'ye basıp söyle. Uygulama açar, ayar değiştirir, ses, internet ve yavaşlık sorununa bakar, hatırlatır, nasıl yapılacağını anlatır. Komutları kurallarla tanır. İstersen “sohbeti kur” dersin: 3 GB'lık Gemma 4 E2B modeli iner ve soru yanıtlar, metin yazar. Model bilgisayarın içinde llama.cpp ile çalışır, yazdıkların dışarı çıkmaz, 4-5 GB bellek kullanır, yanlış söyleyebilir. “Çalışma modu deyince Writer'ı aç” gibi yeni komutlar öğrenir, öğrendikleri `~/.local/share/yalin-ai/hafiza.json` dosyasında kalır. Yol tarifi ve web araması tarayıcıda açılır
@@ -112,7 +112,7 @@ VirtualBox'ta yeni makine: Debian 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 | Logo | `gorsel/logo.svg` |
 | USB açılış menüsü | `sistem/acilis-menusu.cfg` |
 | Tema renkleri | `sistem/tema/renkler.py` |
-| Duvar kağıtları | `sistem/tema/duvar.py` |
+| Duvar kağıtları | `sistem/tema/duvar.py`, 3D göl manzarası `gorsel/duvar/gol.py` (Blender) |
 | Kurulum sihirbazı | `sistem/kancalar/5040-kurulum.hook.chroot` |
 | Panel ve tema | `sistem/dosyalar/etc/skel/.config/` |
 | Güncelleme yöneticisi | `sistem/dosyalar/usr/bin/guncelleme-yoneticisi` |

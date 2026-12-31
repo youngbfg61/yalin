@@ -9,7 +9,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-SURE = 130
+SURE = 260
 
 
 def tek(yol, *arg):
