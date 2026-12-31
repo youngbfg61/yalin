@@ -1,0 +1,10 @@
+[Unit]
+Description=Yalın Geliştirici: MariaDB (sadece bu bilgisayara açık)
+After=basic.target
+[Service]
+ExecStart=/usr/lib/dagitim/gelistirici-calistir veritabani
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=3
+[Install]
+WantedBy=default.target

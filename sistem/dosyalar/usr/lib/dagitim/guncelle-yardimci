@@ -98,6 +98,61 @@ S
         apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 -o APT::Update::Error-Mode=any update
         exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 --no-remove --no-install-recommends \
             install wine wine64 wine32:i386 fonts-wine libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386 ;;
+    gelistirici)
+        # Yalın Geliştirici. Sunucular sistem servisi olarak kurulmaz, kullanıcı kendi hesabında çalıştırır
+        A="-y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 --no-remove -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+        case "${2:-}" in
+            web)
+                echo "phpmyadmin phpmyadmin/dbconfig-install boolean false" | debconf-set-selections
+                apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 update || true
+                # shellcheck disable=SC2086
+                apt-get $A --no-install-recommends install apache2-bin libapache2-mod-php mariadb-server-core mariadb-client phpmyadmin \
+                    php-cli php-mysql php-xml php-mbstring php-curl php-zip php-gd php-intl php-sqlite3 php-bcmath composer git unzip
+                # Sadece Yalın Geliştirici'nin sunucusunda geçerli: ayarı kullanıcının kendi dosyasından okur
+                cat > /etc/phpmyadmin/conf.d/yalin.php <<'S'
+<?php
+if (($_SERVER['YALIN_PMA'] ?? '') !== '' && is_readable($_SERVER['YALIN_PMA'])) {
+    $cfg['Servers'] = [1 => []];
+    require $_SERVER['YALIN_PMA'];
+}
+S
+                ;;
+            sql)
+                apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 update || true
+                # shellcheck disable=SC2086
+                apt-get $A --no-install-recommends install podman uidmap passt slirp4netns fuse-overlayfs crun netavark aardvark-dns dbus-user-session ;;
+            microsoft)
+                # VS Code ve .NET, Microsoft'un kendi deposundan. Depo sadece bu paketler için kullanılır
+                cat > /etc/apt/sources.list.d/yalin-microsoft.sources <<S
+Types: deb
+URIs: https://packages.microsoft.com/debian/13/prod
+Suites: trixie
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/yalin-microsoft.gpg
+
+Types: deb
+URIs: https://packages.microsoft.com/repos/code
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/yalin-microsoft.gpg
+S
+                cat > /etc/apt/preferences.d/yalin-microsoft <<S
+Package: *
+Pin: origin packages.microsoft.com
+Pin-Priority: 1
+
+Package: code dotnet-* aspnetcore-* netstandard-targeting-pack-*
+Pin: origin packages.microsoft.com
+Pin-Priority: 700
+S
+                echo "code code/add-microsoft-repo boolean false" | debconf-set-selections
+                apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 -o APT::Update::Error-Mode=any update
+                # shellcheck disable=SC2086
+                exec apt-get $A install code dotnet-sdk-10.0 ;;
+            *) exit 2 ;;
+        esac ;;
     dil)
         # dil KOD (örn. de_DE): yerel ayarı üret, varsayılan yap, çevirileri indir. 3 = bazı çeviriler inmedi
         case "${2:-}" in [a-z][a-z]_[A-Z][A-Z]|[a-z][a-z][a-z]_[A-Z][A-Z]) ;; *) echo "Geçersiz dil" >&2; exit 2 ;; esac
@@ -144,5 +199,5 @@ S
         "$0" klavye "${3:-us}"
         "$0" dil "${2:-}"
         systemctl restart lightdm.service ;;
-    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wine|deb DOSYA|kur PAKET|kaldir PAKET|flathub-oto ac/kapat|donanim|telefon" >&2; exit 2 ;;
+    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wine|deb DOSYA|kur PAKET|kaldir PAKET|flathub-oto ac/kapat|donanim|telefon|gelistirici web/sql/microsoft" >&2; exit 2 ;;
 esac

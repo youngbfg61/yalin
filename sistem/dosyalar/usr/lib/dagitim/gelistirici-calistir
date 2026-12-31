@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+"""systemd'nin çağırdığı parça: ayarı hazırlar, sunucuya dönüşür. web | veritabani | yenile"""
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+import gelistirici  # noqa: E402
+
+k = gelistirici.vt_hazirla() if sys.argv[1] == "veritabani" else gelistirici.web_hazirla()
+if sys.argv[1] == "yenile":
+    sys.exit(subprocess.run([*k[:3], "-k", "graceful"], check=False).returncode)
+os.execv(k[0], k)
