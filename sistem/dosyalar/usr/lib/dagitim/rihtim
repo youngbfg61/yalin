@@ -142,6 +142,9 @@ class Rihtim(Gtk.Window):
     def dinle(self, w):
         for o in ("state-changed", "geometry-changed"):
             w.connect(o, lambda *_x: self.gizlen_bak())
+        if w.get_window_type() == Wnck.WindowType.DOCK:
+            w.connect("geometry-changed", lambda *_x: self.panel_bak())
+            GLib.idle_add(self.panel_bak)
         w.connect("class-changed", lambda *_x: self.guncelle())
 
     def cop_bak(self):
@@ -199,6 +202,21 @@ class Rihtim(Gtk.Window):
         self.canlan()
 
     # --- Yer
+    def panel_boyu(self):
+        """Çubuk alta alınmışsa kalınlığı: rıhtım onun üstünde durur."""
+        g = self.mon
+        for w in self.ekran.get_windows():
+            if w.get_window_type() == Wnck.WindowType.DOCK and (w.get_class_group_name() or "").lower() == "xfce4-panel":
+                x, y, gn, yk = w.get_geometry()
+                if gn > g.width / 2 and yk < 120 and x < g.x + g.width and x + gn > g.x and y + yk >= g.y + g.height - 2 and y > g.y + g.height / 2:
+                    return yk
+        return 0
+
+    def panel_bak(self):
+        if hasattr(self, "mon") and self.panel_boyu() != self.panel:
+            self.yerles()
+        return False
+
     def yerles(self):
         m = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
         g = self.mon = m.get_geometry()
@@ -207,14 +225,15 @@ class Rihtim(Gtk.Window):
         self.cubuk = self.boy + DOLGU * 2
         self.resize(self.W, self.H)
         self.set_size_request(self.W, self.H)
-        self.move(g.x, g.y + g.height - self.H)
+        self.panel = self.panel_boyu()
+        self.move(g.x, g.y + g.height - self.H - self.panel)
         for o in self.ogeler:
             o.resim = None
         ayir = self.gizle == "asla" or self.gizle == "oto" and g.height >= 900
         self.ayrilan = ayir
         w = self.get_window()
         if w:
-            y = self.cubuk + ALT if ayir else 0
+            y = self.cubuk + ALT + self.panel if ayir else 0
             alt = Gdk.Screen.get_default().get_height() - (g.y + g.height)
             d = [0, 0, 0, y + alt if y else 0, 0, 0, 0, 0, 0, 0, g.x, g.x + g.width - 1]
             subprocess.Popen(["xprop", "-id", str(w.get_xid()), "-f", "_NET_WM_STRUT_PARTIAL", "32c", "-set", "_NET_WM_STRUT_PARTIAL", ", ".join(map(str, d))])
@@ -255,7 +274,7 @@ class Rihtim(Gtk.Window):
                 continue
             if w.is_fullscreen() and w is a or self.gizle == "hep":
                 h = 1.0
-            elif not self.ayrilan and (w is a or w.is_maximized()) and y + yk > g.y + g.height - self.cubuk - ALT:
+            elif not self.ayrilan and (w is a or w.is_maximized()) and y + yk > g.y + g.height - self.cubuk - ALT - self.panel:
                 gen = self.genislik()
                 if x < g.x + (g.width + gen) / 2 and x + gn > g.x + (g.width - gen) / 2:
                     h = 1.0
