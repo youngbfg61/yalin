@@ -152,7 +152,7 @@ footer{background:var(--derin);color:#dbe4e1;padding:40px max(5vw,16px)}footer .
   <p style="margin-top:14px">Kodu açık, GPL-3.0 lisanslı. Reklam ve ücret yok. <a href="https://github.com/youngbfg61/yalin">Kaynak koduna GitHub'dan bakabilirsin.</a></p>
 </div></div></section>
 <section class="band" id="sorular"><div class="ic sss"><h2>Sık sorulanlar</h2><div id="sss"></div></div></section>
-<footer><div class="ic"><img src="img/logo.svg" alt="Yalın"><p>Yalın bağımsız bir projedir. Debian tabanlıdır ama resmi bir Debian ürünü değildir. Debian, Software in the Public Interest'in; LibreOffice, Firefox ve NVIDIA kendi sahiplerinin markasıdır.</p></div></footer>
+<footer><div class="ic"><img src="img/logo.svg" alt="Yalın"><p>Yalın bağımsız bir projedir. Debian tabanlıdır ama resmi bir Debian ürünü değildir. Debian, Software in the Public Interest'in; LibreOffice, Firefox, NVIDIA, Windows, Visual Studio ve SQL Server kendi sahiplerinin markasıdır.</p></div></footer>
 
 <script>
 {
@@ -174,11 +174,13 @@ const uygula = () => {
 $("sec").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.id === "koyu") koyu = !koyu; else t = b.dataset.k; uygula(); });
 uygula();
 $("liste").innerHTML = [
- ["Başlat ve rıhtım","Win tuşuna bas: tam ekran Başlat uygulama bulur, hesap yapar. Altta üstüne gelince büyüyen rıhtım durur. Klasik panele tek tıkla dönülür."],
- ["Yalın AI","Türkçe yaz ya da Win+Y'ye basıp söyle: uygulama açar, ses ve internet sorununa bakar, ayar değiştirir. Senden yeni komutlar öğrenir. İnternetsiz çalışır, söylediklerin bilgisayarından çıkmaz."],
+ ["Tanıdık masaüstü","Altta tek çubuk, solda Başlat: Windows'tan gelen yabancılık çekmez. İstersen büyüyen rıhtıma ya da klasik menüye geç."],
+ ["Yalın Tarayıcı","Sekmeler yanda, Yalın AI yan çubukta. Firefox'un motorunu ve güvenlik güncellemelerini kullanır, yer imlerini ve parolalarını taşır."],
+ ["Yalın AI","Türkçe yaz ya da Win+Y'ye basıp söyle: uygulama açar, sorun giderir, senden yeni komutlar öğrenir. 3 GB'lık modeli indirirsen sohbet de eder. İnternetsiz çalışır, yazdıkların bilgisayarından çıkmaz."],
+ ["Yalın Geliştirici","PHP, MySQL, phpMyAdmin, WordPress, Laravel ve SQL Server tek pencerede. VS Code ve .NET tek düğmeyle kurulur."],
  ["Windows'tan Taşın","Aynı bilgisayardaki Windows'tan belgelerini, fotoğraflarını ve yer imlerini alır. Windows'a dokunmaz."],
  ["Telefonunu Bağla","Karekodu okut, uygulama kurmadan dosya gönder al ya da telefonu fare ve sunum kumandası yap."],
- ["İnternet ve ofis","Firefox, LibreOffice Writer, Calc ve Impress. Türkçe arayüz ve yazım denetimi."],
+ ["Ofis","LibreOffice Writer, Calc ve Impress; belgeler, tablolar ve sunumlar. Türkçe arayüz ve yazım denetimi."],
  ["Uygulama kurma","Yazılım Merkezi'nde Spotify, Discord, Steam gibi binlerce uygulama var. Ara ve kur ya da indirdiğin .deb dosyasına çift tıkla."],
  ["Windows uygulamaları",".exe dosyasına çift tıkla. Birçok program ve oyun Wine ile çalışır, hepsi değil."],
  ["Görünüm","Altı renk, koyu mod, on sekiz özgün duvar kağıdı ve kendi simge takımı. Panel, yazı ve pencere ayarları aynı uygulamada."],
@@ -187,7 +189,7 @@ $("liste").innerHTML = [
  ["Televizyon ve ikinci ekran","HDMI takınca seçim penceresi açılır. Miracast destekleyen televizyona Win+K ile kablosuz yansıtılır."],
  ["Dil ve klavye","Kurulumda dil, konum ve klavye seçilir. Birden çok klavye düzeni panelden değiştirilir."],
  ["Tek yerden ayar","Ekran, ses, bağlantı, yazıcı, diskler, güvenlik duvarı ve güncelleme Ayarlar'da toplanır."],
- ["Sağlamlık","Bellek dolunca donmayı önleyen koruma, yarım kalan güncellemeyi onarma ve güncellemeden önce alınan geri dönüş noktası."]
+ ["Sağlamlık","Bellek dolunca donmayı önleyen koruma, yarım kalan güncellemeyi onarma ve güncellemeden önce alınan geri dönüş noktası. Güncellemeden sonra üç açılışta giriş ekranı gelmezse sistem o noktaya kendisi döner."]
 ].map(([a,b]) => `<div><h3>${a}</h3><p>${b}</p></div>`).join("");
 $("sss").innerHTML = [
  ["Windows'umu siler mi?","Sadece \"Diski sil\" seçersen. Diskte yer varsa sihirbaz Windows'un yanına kurma seçeneği de sunar. İki sistem açılış menüsünde görünür. Her durumda önce yedek al."],
@@ -195,6 +197,8 @@ $("sss").innerHTML = [
  ["Windows programlarım çalışır mı?","Birçoğu çalışır: .exe dosyasına çift tıkla, gereken Wine tek tıkla kurulur. Hile korumalı oyunlar, yeni Office ve Adobe sürümleri çoğunlukla çalışmaz."],
  ["Secure Boot'u kapatmam gerekir mi?","Hayır. Yalnızca NVIDIA'nın kendi sürücüsünü kuracaksan kapatman gerekir."],
  ["Canlı oturumda yaptıklarım kaybolur mu?","Evet, bilgisayarı kapatınca silinir. Kaydetmek istediklerini başka bir belleğe ya da internete at."],
+ ["Yalın AI ChatGPT kadar iyi mi?","Hayır. Bilgisayarının içinde çalışan küçük bir model: tarif, çeviri, mektup ve kısa sorularda işe yarar, güncel şeyleri bilmez ve yanlış söyleyebilir. Sohbet için 8 GB bellek önerilir."],
+ ["Visual Studio çalışır mı?","Hayır, Visual Studio ve SQL Server Management Studio'nun Linux sürümü yok. SQL Server'ın kendisi çalışır; yerlerine VS Code, JetBrains Rider ve DBeaver kurabilirsin."],
  ["Pardus ya da Ubuntu'dan farkı ne?","Onlar büyük ekiplerin genel amaçlı sistemleri. Yalın küçük bir projedir: az uygulama, tek bir görünüm dili ve Debian'ın depoları."]
 ].map(([s,c],i) => `<details${i ? "" : " open"}><summary>${s}</summary><p>${c}</p></details>`).join("");
 if (/^[\w.-]+\/[\w.-]+$/.test(DEPO)) {
