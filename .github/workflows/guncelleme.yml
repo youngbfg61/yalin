@@ -1,32 +1,42 @@
-name: Güncellemeyi sına
-# Yayındaki ISO'yu kurar (disk saklanır), sonra güncellemeyi ve kurulu sistemi onun üstünde dener. ISO üretmez.
+name: Kurulu sistemi sına
+# Bu daldan üretilen ISO'yu kurar, sonra her özelliği kurulu sistemde dener. "ISO üret" bitince o çağırır.
+# Elle çalıştırılırsa dalın son ISO'suyla dener.
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       senaryo:
-        description: "Tek senaryo: olc, guncelle, merkez, ai, hiz, onarim, gelistir ya da wifi (boş: hepsi)"
+        description: "Tek senaryo: temel, wifi, nvidia, olc, guncelle, merkez, ai, hiz, onarim, gelistir (boş: hepsi)"
         type: string
-  push:
-    branches: [main, 'surum-*']
-    paths: ['ayarlar.conf', 'sistem/**', 'sinama/makine.py', 'sinama/taban.py', 'sinama/senaryo.py', '.github/workflows/guncelleme.yml']
 concurrency:
-  group: guncelleme-${{ github.ref_name }}-${{ inputs.senaryo }}
+  group: kurulu-${{ github.ref_name }}-${{ inputs.senaryo }}
   cancel-in-progress: true
 permissions:
   contents: read
-env:
-  TABAN: v1.2
+  actions: read
 jobs:
   taban:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      no: ${{ steps.b.outputs.no }}
     steps:
       - uses: actions/checkout@v5
+      - id: b
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # ISO üretiminin içinden çağrıldıysa aynı çalışmanın dosyası, yoksa bu dalda ISO'su olan son çalışma
+          no=$GITHUB_RUN_ID
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$no/artifacts" -q '.artifacts[].name' | grep -qx iso; then
+            no=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=iso&per_page=50" -q "[.artifacts[] | select(.workflow_run.head_branch==\"$GITHUB_REF_NAME\" and .expired==false)][0].workflow_run.id")
+          fi
+          echo "no=$no" | tee -a "$GITHUB_OUTPUT"
       - id: o
         uses: actions/cache@v5
         with:
           path: /mnt/taban
-          key: taban-${{ env.TABAN }}-${{ hashFiles('sinama/taban.py') }}
+          key: taban-${{ steps.b.outputs.no }}-${{ hashFiles('sinama/taban.py') }}
           lookup-only: true
       - if: steps.o.outputs.cache-hit != 'true'
         env:
@@ -35,38 +45,35 @@ jobs:
           sudo mkdir -p /mnt/taban /mnt/iso; sudo chown "$USER" /mnt/taban /mnt/iso
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf imagemagick >/dev/null
-          gh release download "$TABAN" -p '*.iso*' -D /mnt/iso
+          gh run download "${{ steps.b.outputs.no }}" -n iso -D /mnt/iso
           (cd /mnt/iso && sha256sum -c ./*.sha256)
           sudo python3 sinama/taban.py /mnt/iso/*.iso /mnt/taban/disk.qcow2
           sudo chown -R "$USER" /mnt/taban; ls -lh /mnt/taban
-  sina:
+  senaryo:
     needs: taban
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["olc","guncelle","merkez","ai","hiz","onarim","gelistir","wifi"]') }}
+        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["temel","wifi","nvidia","olc","guncelle","merkez","ai","hiz","onarim","gelistir"]') }}
     steps:
       - uses: actions/checkout@v5
       - run: sudo mkdir -p /mnt/taban; sudo chown "$USER" /mnt/taban
       - uses: actions/cache/restore@v5
         with:
           path: /mnt/taban
-          key: taban-${{ env.TABAN }}-${{ hashFiles('sinama/taban.py') }}
+          key: taban-${{ needs.taban.outputs.no }}-${{ hashFiles('sinama/taban.py') }}
           fail-on-cache-miss: true
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
+      - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf imagemagick >/dev/null
-          # Yeni sürümü geçici anahtarla imzalanmış bir depoya koy, makine 10.0.2.2 üzerinden görür
-          sudo apt-get install -y -qq librsvg2-bin apt-utils grub-common fonts-dejavu-core >/dev/null
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf imagemagick ntfs-3g librsvg2-bin apt-utils grub-common fonts-dejavu-core >/dev/null
+          # Güncelleme gerçekten denensin: aynı kod bir sonraki sürüm numarasıyla, geçici anahtarla imzalı depoda. Makine 10.0.2.2 üzerinden görür
+          sed -i -E 's/^SURUM="([^"]*)"/SURUM="\1.1"/' ayarlar.conf; grep ^SURUM= ayarlar.conf
           gpg --batch --passphrase '' --quick-gen-key "Sinama <sina@localhost>" ed25519 sign 1d
           gpg --export > sistem/anahtar/depo.gpg
           mkdir /tmp/depo; bash sistem/paket-yap.sh /tmp/depo; bash sistem/ses-paketi.sh /tmp/depo; bash sistem/sohbet-paketi.sh /tmp/depo; bash sistem/depo-yap.sh /tmp/depo
           cp sistem/anahtar/depo.gpg /tmp/depo/anahtar.gpg
-          mkdir /tmp/depo/onceki; gh release download v1.6 -p '*.deb' -O /tmp/depo/onceki/eski.deb
           if [ "${{ matrix.senaryo }}" = ai ]; then  # Yalın AI'ya söylenecek cümleler
             pip install -q piper-tts 2>&1 | tail -1
             b=https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx

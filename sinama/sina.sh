@@ -1,7 +1,8 @@
 #!/bin/bash
-# ISO'yu sanal makinede dener: UEFI + Secure Boot ile USB'den açar, diske kurar, kurulan sistemi açar.
+# ISO'yu sanal makinede dener: UEFI + Secure Boot ile USB'den açar (kurulumda ağ kartı bile yok: çevrimdışı), diske kurar, kurulan sistemi açar.
 # Ekran görüntülerini günlüğe base64 olarak yazar. Kullanım: sudo sinama/sina.sh DOSYA.iso [bos|cift]
 #   bos : boş diske kurar, sonra uygulamaları, geri dönüş noktasını ve Windows desteğini dener
+#   bios: UEFI olmadan (eski BIOS), boş diske kurar
 #   cift: Windows'a benzeyen bir diskin yanına kurar, eski dosyalar bozulmamış mı bakar
 set -u
 ISO=$1; TUR=${2:-bos}; D=$(mktemp -d); C=${CIKTI:-goruntu}; mkdir -p "$C"
@@ -12,12 +13,14 @@ kontrol() { if eval "$2"; then echo "@@GECTI $1"; else echo "@@KALDI $1"; HATA=1
 ac() { # ac usb|disk
     cp "$DEG" "$D/vars"
     U=(); [ "$1" = usb ] && U=(-drive "if=none,id=u,format=raw,readonly=on,file=$ISO" -device "usb-storage,drive=u,bootindex=1")
+    AG=(-nic user); [ "$1" = usb ] && AG=(-nic none)  # kurulum internetsiz de bitmeli
+    F=(-global driver=cfi.pflash01,property=secure,value=on -drive "if=pflash,format=raw,unit=0,readonly=on,file=$KOD" -drive "if=pflash,format=raw,unit=1,file=$D/vars")
+    [ "$TUR" != bios ] || F=()
     qemu-system-x86_64 -machine q35,smm=on -accel kvm -cpu host -smp 4 -m 6000 \
-        -global driver=cfi.pflash01,property=secure,value=on -global ICH9-LPC.disable_s3=1 \
-        -drive "if=pflash,format=raw,unit=0,readonly=on,file=$KOD" -drive "if=pflash,format=raw,unit=1,file=$D/vars" \
+        -global ICH9-LPC.disable_s3=1 "${F[@]}" \
         -vga std -device qemu-xhci -device usb-tablet "${U[@]}" -device intel-hda -device hda-duplex \
         -drive "if=none,id=d,format=raw,cache=unsafe,file=$D/disk" -device virtio-blk-pci,drive=d,bootindex=2 \
-        -serial "file:$D/seri" -display none -monitor "unix:$D/mon,server,nowait" -qmp "unix:$D/qmp,server,nowait" -nic user & PID=$!
+        -serial "file:$D/seri" -display none -monitor "unix:$D/mon,server,nowait" -qmp "unix:$D/qmp,server,nowait" "${AG[@]}" & PID=$!
     sleep 2
 }
 m() { echo "$1" | socat - "unix-connect:$D/mon" >/dev/null; }
@@ -33,8 +36,8 @@ kapat() { m "system_powerdown"; sleep "${1:-1}"; m quit; wait "$PID"; }
 y() { local s=$1 i c; for ((i = 0; i < ${#s}; i++)); do c=${s:i:1}; case $c in
     i) t apostrophe ;; ' ') t spc ;; -) t equal ;; .) t slash ;; /) t shift-7 ;; _) t shift-equal ;; :) t shift-slash ;; *) t "$c" ;; esac; done; }
 sihirbaz() { # masaüstünden disk sayfasına kadar
-    t ctrl-alt-t; sleep 4; y "cat /etc/debian_version"; t ret; y "mokutil --sb-state"; t ret; sleep 2; g 03-ucbirim
-    y "calamares-install-debian"; t ret; sleep 25; g 04-sihirbaz
+    t ctrl-alt-t; sleep 4; y "lsb_release -d"; t ret; y "mokutil --sb-state"; t ret; sleep 2; g 03-ucbirim
+    y "yalin-kur"; t ret; sleep 25; g 04-sihirbaz
     t alt-s; sleep 4; g 05-konum; t alt-s; sleep 3; g 06-klavye; t alt-s; sleep 10
 }
 kur_bitir() { # disk seçildikten sonrası
@@ -88,6 +91,20 @@ echo "== USB'den aç"
 ac usb; sleep 12; g 01-menu; t ret; sleep 75; g 02-canli
 echo "== Kur"
 sihirbaz; t tab tab tab; sleep 1; t up spc; sleep 4; g 07-disk; kur_bitir; kapat 1
+echo "== Kurulan diski denetle"
+M=$D/m; mkdir -p "$M"; L=$(losetup -fP --show "$D/disk"); sleep 1; fdisk -l "$L"
+K=$(blkid -t TYPE=ext4 -o device "$L"p* | tail -1); kontrol "Linux bölümü var" '[ -n "$K" ]'
+if [ -n "$K" ]; then
+    mount -o ro,noload "$K" "$M"; ku() { grep -A3 "^Package: $1$" "$M/var/lib/dpkg/status" | grep -q "^Status: install ok installed"; }
+    if [ "$TUR" = bios ]; then P=grub-pc; else P=grub-efi-amd64; fi
+    kontrol "İnternetsiz kuruldu, önyükleyici: $P" 'ku $P && [ -s "$M/boot/grub/grub.cfg" ]'
+    kontrol "Kurulum artıkları temizlendi" '! ku calamares && ! ku casper && [ ! -e "$M/usr/lib/yalin-kurulum" ] && [ ! -e "$M/etc/polkit-1/rules.d/99-yalin-canli.rules" ]'
+    kontrol "Ubuntu depoları yazıldı" 'grep -q "Suites: resolute-security" "$M/etc/apt/sources.list.d/ubuntu.sources" && ! grep -rqi "debian.org" "$M/etc/apt"'
+    kontrol "Kullanıcı açıldı" '[ -d "$M/home/genc" ]'
+    umount "$M"
+fi
+losetup -d "$L"; [ -n "$K" ] || exit 1
+if [ "$TUR" = bios ]; then ac disk; sleep 60; g 12-giris; giris; kapat 15; exit $HATA; fi
 echo "== Diskten aç"
 (cd "$(dirname "$ISO")" && exec python3 -m http.server 8000 >/dev/null 2>&1) & SUNUCU=$!
 ac disk; sleep 60; g 12-giris; giris

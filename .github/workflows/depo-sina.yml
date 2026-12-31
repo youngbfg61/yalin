@@ -1,9 +1,9 @@
 name: Güncelleme deposunu sına
-# Geçici bir anahtarla depo üretir, Debian 13'ün apt'siyle dener. Gizli anahtara dokunmaz.
+# Geçici bir anahtarla depo üretir, Ubuntu 26.04'ün apt'siyle dener. Gizli anahtara dokunmaz.
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'ubuntu-*']
     paths: ['ayarlar.conf', 'anahtar-yap.sh', 'sistem/paket-yap.sh', 'sistem/depo-yap.sh', 'sinama/depo-sina.sh', '.github/workflows/depo-sina.yml']
 permissions:
   contents: read
@@ -19,11 +19,12 @@ jobs:
           GIZLI=/tmp/gecici.asc bash anahtar-yap.sh >/dev/null
           gpg --batch --quiet --import /tmp/gecici.asc
           mkdir depo && bash sistem/paket-yap.sh depo && bash sistem/depo-yap.sh depo
-          docker run --rm -v "$PWD:/is:ro" -w /is debian:trixie bash sinama/depo-sina.sh depo sistem/anahtar/depo.gpg "$KOD-temel" "$SURUM"
+          docker run --rm -v "$PWD:/is:ro" -w /is ubuntu:26.04 bash sinama/depo-sina.sh depo sistem/anahtar/depo.gpg "$KOD-temel" "$SURUM"
       - name: Yayındaki depoyu internetten dene
         run: |
           . ./ayarlar.conf
-          docker run --rm -e DEPO_URL="$DEPO_URL" -e P="$KOD-temel" -v /tmp/asil.gpg:/k.gpg:ro debian:trixie bash -ec '
+          curl -sfo /dev/null "$DEPO_URL/InRelease" || { echo "Bu depo henüz yayında değil, atlandı"; exit 0; }
+          docker run --rm -e DEPO_URL="$DEPO_URL" -e P="$KOD-temel" -v /tmp/asil.gpg:/k.gpg:ro ubuntu:26.04 bash -ec '
             apt-get update -qq; apt-get install -y -qq ca-certificates >/dev/null 2>&1
             printf "Types: deb\nURIs: %s\nSuites: ./\nSigned-By: /k.gpg\n" "$DEPO_URL" > /etc/apt/sources.list.d/d.sources
             apt-get -o APT::Update::Error-Mode=any update; apt-cache policy "$P"; cd /tmp; apt-get download "$P"; ls -l ./*.deb'

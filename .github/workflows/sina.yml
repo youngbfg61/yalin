@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tur: [bos, cift]
+        tur: [bos, cift, bios]
     steps:
       - uses: actions/checkout@v5
       - name: Araçlar

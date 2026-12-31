@@ -2,7 +2,7 @@ name: Sohbeti dene
 on:
   workflow_dispatch:
   push:
-    branches: ['surum-*']
+    branches: ['ubuntu-*']
     paths: ['sistem/dosyalar/usr/share/dagitim/sohbet.*', 'sistem/dosyalar/usr/lib/dagitim/sohbet-sunucu', 'sistem/sohbet-paketi.sh', 'sinama/sohbet.sh', '.github/workflows/sohbet.yml']
 permissions:
   contents: read
@@ -12,4 +12,4 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
-      - run: docker run --rm --shm-size=1g -v "$PWD:/k:ro" debian:trixie bash /k/sinama/sohbet.sh
+      - run: docker run --rm --shm-size=1g -v "$PWD:/k:ro" ubuntu:26.04 bash /k/sinama/sohbet.sh

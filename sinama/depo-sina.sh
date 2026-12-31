@@ -1,6 +1,6 @@
 #!/bin/bash
-# Güncelleme deposunu Debian'ın kendi apt'siyle dener: imza geçerli mi, paket görünüyor ve iniyor mu?
-# Kullanım (debian:trixie içinde): depo-sina.sh DEPO_KLASÖRÜ ANAHTAR.gpg PAKET SÜRÜM
+# Güncelleme deposunu Ubuntu'nun kendi apt'siyle dener: imza geçerli mi, paket görünüyor ve iniyor mu?
+# Kullanım (ubuntu:26.04 içinde): depo-sina.sh DEPO_KLASÖRÜ ANAHTAR.gpg PAKET SÜRÜM
 set -euo pipefail
 D=$(readlink -f "$1"); A=$(readlink -f "$2")
 T=$(mktemp -d); mkdir -p "$T/l/partial" "$T/a/partial"; chmod -R a+rX "$T"

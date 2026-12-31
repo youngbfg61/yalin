@@ -2,7 +2,10 @@
 # Sohbeti gerçek motor ve gerçek modelle dener: paket, indirme (yarıda kesip sürdürerek), sunucu, pencere, tarayıcı sayfası.
 set -e
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq; apt-get install -y -qq --no-install-recommends firefox-esr xvfb xfwm4 dbus-x11 imagemagick xdotool python3 python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 fonts-inter curl ca-certificates librsvg2-common adwaita-icon-theme procps >/dev/null
+apt-get update -qq; apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
+curl -fsSL --retry 4 -o /usr/share/keyrings/packages.mozilla.org.asc https://packages.mozilla.org/apt/repo-signing-key.gpg
+printf 'Types: deb\nURIs: https://packages.mozilla.org/apt\nSuites: mozilla\nComponents: main\nSigned-By: /usr/share/keyrings/packages.mozilla.org.asc\n' > /etc/apt/sources.list.d/yalin-mozilla.sources; apt-get update -qq
+apt-get install -y -qq --no-install-recommends firefox-esr xvfb xfwm4 dbus-x11 imagemagick xdotool python3 python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 fonts-inter curl ca-certificates librsvg2-common adwaita-icon-theme procps >/dev/null
 mkdir /tmp/d; bash /k/sistem/sohbet-paketi.sh /tmp/d; apt-get install -y -qq /tmp/d/yalin-sohbet*.deb >/dev/null; dpkg -s yalin-sohbet | grep -E "Status|Version"
 cp -r /k/sistem/dosyalar/usr/share/yalin-tarayici /k/sistem/dosyalar/usr/share/dagitim /usr/share/; cp -r /k/sistem/dosyalar/usr/bin/* /usr/bin/; cp -r /k/sistem/dosyalar/usr/lib/dagitim /usr/lib/
 useradd -m dene

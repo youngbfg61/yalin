@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Yayındaki ISO'yu 2 GB bellekli sanal makineye kurar, güncelleme sınamaları için disk hazırlar.
+"""Üretilen ISO'yu 2 GB bellekli sanal makineye kurar, güncelleme sınamaları için disk hazırlar.
 Kullanım (root): taban.py DOSYA.iso ÇIKTI.qcow2"""
 import os
 import subprocess
@@ -11,8 +11,8 @@ from makine import AJAN, BIRIM, Makine  # noqa: E402
 
 iso, cikti = sys.argv[1:3]
 ham = "/mnt/taban.raw"
-subprocess.run(["truncate", "-s", "20G", ham], check=True)
-m = Makine(f"{ham},format=raw", int(os.environ.get("BELLEK", "2048")), iso)
+subprocess.run(["truncate", "-s", "30G", ham], check=True)
+m = Makine(f"{ham},format=raw", int(os.environ.get("BELLEK", "4096")), iso)
 time.sleep(14)
 m.bas("ret")
 time.sleep(100)
@@ -21,7 +21,7 @@ m.bas("ctrl+alt+t")
 time.sleep(6)
 m.yaz("free -m\n")
 time.sleep(1)
-m.yaz("calamares-install-debian\n")
+m.yaz("yalin-kur\n")
 time.sleep(45)
 m.resim("t2-sihirbaz")
 for _ in range(3):

@@ -1,9 +1,9 @@
 name: Uygulamaları sına
-# Paketi Debian 13'e kurar, her uygulamayı açıp her düğmesine basar
+# Paketi Ubuntu 26.04'e kurar, her uygulamayı açıp her düğmesine basar
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'surum-*']
+    branches: [main, 'ubuntu-*']
     paths: ['ayarlar.conf', 'sistem/**', 'sinama/arayuz.py', 'sinama/golge.py', 'sinama/ai.py', 'sinama/tasin.py', 'sinama/telefon.py', '.github/workflows/arayuz.yml']
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
           mkdir cikan && bash sistem/paket-yap.sh cikan
           # Takılırsa makineyi düşürmesin: süre ve bellek sınırı var, kayıt ayrı dosyada
           (while sleep 20; do date +%T; free -m | sed -n 2p; docker top s -eo rss,etimes,args 2>/dev/null | sort -rn | head -6 | cut -c1-150; done) > durum.log 2>&1 &
-          timeout -k 20 1500 docker run --name s --memory 12g -v "$PWD:/is:ro" -w /is -e "SINAMA_DEB=/is/cikan/$KOD-temel_${SURUM}_all.deb" debian:trixie bash -ec '
+          timeout -k 20 1500 docker run --name s --memory 12g -v "$PWD:/is:ro" -w /is -e "SINAMA_DEB=/is/cikan/$KOD-temel_${SURUM}_all.deb" ubuntu:26.04 bash -ec '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends "$SINAMA_DEB" xvfb dbus-daemon locales xfconf pciutils tzdata librsvg2-common elementary-xfce-icon-theme xdg-user-dirs timeshift bash >/tmp/kur.log 2>&1 || { tail -30 /tmp/kur.log; exit 1; }

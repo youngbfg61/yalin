@@ -101,7 +101,7 @@ def hepsi():
     apt = "\\n".join(["Okunuyor", "dlstatus:1:20:x", "pmstatus:x:70:y", "bitti"])
     for ad, govde in {
         "pkexec": f'printf "{apt}\\n"; sleep 0.3; exit ${{SAHTE_KOD:-0}}',
-        **{x: "exit 0" for x in ("xfce4-session-logout", "xfce4-keyboard-settings", "menulibre", "calamares-install-debian",
+        **{x: "exit 0" for x in ("xfce4-session-logout", "xfce4-keyboard-settings", "menulibre", "yalin-kur",
                                 "timeshift-launcher", "timeshift-gtk", "wineboot", "nmcli", "yazilim-merkezi", "nm-connection-editor", "system-config-printer",
                                 "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver", "systemctl", "xdotool", "gorunum", "xfce4-settings-manager", "udisksctl", "systemd-run", "firefox", "firefox-esr", "xdg-open", "akici", "pactl", "parec")},
     }.items():
@@ -122,7 +122,7 @@ def hepsi():
     resim = "/usr/share/dagitim/calamares/logo.png"
     # Sınama sisteminde güncelleme yok, bir tane varmış gibi yap
     with open(f"{t}/apt-get", "w", encoding="utf-8") as f:
-        f.write('#!/bin/sh\ncase "$*" in *with-new-pkgs*upgrade*) echo "Inst deneme [1.0] (2.0 Debian:13/stable-security [all])" ;;'
+        f.write('#!/bin/sh\ncase "$*" in *with-new-pkgs*upgrade*) echo "Inst deneme [1.0] (2.0 Ubuntu:26.04/resolute-security [all])" ;;'
                 ' *) exec /usr/bin/apt-get "$@" ;; esac\n')
     os.chmod(f"{t}/apt-get", 0o755)
     os.makedirs(f"{t}/p/DEBIAN")

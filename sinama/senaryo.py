@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Kurulu 1.2 diskinde sınamalar. Kullanım (root): senaryo.py AD TABAN.qcow2"""
+"""Bu daldan üretilen ISO'nun kurulu diskinde sınamalar. Kullanım (root): senaryo.py AD TABAN.qcow2"""
 import os
 import subprocess
 import sys
@@ -49,11 +49,11 @@ def olc(taban):
     m.calistir("sysctl vm.swappiness vm.page-cluster; ls /etc/xdg/autostart; systemctl --failed --no-legend")
     bel = int(oku(m, "free -m | awk '/^Mem/{print $3}'"))
     kontrol(f"Boşta 1100 MB altı ({bel})", bel < 1100)
-    m.calistir("(firefox https://tr.wikipedia.org/wiki/T%C3%BCrkiye https://www.debian.org >/dev/null 2>&1 &) ; sleep 45", "genc", 90)
+    m.calistir("(yalin-tarayici --sorma https://tr.wikipedia.org/wiki/T%C3%BCrkiye https://ubuntu.com >/dev/null 2>&1 &) ; sleep 45", "genc", 90)
     m.calistir("(libreoffice --writer >/dev/null 2>&1 &) ; sleep 40", "genc", 90)
     m.resim("o2-writer")
     m.calistir("free -m; swapon --show; cat /proc/pressure/memory")
-    kontrol("Firefox ve Writer açık", not m.calistir("pgrep soffice.bin && pgrep firefox | head -1")[0])
+    kontrol("Firefox ve Writer açık", not m.calistir("pgrep soffice.bin && pgrep firefox-esr | head -1")[0])
     m.calistir("(yazilim-merkezi >/dev/null 2>&1 &) ; sleep 60", "genc", 90)
     m.resim("o3-merkez")
     m.calistir("free -m; ps -eo pss,args --sort=-pss | cut -c1-100 | grep -iE 'software|packagekit|yazilim' | head -5")
@@ -63,7 +63,7 @@ def olc(taban):
     # Zorla: 12 ağır sekme daha
     m.calistir("for s in https://www.ntv.com.tr https://www.trthaber.com https://www.hurriyet.com.tr https://www.sahibinden.com https://www.trendyol.com "
                "https://www.youtube.com https://github.com https://www.hepsiburada.com https://www.bbc.com/turkce https://www.openstreetmap.org "
-               "https://en.wikipedia.org/wiki/Istanbul https://www.reddit.com; do firefox --new-tab $s >/dev/null 2>&1; sleep 7; done; sleep 20", "genc", 300)
+               "https://en.wikipedia.org/wiki/Istanbul https://www.reddit.com; do yalin-tarayici --new-tab $s >/dev/null 2>&1; sleep 7; done; sleep 20", "genc", 300)
     m.resim("o4-zor")
     m.calistir("free -m; swapon --show; cat /proc/pressure/memory; uptime; journalctl -b --no-pager | grep -iE 'earlyoom.*sending|out of memory|killed process' | tail")
     kontrol("Zorlanınca Firefox ayakta", not m.calistir("pgrep -x firefox-esr | head -1 | grep .")[0])
@@ -109,8 +109,7 @@ def merkez(taban):
             "echo $(( ($(date +%s%N)-t0)/1000000 )) ms; sleep {2}; ps -eo pss,args --sort=-pss | grep -iE '[g]nome-software|[y]azilim-merkezi|[p]ackagekitd' | cut -c1-90")
     m = Makine(taban, 2048)
     m.hazir_bekle()
-    m.calistir("curl -sSf -o /tmp/eski.deb http://10.0.2.2:8000/onceki/eski.deb; apt-get -qq -o DPkg::Lock::Timeout=300 update; "
-               "DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/eski.deb xdotool gir1.2-atspi-2.0 2>&1 | tail -2", sure=900)
+    m.calistir("apt-get -qq -o DPkg::Lock::Timeout=300 update; DEBIAN_FRONTEND=noninteractive apt-get install -y xdotool gir1.2-atspi-2.0 2>&1 | tail -2", sure=900)
     m.kapat()
     m = Makine(taban, 2048)
     giris(m, 60)
@@ -135,7 +134,7 @@ def merkez(taban):
     m.calistir("gsettings set org.gnome.desktop.interface toolkit-accessibility true", "genc")
     m.bas("ctrl+alt+t")
     time.sleep(5)
-    # Debian paketi
+    # Ubuntu paketi
     m.yaz("setsid ma\n")
     time.sleep(12)
     m.resim("m2-ayrinti")
@@ -144,13 +143,13 @@ def merkez(taban):
     n = oku(m, "python3 -c \"import sqlite3;b=sqlite3.connect('/home/genc/.cache/dagitim/katalog.db');print(b.execute('select count(*) from uyg where flat>1 or length(flat)>0').fetchone()[0])\"")
     kontrol(f"Flathub listesi geldi ({n})", n.isdigit() and int(n) > 1000)
     m.resim("m2b-ayrinti")
-    kontrol("Kur düğmesine basıldı (Debian)", not m.calistir("bas Kur", "genc")[0])
+    kontrol("Kur düğmesine basıldı (Ubuntu)", not m.calistir("bas Kur", "genc")[0])
     time.sleep(5)
     m.resim("m3-parola")
     m.yaz("deneme1\n")
     m.calistir("for i in $(seq 90); do dpkg-query -W gnome-mines >/dev/null 2>&1 && ! pgrep -x apt-get >/dev/null && break; sleep 2; done; sleep 4", sure=240)
     m.resim("m4-kuruldu")
-    kontrol("Debian uygulaması kuruldu", "ii" in oku(m, "dpkg-query -W -f '${db:Status-Abbrev}' gnome-mines"))
+    kontrol("Ubuntu uygulaması kuruldu", "ii" in oku(m, "dpkg-query -W -f '${db:Status-Abbrev}' gnome-mines"))
     kontrol("Aç düğmesi çalıştı", not m.calistir("bas Aç && sleep 6 && pgrep -a gnome-mines", "genc")[0])
     m.calistir("pkill gnome-mines; sleep 1; bas Kaldır; sleep 4", "genc")
     m.resim("m5-kaldir")
@@ -173,7 +172,7 @@ def merkez(taban):
     m.resim("m10-kurulu")
     m.calistir("bas Güncellemeler; sleep 12", "genc")
     m.resim("m11-guncel")
-    kontrol("Debian uygulaması kaldırıldı", "ii" not in oku(m, "dpkg-query -W -f '${db:Status-Abbrev}' gnome-mines 2>/dev/null"))
+    kontrol("Ubuntu uygulaması kaldırıldı", "ii" not in oku(m, "dpkg-query -W -f '${db:Status-Abbrev}' gnome-mines 2>/dev/null"))
     kontrol("Sistemi bozacak kaldırma reddediliyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci kaldir xfwm4")[0] == 3)
     kontrol("Geçersiz ad reddediliyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci kur -- '-o=x'; /usr/lib/dagitim/guncelle-yardimci kur './a.deb'")[0] == 2)
     kontrol("Paket kaldıran ad hilesi reddediliyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci kur sudo-")[0] == 2)
@@ -482,11 +481,12 @@ def oku(m, komut, kim=""):
 
 
 def guncelle(taban):
-    """1.2'den yeni sürüme Güncelleme Yöneticisi ile geç, sonra geri dönüş noktasıyla 1.2'ye dön."""
+    """Güncelleme Yöneticisi ile yeni sürüme geç, sonra geri dönüş noktasıyla öncekine dön."""
     surum, adi = os.environ["SURUM"], os.environ["SURUM_ADI"]
     m = Makine(taban, 2048)
     giris(m, 110)
     m.bas("alt+f4")
+    onceki = oku(m, "dpkg-query -W -f '${Version}' yalin-temel")
     m.calistir("cat /usr/share/dagitim/surum; echo benim > /home/genc/dosyam.txt; chown genc /home/genc/dosyam.txt")
     m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; "
                "python3 -c \"import urllib.request as u;open('/usr/share/keyrings/dagitim.gpg','wb').write(u.urlopen('http://10.0.2.2:8000/anahtar.gpg').read())\"")
@@ -567,7 +567,7 @@ def guncelle(taban):
         m = Makine(taban, 2048)
         giris(m, 60)
         m.resim("r2-dondu")
-        kontrol("1.2'ye dönüldü", oku(m, ". /usr/share/dagitim/surum; echo $SURUM") == "1.2" and oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == "1.2")
+        kontrol("Önceki sürüme dönüldü", oku(m, ". /usr/share/dagitim/surum; echo $SURUM") == onceki and oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == onceki)
         kontrol("Geri dönüşte kişisel dosya duruyor", oku(m, "cat /home/genc/dosyam.txt") == "benim")
         kontrol("Geri dönüşten sonra hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
     m.kapat()
@@ -606,32 +606,133 @@ def gelistir(taban):
     m.kapat()
 
 
+GECICI = "sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
+
+
 def wifi(taban):
-    """Kartı olmayan makinede Wi-Fi'yi düzelt: yeni çekirdek gelir ve açılır. Sonra Broadcom yolu: kararlı çekirdeğe döner, sürücü derlenir."""
+    """Wi-Fi menüsü: çekirdeğin sanal telsiziyle gerçek bir ağ yayınla, panelden gör, parolayla bağlan. Sonra Wi-Fi'yi düzelt ve Broadcom yolu."""
     m = Makine(taban, 3072)
     m.hazir_bekle()
-    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
-               "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -4", sure=1500)
-    r = m.calistir("/usr/lib/dagitim/guncelle-yardimci wifi > /tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -8; exit $k", sure=1500)
-    kontrol("Yeni çekirdek kuruldu", r[0] == 0)
-    kontrol("İkinci basışta yapacak iş yok", m.calistir("/usr/lib/dagitim/guncelle-yardimci wifi >/dev/null 2>&1", sure=300)[0] == 5)
+    m.calistir("apt-get -qq -o DPkg::Lock::Timeout=300 update; DEBIAN_FRONTEND=noninteractive apt-get install -y hostapd dnsmasq-base xdotool 2>&1 | tail -1; systemctl disable --now hostapd", sure=900)
     m.kapat()
     m = Makine(taban, 3072)
     giris(m, 60)
-    kontrol("Yeni çekirdekle açıldı", oku(m, "uname -r").startswith("7."))
-    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
     m.bas("alt+f4")
+    # İki sanal telsiz: biri modem (ayrı ağ alanında), öteki laptopun kartı
+    m.calistir("""modprobe mac80211_hwsim radios=2; sleep 3; iw dev; ip netns add modem; P=$(basename $(ls -d /sys/class/net/wlan1/phy80211/device/ieee80211/phy* 2>/dev/null || readlink -f /sys/class/net/wlan1/phy80211)); iw phy $P set netns name modem
+printf 'interface=wlan1\\ndriver=nl80211\\nssid=YalinDeneme\\nhw_mode=g\\nchannel=6\\nwpa=2\\nwpa_key_mgmt=WPA-PSK\\nrsn_pairwise=CCMP\\nwpa_passphrase=deneme123\\n' > /tmp/h.conf
+ip netns exec modem ip addr add 192.168.77.1/24 dev wlan1; systemd-run --unit=modem ip netns exec modem hostapd /tmp/h.conf
+sleep 3; systemd-run --unit=dhcp ip netns exec modem dnsmasq -k -p0 --interface=wlan1 --dhcp-range=192.168.77.10,192.168.77.50,1h; sleep 15; nmcli device; nmcli dev wifi rescan; sleep 8; nmcli dev wifi list""", sure=120)
+    kontrol("Wi-Fi kartını NetworkManager yönetiyor", "wifi" in oku(m, "nmcli -t -f TYPE,STATE device | grep '^wifi:' | grep -v unmanaged"))
+    kontrol("Kablolu ağı da NetworkManager yönetiyor", "ethernet:connected" in oku(m, "nmcli -t -f TYPE,STATE device"))
+    kontrol("Ağ simgesi panelde", not m.calistir("pgrep -x nm-applet", "genc")[0])
+    kontrol("Yayınlanan ağ görünüyor", "YalinDeneme" in oku(m, "nmcli -t -f SSID dev wifi list"))
+    # Menüyü simgeye tıklayarak aç: nm-applet'in panel simgesini bul
+    m.resim("w1-panel", True)
+    m.calistir("sleep 1; xprop -root _NET_CLIENT_LIST >/dev/null; for x in $(xdotool search --class nm-applet); do xdotool getwindowgeometry $x; done", "genc")
+    for x in range(1000, 1240, 24):
+        m.tikla(x, 778)
+        time.sleep(1)
+        m.resim(f"w2-menu{x}")
+        m.bas("esc")
+    r = m.calistir("nmcli --wait 40 dev wifi connect YalinDeneme password deneme123; sleep 3; nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device; ip -4 addr show wlan0", sure=90)
+    kontrol("Parolalı ağa bağlandı ve adres aldı", "192.168.77." in r[1])
     m.calistir("(donanim-kontrol >/dev/null 2>&1 &); sleep 15", "genc")
-    m.resim("k1-donanim", True)
-    kontrol("Secure Boot açıksa önce söylüyor", m.calistir("DENEME_BROADCOM=1 /usr/lib/dagitim/guncelle-yardimci wifi", sure=60)[0] == 6)
-    r = m.calistir("DENEME_BROADCOM=kur /usr/lib/dagitim/guncelle-yardimci wifi > /tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -8; dkms status; grep -n TOP_LEVEL /etc/grub.d/10_linux | head -2; exit $k", sure=1500)
+    m.resim("w3-donanim", True)
+    kontrol("Donanım Kontrolü Wi-Fi'yi çalışıyor görüyor", not m.calistir("donanim-kontrol --metin | grep -i -A1 'wi-fi' | grep -i 'çalışıyor'", "genc")[0])
+    m.calistir("pkill -f '[b]in/donanim-kontrol'; systemctl stop modem dhcp; modprobe -r mac80211_hwsim; ip netns del modem")
+    # Kart yokken düğme
+    r = m.calistir("/usr/lib/dagitim/guncelle-yardimci wifi > /tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -8; exit $k", sure=1500)
+    kontrol("Wi-Fi'yi düzelt çalışıyor", r[0] in (0, 5))
+    kontrol("İkinci basışta yapacak iş yok", m.calistir("/usr/lib/dagitim/guncelle-yardimci wifi >/dev/null 2>&1", sure=300)[0] == 5)
+    kontrol("Secure Boot açıksa önce söylüyor", m.calistir("DENEME_BROADCOM=1 /usr/lib/dagitim/guncelle-yardimci wifi", sure=120)[0] == 6)
+    r = m.calistir("DENEME_BROADCOM=kur /usr/lib/dagitim/guncelle-yardimci wifi > /tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -8; dkms status; exit $k", sure=1500)
     kontrol("Broadcom sürücüsü derlendi", r[0] == 0 and "installed" in oku(m, "dkms status"))
-    m.calistir("apt-get -s --with-new-pkgs upgrade | grep -E '^(Inst|Remv) linux'; apt-cache policy linux-image-amd64 | head -4")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
     m.kapat()
-    m = Makine(taban, 3072)
+
+
+def temel(taban):
+    """Altyapı: Ubuntu Minimal + genel çekirdek, Snap yok, depolar karışmamış, ağ, ses, Bluetooth, grafik, sürücüler."""
+    m = Makine(taban, 4096)
+    giris(m, 90)
+    m.bas("alt+f4")
+    m.resim("t1-masaustu", True)
+    o = lambda k, kim="": oku(m, k, kim)  # noqa: E731
+    m.calistir("cat /etc/os-release; uname -a; df -h /; free -m; systemd-analyze; systemctl list-units --type=service --state=running --no-legend | awk '{print $1}' | tr '\\n' ' '; dpkg-query -f '.\\n' -W | wc -l")
+    kontrol("Ubuntu 26.04 LTS tabanı", "26.04" in o(". /usr/lib/os-release.ubuntu; echo $PRETTY_NAME") and o(". /etc/os-release; echo $ID $VERSION_CODENAME") == "ubuntu resolute")
+    kontrol("Ubuntu Minimal kurulu", o("dpkg-query -W -f '${db:Status-Status}' ubuntu-minimal") == "installed")
+    kontrol("Ubuntu genel çekirdeği", o("uname -r").endswith("-generic") and o("dpkg-query -W -f '${db:Status-Status}' linux-image-generic") == "installed")
+    kontrol("Çekirdeğe ek ayar verilmemiş", not any(x in o("cat /proc/cmdline") for x in ("preempt", "pcie_aspm", "iwlwifi")))
+    kontrol("Secure Boot açık", "enabled" in o("mokutil --sb-state"))
+    kontrol("Tam linux-firmware", o("dpkg-query -W -f '${db:Status-Status}' linux-firmware") == "installed")
+    for ad in ("intel-wireless", "realtek", "mediatek", "qualcomm-wireless", "broadcom-wireless", "marvell-wireless", "amd-graphics", "intel-graphics", "nvidia-graphics"):
+        kontrol(f"Donanım yazılımı: {ad}", o(f"dpkg-query -W -f '${{db:Status-Status}}' linux-firmware-{ad}") == "installed")
+    kontrol("Snap yok", o("dpkg-query -W -f '${db:Status-Status}' snapd 2>/dev/null; ls -d /snap /var/lib/snapd 2>/dev/null") in ("", "not-installed"))
+    kontrol("Snap yanlışlıkla gelmiyor", m.calistir("apt-get update -qq; apt-get -s install firefox 2>&1 | grep -i '^Inst snapd'; apt-cache policy snapd | grep -q 'Candidate: (none)'", sure=200)[0] == 0)
+    m.calistir("grep -rhE '^(URIs|Suites|Components)' /etc/apt/sources.list.d; cat /etc/apt/sources.list 2>/dev/null; apt-cache policy | grep -E 'http|origin'")
+    kontrol("Depolar karışmamış", o("grep -rhE '^URIs|^deb ' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -vE 'archive.ubuntu.com|security.ubuntu.com|packages.mozilla.org|youngbfg61.github.io/yalin/ubuntu'") == "")
+    kontrol("Kurulu paketlerin kaynağı belli", o("apt list --installed 2>/dev/null | grep -E ',local\\]|\\[installed,local|/now ' | grep -v yalin-temel") == "")
+    # Her kart ailesi için sürücü gerçekten bu çekirdekte var mı
+    for ad, a in (("Intel AX211 (8086:51f1, 8086:0094)", "pci:v00008086d000051F1sv00008086sd00000094bc02sc80i00"), ("Intel AX200", "pci:v00008086d00002723sv00008086sd00000084bc02sc80i00"),
+                  ("Intel BE200", "pci:v00008086d0000272Bsv00008086sd000000F4bc02sc80i00"), ("Realtek RTL8852BE", "pci:v000010ECd0000B852sv000010ECsd0000B852bc02sc80i00"),
+                  ("Realtek RTL8821CE", "pci:v000010ECd0000C821sv000010ECsd0000C821bc02sc80i00"), ("MediaTek MT7921", "pci:v000014C3d00007961sv000014C3sd00007961bc02sc80i00"),
+                  ("Qualcomm QCA6174", "pci:v0000168Cd0000003Esv0000168Csd00003361bc02sc80i00"), ("Qualcomm WCN6855", "pci:v000017CBd00001103sv000017CBsd00000108bc02sc80i00"),
+                  ("Broadcom BCM43602", "pci:v000014E4d000043BAsv0000106Bsd00000133bc02sc80i00"), ("Realtek kablolu", "pci:v000010ECd00008168sv00001462sd00001234bc02sc00i00"),
+                  ("Intel kablolu", "pci:v00008086d000015F3sv00008086sd00000000bc02sc00i00"), ("AMD ekran", "pci:v00001002d000073DFsv00001002sd00000000bc03sc00i00"),
+                  ("Intel ekran", "pci:v00008086d0000A7A0sv00001462sd00001234bc03sc00i00"), ("NVIDIA ekran (nouveau)", "pci:v000010DEd000028E1sv00001462sd00001234bc03sc00i00"),
+                  ("Bluetooth USB", "usb:v8087d0033dp0000dcE0dsc01dp01icE0isc01ip01in00"), ("Intel VMD disk", "pci:v00008086d0000A77Fsv00008086sd00000000bc01sc04i00")):
+        kontrol(f"Sürücü var: {ad}", o(f"modprobe -R '{a}'") != "")
+    kontrol("AX211 yazılımı var", o("ls /lib/firmware/iwlwifi-so-a0-gf-a0-89.ucode* /lib/firmware/iwlwifi-so-a0-gf-a0.pnvm* | wc -l") == "2")
+    # Ağ
+    kontrol("Ağ ve ad çözümleme", not m.calistir("nmcli general; resolvectl status | head -12; getent hosts archive.ubuntu.com")[0])
+    kontrol("Ağ arayüzü çalışıyor", not m.calistir("pgrep -a nm-applet && command -v nm-connection-editor", "genc")[0])
+    # Ses
+    kontrol("Ses çıkışı var", "auto_null" not in o("pactl list short sinks", "genc") and o("pactl list short sinks", "genc") != "")
+    kontrol("Ses çalınıyor", not m.calistir("head -c 200000 /dev/zero | timeout 10 pacat --rate=48000 --channels=2", "genc")[0])
+    # Bluetooth: çekirdeğin sanal aygıtıyla
+    m.calistir("DEBIAN_FRONTEND=noninteractive apt-get install -y -qq bluez-test-tools >/dev/null 2>&1; modprobe hci_vhci; systemctl is-active bluetooth; (systemd-run --unit=bt $(command -v btvirt || ls /usr/lib/bluez/*/btvirt /usr/libexec/bluetooth/btvirt 2>/dev/null | head -1) -l2); sleep 5; bluetoothctl list", sure=300)
+    kontrol("Bluetooth servisi aygıt görüyor", "Controller" in o("bluetoothctl list"))
+    kontrol("Bluetooth arayüzü kurulu", not m.calistir("command -v blueman-manager blueman-applet")[0])
+    # Grafik
+    kontrol("3B çizim çalışıyor", "renderer" in o("glxinfo -B | grep -i renderer", "genc").lower())
+    m.calistir("vainfo 2>&1 | tail -3; ls /usr/share/vulkan/icd.d; ubuntu-drivers devices; ubuntu-drivers list | head", "genc")
+    # Yalın katmanı
+    kontrol("Sistem dili Türkçe", "tr_TR.UTF-8" in o("cat /etc/default/locale") and o("locale -a | grep -ic tr_TR") != "0")
+    kontrol("GTK Türkçe", o("python3 -c \"import gettext;print(gettext.translation('gtk30',languages=['tr']).gettext('_Cancel'))\"") not in ("", "_Cancel"))
+    kontrol("Güvenlik güncellemesi Ubuntu'dan", "resolute-security" in o("unattended-upgrade --dry-run --debug 2>&1 | grep -i 'allowed origins'"))
+    kontrol("Hatalı servis yok", o("systemctl --failed --no-legend --plain") == "")
+    m.calistir("cat ~/.xsession-errors | grep -vE 'WARN|^$' | tail -15; journalctl -b -p err --no-pager | tail -25", "genc")
+    m.calistir("(yalin-tarayici --sorma https://tr.wikipedia.org/ >/tmp/yt.log 2>&1 &); sleep 40", "genc", 80)
+    m.resim("t2-tarayici", True)
+    kontrol("Yalın Tarayıcı açılıyor", not m.calistir("xdotool search --onlyvisible --class yalin-tarayici; tail -3 /tmp/yt.log", "genc")[0])
+    kontrol("Tarayıcı korumalı alanda çalışıyor", "denied" not in o("journalctl -k -b --no-pager | grep -i 'apparmor.*denied.*firefox' | head -3").lower())
+    m.calistir("pkill -x firefox-esr; (hakkinda >/dev/null 2>&1 &); sleep 5", "genc")
+    m.resim("t3-hakkinda")
+    m.kapat()
+
+
+def nvidia(taban):
+    """NVIDIA: kart yok ama Ubuntu'nun imzalı hazır modülü kuruluyor mu, Secure Boot açıkken çekirdek imzayı kabul ediyor mu?"""
+    m = Makine(taban, 4096)
+    m.hazir_bekle()
+    kontrol("Kart yoksa söylüyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci nvidia > /tmp/n0.log 2>&1", sure=300)[0] == 3)
+    # RTX 4050 Laptop'un kimliğiyle Ubuntu hangi sürücüyü seçiyor
+    m.calistir("apt-cache search --names-only '^nvidia-driver-[0-9]+(-open)?$' | sort -V | tail -4")
+    p = oku(m, "for p in $(apt-cache search --names-only '^nvidia-driver-[0-9]+-open$' | awk '{print $1}' | sort -Vr); do x=${p#nvidia-driver-}; apt-cache show linux-modules-nvidia-$x-generic >/dev/null 2>&1 && "
+               "apt-cache show $p | grep -qi 'pci:v000010DEd000028E1' && { echo $p; break; }; done")
+    kontrol(f"RTX 4050 için imzalı modüllü sürücü var ({p})", p.startswith("nvidia-driver-"))
+    r = m.calistir(f"DENEME_NVIDIA={p} /usr/lib/dagitim/guncelle-yardimci nvidia > /tmp/n.log 2>&1; k=$?; grep -v status: /tmp/n.log | tail -6; exit $k", sure=1800)
+    kontrol("NVIDIA sürücüsü kuruldu", r[0] == 0)
+    m.calistir("modinfo nvidia | grep -E '^(version|signer|vermagic)'; dkms status; mokutil --sb-state")
+    kontrol("Modül Canonical imzalı", "Canonical" in oku(m, "modinfo -F signer nvidia"))
+    r = m.calistir("modprobe nvidia; dmesg | tail -5")
+    kontrol("Secure Boot imzayı reddetmiyor", "Key was rejected" not in r[1] and "Required key" not in r[1])
+    m.kapat()
+    m = Makine(taban, 4096)
     giris(m, 50)
-    kontrol("Kapalı sürücü kararlı çekirdekle açılıyor", oku(m, "uname -r").startswith("6.12"))
-    kontrol("Sürücü bu çekirdeğe hazır", m.calistir("modinfo wl | head -3; modinfo -n wl | grep -q $(uname -r)")[0] == 0)
+    m.resim("n1-masaustu")
+    kontrol("Sürücüden sonra masaüstü açılıyor", not m.calistir("pgrep xfce4-panel", "genc")[0])
     m.kapat()
 
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Yalın Geliştirici'yi Debian'da gerçek paketlerle dener. docker debian:trixie içinde root.
+# Yalın Geliştirici'yi Ubuntu'da gerçek paketlerle dener. docker ubuntu:26.04 içinde root.
 export DEBIAN_FRONTEND=noninteractive
 H=0; k() { if eval "$2"; then echo "@@TAMAM $1"; else echo "@@KALDI $1"; H=1; fi; }
 apt-get update -qq; apt-get install -y -qq --no-install-recommends curl ca-certificates python3 procps iproute2 >/dev/null 2>&1

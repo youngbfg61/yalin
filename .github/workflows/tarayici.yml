@@ -2,7 +2,7 @@ name: Tarayıcıyı dene
 on:
   workflow_dispatch:
   push:
-    branches: ['surum-*']
+    branches: ['ubuntu-*']
     paths: ['sistem/dosyalar/usr/share/yalin-tarayici/**', 'sistem/dosyalar/usr/bin/yalin-tarayici', 'sinama/tarayici.sh', '.github/workflows/tarayici.yml']
 permissions:
   contents: read
@@ -12,4 +12,4 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - run: docker run --rm --shm-size=1g -v "$PWD:/k:ro" debian:trixie bash /k/sinama/tarayici.sh
+      - run: docker run --rm --shm-size=1g -v "$PWD:/k:ro" ubuntu:26.04 bash /k/sinama/tarayici.sh
