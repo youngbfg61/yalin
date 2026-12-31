@@ -1,0 +1,8 @@
+[Unit]
+Description=Yalın AI sohbet (ilk istekte açılır)
+ConditionUser=!@system
+ConditionPathExists=/usr/lib/yalin-sohbet/llama-server
+[Socket]
+ListenStream=127.0.0.1:8767
+[Install]
+WantedBy=sockets.target

@@ -452,8 +452,6 @@
  "Windows'ta birden çok kullanıcı var.": "There is more than one user on Windows.",
  "Boş": "Empty",
  "{0} dosya kopyalandı.": "{0} files copied.",
- "Yer imlerin Firefox'u açınca gelecek.": "Your bookmarks will appear when you open Firefox.",
- "Yer imlerin Belgeler klasöründeki “Yer imleri.html” dosyasında. Firefox'ta Ctrl+Shift+O'ya bas, İçe Aktar ve Yedekle > HTML'den yer imlerini içe aktar de.": "Your bookmarks are in “Yer imleri.html” in Documents. In Firefox press Ctrl+Shift+O, then Import and Backup > Import Bookmarks from HTML.",
  "{0} kopyalanacak, diskte {1} boş.": "{0} to copy, {1} free on the disk.",
  "Yer yetmiyor, bazılarını kaldır.": "Not enough space, unselect some.",
  "Yazılım Merkezi'nde aç": "Open in Software Center",
@@ -549,5 +547,7 @@
  "Firefox'taki yer imlerin, parolaların ve açık oturumların gelsin mi?": "Bring your bookmarks, passwords and signed-in sites from Firefox?",
  "Firefox'taki halleri yerinde kalır. Firefox açıksa önce kapat.": "They stay in Firefox too. If Firefox is open, close it first.",
  "Boş başla": "Start fresh",
- "Getir": "Bring them"
+ "Getir": "Bring them",
+ "Yer imlerin Yalın Tarayıcı'yı açınca gelecek.": "Your bookmarks will appear when you open Yalın Browser.",
+ "Yer imlerin Belgeler klasöründeki “Yer imleri.html” dosyasında. Tarayıcıda Ctrl+Shift+O'ya bas, İçe Aktar ve Yedekle > HTML'den yer imlerini içe aktar de.": "Your bookmarks are in “Yer imleri.html” in Documents. In the browser press Ctrl+Shift+O, then Import and Backup > Import Bookmarks from HTML."
 }

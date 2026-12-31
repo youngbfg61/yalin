@@ -30,7 +30,7 @@
       <property name="button-icon" type="string" value="/usr/share/dagitim/logo.svg"/>
       <property name="show-button-title" type="bool" value="false"/>
       <property name="favorites" type="array">
-        <value type="string" value="firefox-esr.desktop"/>
+        <value type="string" value="yalin-tarayici.desktop"/>
         <value type="string" value="thunar.desktop"/>
         <value type="string" value="libreoffice-writer.desktop"/>
         <value type="string" value="libreoffice-calc.desktop"/>
@@ -44,7 +44,7 @@
       </property>
     </property>
     <property name="plugin-2" type="string" value="launcher">
-      <property name="items" type="array"><value type="string" value="firefox-esr.desktop"/></property>
+      <property name="items" type="array"><value type="string" value="yalin-tarayici.desktop"/></property>
     </property>
     <property name="plugin-3" type="string" value="launcher">
       <property name="items" type="array"><value type="string" value="thunar.desktop"/></property>

@@ -13,6 +13,7 @@ import hizli  # noqa: E402
 hizli.dene()
 import ai  # noqa: E402
 import ogren  # noqa: E402
+import sohbet  # noqa: E402
 
 import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
@@ -43,6 +44,7 @@ class Pencere(Gtk.ApplicationWindow):
         s.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), s, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.dinleyen, self.sesli, self.son, self.mesgul = None, False, None, False
+        self.konusma, self.dur = [], False  # Sohbet geçmişi, durdurma isteği
         dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.add(dis)
         self.kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -87,7 +89,7 @@ class Pencere(Gtk.ApplicationWindow):
         alt.pack_start(self.girdi, True, True, 0)
         alt.pack_start(g, False, False, 0)
         self.connect("key-press-event", self.tus)
-        self.connect("destroy", lambda *_x: self.dinlemeyi_kes())
+        self.connect("destroy", lambda *_x: (setattr(self, "dur", True), self.dinlemeyi_kes()))
         dis.show_all()
         self.girdi.grab_focus()
 
@@ -131,7 +133,7 @@ class Pencere(Gtk.ApplicationWindow):
             self.akis.add(f)
             f.show_all()
 
-    def arkada(self, is_):
+    def arkada(self, is_, soru=""):
         def calis():
             try:
                 s = is_()
@@ -140,8 +142,15 @@ class Pencere(Gtk.ApplicationWindow):
             GLib.idle_add(bitti, s)
 
         def bitti(s):
-            for y in s if isinstance(s, list) else [s] if s else []:
-                self.yanitla(y)
+            l = s if isinstance(s, list) else [s] if s else []
+            if soru and sohbet.kurulu() and len(l) == 1 and l[0].niyet in ("bilinmiyor", "yakin"):
+                self.sohbet_et(soru)
+                return False
+            for y in l:
+                if y.niyet == "sohbet-kur" and not y.metin:
+                    self.sohbet_kur()
+                else:
+                    self.yanitla(y)
             # Sesli konuşmada soru sorduysa yanıtı da dinle
             if self.sesli and self.son and self.son.dugmeler and any(x in self.son.metin for x in ("mı?", "mi?", "mu?", "mü?")):
                 self.dinle()
@@ -169,7 +178,93 @@ class Pencere(Gtk.ApplicationWindow):
             self.yanitla(ai.Yanit("Tamam, dokunmuyorum."))
             self.sesli = False
             return
-        self.arkada(lambda: ai.coz(metin))
+        self.arkada(lambda: ai.coz(metin), metin)
+
+    # --- Sohbet
+    def sohbet_et(self, soru):
+        """Komut değilse dil modeli yanıtlar, metin geldikçe balona yazılır."""
+        self.konusma.append({"role": "user", "content": soru})
+        e = self.balon("Düşünüyorum…")
+        d = Gtk.Button(label="Dur", halign=Gtk.Align.START)
+        self.akis.add(d)
+        d.show()
+        dur, metin = [False], [""]
+        d.connect("clicked", lambda *_x: dur.__setitem__(0, True))
+
+        def yaz():
+            m = GLib.markup_escape_text(metin[0].strip())
+            m = re.sub(r"(?m)^(\s*)[*-] ", r"\1• ", re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", m))
+            m = re.sub(r"(?m)^#+ (.+)$", r"<b>\1</b>", re.sub(r"`([^`\n]+)`", r"<tt>\1</tt>", m))
+            try:
+                Pango.parse_markup(m, -1, "\0")
+                e.set_markup(m)
+            except GLib.Error:
+                e.set_text(metin[0])
+            return False
+
+        def parca(m):
+            metin[0] += m
+            GLib.idle_add(yaz)
+
+        def calis():
+            h = ""
+            try:
+                sohbet.konus(self.konusma[-24:], parca, lambda: dur[0] or self.dur)
+            except (OSError, ValueError) as x:
+                h = str(x)
+            GLib.idle_add(bitti, h)
+
+        def bitti(h):
+            d.destroy()
+            self.sesli = False
+            if metin[0].strip():
+                self.konusma.append({"role": "assistant", "content": metin[0].strip()})
+            else:
+                self.konusma.pop()
+                e.set_text(f"Yanıt veremedim: {h}." if h else "Durdurdum.")
+            return False
+        threading.Thread(target=calis, daemon=True).start()
+
+    def sohbet_kur(self):
+        gb = sohbet.bellek() / 1e9
+        m = f"ChatGPT gibi sohbet edebilmem için {sohbet.MODEL_AD} dil modelini indirmem gerek: 3,1 GB, bir kez. Sonra internetsiz çalışır, yazdıkların bu bilgisayardan çıkmaz. Küçük bir model, ChatGPT kadar bilgili değil ve yanlış söyleyebilir."
+        if gb < 7:
+            m += f" Belleğin {gb:.0f} GB, sohbet 4-5 GB kullanır: diğer uygulamalar yavaşlayabilir."
+        self.yanitla(ai.Yanit(m, [("İndir ve kur", lambda: GLib.idle_add(self.sohbet_indir) and None), ("Vazgeç", lambda: ai.Yanit("Tamam."))]))
+
+    def sohbet_indir(self):
+        k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.START, width_request=360)
+        c = Gtk.ProgressBar(show_text=True, text="Hazırlanıyor…")
+        d = Gtk.Button(label="Durdur", halign=Gtk.Align.START)
+        k.add(c)
+        k.add(d)
+        self.akis.add(k)
+        k.show_all()
+        dur, son = [False], [0.0]
+        d.connect("clicked", lambda *_x: dur.__setitem__(0, True))
+
+        def ilerle(a, b):
+            if a / b - son[0] > .002 or a == b:
+                son[0] = a / b
+                GLib.idle_add(lambda: (c.set_fraction(a / b), c.set_text(f"%{a * 100 // b}   {a / 1e9:.1f} / {b / 1e9:.1f} GB".replace(".", ",") if a < b else "Kontrol ediliyor…")) and False)
+
+        def is_():
+            try:
+                if not sohbet.motor_var():
+                    r = subprocess.run(["pkexec", YARDIMCI, "kur", "yalin-sohbet"], capture_output=True, text=True)
+                    if r.returncode in (126, 127):
+                        return ai.Yanit("Tamam, kurmadım.")
+                    if r.returncode:
+                        return ai.Yanit("Sohbet motoru kurulamadı. Güncelleme Yöneticisi'nde Denetle'ye bas, sonra yeniden dene.", [("Güncelleme Yöneticisi", ["guncelleme-yoneticisi"])])
+                if not sohbet.indir(ilerle, lambda: dur[0] or self.dur):
+                    return ai.Yanit("Durdurdum. “Sohbeti kur” dersen kaldığı yerden sürer.")
+                return ai.Yanit("Hazırım! Ne istersen sor: tarif, çeviri, mektup, açıklama… İlk yanıt birkaç saniye geç gelebilir.")
+            except (OSError, ValueError) as h:
+                return ai.Yanit("Diskte yeterli yer yok, en az 5 GB boş olmalı." if getattr(h, "errno", 0) == 28 else f"İndiremedim: {h}. “Sohbeti kur” dersen kaldığı yerden sürer.")
+            finally:
+                GLib.idle_add(k.destroy)
+        self.arkada(is_)
+        return False
 
     # --- Kulak
     def dinle_degis(self):

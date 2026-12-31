@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass, field
 
 import ogren
+import sohbet
 
 KATLA = str.maketrans("ıİşŞğĞüÜöÖçÇâÂîÎûÛ", "iissgguuooccaaiiuu")
 ORTAM = {**os.environ, "LC_ALL": "C.UTF-8"}
@@ -610,6 +611,8 @@ N = (
     ("selam", ("=merhaba|=selam|=selamlar|gunaydin|=iyi aksamlar|=iyi gunler|=iyi geceler|=naber|=nasilsin|=nasilsiniz|=ne haber",), "", lambda: Yanit(f"Merhaba{' ' + ogren.oku()['ad'] if ogren.oku()['ad'] else ''}! Ne yapalım? “Neler yapabilirsin” dersen örnek veririm.")),
     ("tesekkur", ("tesekkur|=sagol|=sag ol|eyvallah|=eline saglik|=aferin|=bravo",), "", lambda: Yanit("Rica ederim. Başka bir şey olursa buradayım.")),
     ("kimsin", ("=kimsin|=adin ne|=nesin|=sen kimsin|kim yapti|seni kim|yalin ai|a.i nedir|=ai nedir|=yapay zeka misin|kac yasinda",), "", lambda: Yanit("Ben Yalın AI. Bu bilgisayarın içinde çalışırım, dediklerin dışarı gitmez. Yalın'ı youngbfg61 yaptı.")),
+    ("sohbet-kur", ("sohbet|dil model", "=kur|yukle|indir|=ac|baslat"), "nasil", lambda: Yanit("Sohbet zaten kurulu, ne istersen yaz.") if sohbet.kurulu() else SOHBET_KUR),
+    ("sohbet-sil", ("sohbet|dil model", "=sil|=kaldir"), "nasil", lambda: sohbet_sil()),
     ("yardim", ("neler yap|ne yapabil|neler bil|=yardim|=komutlar|ne ise yar",), "nasil", yardim),
 )
 
@@ -969,9 +972,19 @@ def coz(ham, ic=False):
         kacan, SON["kacan"] = SON["kacan"], None
         if kacan and time.time() - kacan[1] < 90 and kacan[0] != s and kod not in ("selam", "tesekkur", "yardim", "eksik", "canli"):
             y.append(Yanit(f"Bir dahaki sefere “{kacan[2]}” deyince de bunu yapayım mı?", [("Evet, öğren", lambda: ogren.ogret(kacan[0], [ham], kacan[2]) or Yanit("Öğrendim, bir daha sormam."))]))
-    elif s:
+    elif s and not sohbet.kurulu():
         SON["kacan"] = (s, time.time(), ham)
     return y
+
+
+SOHBET_KUR = Yanit("", niyet="sohbet-kur")  # Pencere bunu görünce modeli indirir
+
+
+def sohbet_sil():
+    import os
+    if not os.path.exists(sohbet.MODEL):
+        return Yanit("Sohbet zaten kurulu değil.")
+    return Yanit("Sohbet modelini sileyim mi? 3 GB yer açılır, komutlar çalışmaya devam eder.", [("Sil", lambda: os.remove(sohbet.MODEL) or Yanit("Sildim. İstersen “sohbeti kur” diyerek yeniden indirebilirsin."))])
 
 
 def coz_ic(ham):
@@ -984,9 +997,9 @@ def coz_ic(ham):
     if s == [None]:
         yakin = benzer(ham)
         if yakin:
-            return [Yanit("Tam anlayamadım. Bunlardan biri mi?", yakin + [("İnternette ara", lambda: webde_ara(ham))], iyi=False)]
+            return [Yanit("Tam anlayamadım. Bunlardan biri mi?", yakin + [("İnternette ara", lambda: webde_ara(ham))], iyi=False, niyet="yakin")]
         a = re.sub(r"(?i)^\s*(hey\s+)?yalın\b[\s,]*", "", ham)
-        return [Yanit("Bunu henüz bilmiyorum. İstersen internette arayayım.", [("İnternette ara", lambda: webde_ara(a)), ("Neler yapabilirsin?", yardim)], iyi=False)]
+        return [Yanit("Bunu henüz bilmiyorum. İstersen internette arayayım.", [("İnternette ara", lambda: webde_ara(a)), ("Neler yapabilirsin?", yardim)] + ([] if sohbet.kurulu() else [("Sohbeti kur", lambda: SOHBET_KUR)]), iyi=False, niyet="bilinmiyor")]
     y = []
     for kod, is_ in s:
         try:

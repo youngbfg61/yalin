@@ -182,6 +182,8 @@ def yeni_gorunum():
     for a, v in (("show-home", False), ("show-trash", True)):  # Ev'in yerine Dosyalarım
         ayarla("xfce4-desktop", f"/desktop-icons/file-icons/{a}", v)
     yaz("xfwm4", "/general/show_dock_shadow", "bool", False)  # Rıhtım kendi gölgesini çizer
+    if komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-2/items").stdout.split()[-1:] == ["firefox-esr.desktop"]:  # Çubukta kendi tarayıcımız
+        komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-2/items", "-n", "-a", "-t", "string", "-s", "yalin-tarayici.desktop")
     if kimlikler() == KLASIK:  # Panelini kendi düzenlemiş kullanıcının paneline dokunulmaz
         duzen_uygula("tek")
     os.makedirs(AYAR, exist_ok=True)
@@ -636,7 +638,7 @@ def arayuz():
 
                 def rihtim_gizle(v):
                     rih["gizle"] = v
-                    rih.setdefault("sabit", ["thunar", "firefox-esr", "libreoffice-writer", "org.gnome.Software", "yalin-ai", "xfce-settings-manager"])
+                    rih.setdefault("sabit", ["thunar", "yalin-tarayici", "libreoffice-writer", "org.gnome.Software", "yalin-ai", "xfce-settings-manager"])
                     with open(os.path.join(AYAR, "dagitim-rihtim.json"), "w", encoding="utf-8") as f:
                         json.dump(rih, f)
                 secim(_("Rıhtım gizlensin"), [("oto", _("Pencere üstüne gelince")), ("asla", _("Hiçbir zaman")), ("hep", _("Her zaman"))], rih.get("gizle", "oto"), rihtim_gizle)

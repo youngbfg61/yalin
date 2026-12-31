@@ -1,0 +1,29 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yalın AI</title><style>
+:root{color-scheme:light dark;--z:#f2f5f4;--k:#fff;--y:#1b2325;--s:#5c6a6b;--v:#1f7a66;--c:rgba(27,35,37,.1)}@media(prefers-color-scheme:dark){:root{--z:#161e1f;--k:#212b2c;--y:#e9efed;--s:#9fb0ae;--v:#2f9b82;--c:rgba(255,255,255,.12)}}
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--z);color:var(--y);font:15px/1.55 Inter,system-ui,sans-serif}
+#a{flex:1;overflow-y:auto;padding:18px 16px;scroll-behavior:smooth}#i{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.b{padding:10px 14px;border-radius:18px;max-width:92%;overflow-wrap:anywhere}.u{align-self:flex-end;background:var(--v);color:#fff;border-bottom-right-radius:5px;white-space:pre-wrap}.o{align-self:flex-start;background:var(--k);border-bottom-left-radius:5px;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.o p{margin:0 0 8px}.o>:last-child{margin-bottom:0}.o ul,.o ol{margin:4px 0 8px;padding-left:22px}.o h3{margin:10px 0 4px;font-size:16px}pre{overflow-x:auto;background:var(--z);border-radius:10px;padding:10px 12px;font:13px/1.5 "JetBrains Mono",monospace}code{font-family:"JetBrains Mono",monospace;font-size:.92em}
+#b{text-align:center;margin:12vh auto 0;max-width:340px;color:var(--s)}#b h1{color:var(--y);font-size:23px;margin:10px 0 4px}
+form{display:flex;gap:8px;padding:12px 16px 6px;max-width:792px;width:100%;margin:0 auto}textarea{flex:1;resize:none;border:1px solid var(--c);border-radius:20px;background:var(--k);color:var(--y);font:inherit;padding:10px 16px;max-height:160px;outline:none}textarea:focus{border-color:var(--v)}
+button{border:0;border-radius:20px;background:var(--v);color:#fff;font:inherit;font-weight:600;padding:0 18px;cursor:pointer}.n{font-size:12px;color:var(--s);text-align:center;padding:0 16px 10px}.n button{background:none;color:var(--v);padding:0;font-weight:600;font-size:12px}
+.d::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--v);margin-left:4px;animation:n 1s infinite alternate}@keyframes n{to{opacity:.2}}@media(prefers-reduced-motion:reduce){.d::after{animation:none}}</style></head><body>
+<div id="a"><div id="i"><div id="b"><h1>Merhaba, ne konuşalım?</h1><p id="bm">Soru sor, metin yazdır, çeviri iste. Yazdıkların bu bilgisayardan çıkmaz.</p></div></div></div>
+<form id="f"><textarea id="g" rows="1" placeholder="Yalın AI'ya yaz" aria-label="Mesaj" autofocus></textarea><button id="d">Gönder</button></form><div class="n">Yanlış söyleyebilir, önemli şeyleri kontrol et. <button id="y" type="button">Yeni sohbet</button></div>
+<script>
+const $=i=>document.getElementById(i);let m=[],k=null;
+// Biçimleme: metin hiçbir zaman HTML diye yorumlanmaz
+function satir(h,t){for(const p of t.split(/(`[^`]+`|\*\*[^*]+\*\*)/)){if(!p)continue;const e=p[0]=="`"&&p.length>2?document.createElement("code"):p.startsWith("**")&&p.length>4?document.createElement("strong"):null;if(e){e.textContent=p[0]=="`"?p.slice(1,-1):p.slice(2,-2);h.append(e)}else h.append(p)}}
+function bicim(e,t){e.replaceChildren();let l=null,kod=null;for(const s of t.split("\n")){if(s.trim().startsWith("```")){if(kod)kod=null;else{const p=document.createElement("pre");kod=document.createElement("code");p.append(kod);e.append(p)}l=null;continue}if(kod){kod.append(s+"\n");continue}
+let x;if(x=s.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)/)){const tur=x[1]?"ol":"ul";if(!l||l.tagName.toLowerCase()!=tur){l=document.createElement(tur);if(x[1])l.start=+x[1];e.append(l)}const i=document.createElement("li");satir(i,x[2]);l.append(i)}else if(!s.trim()){}else{l=null;const b=s.match(/^#+\s+(.*)/),p=document.createElement(b?"h3":"p");satir(p,b?b[1]:s);e.append(p)}}}
+const balon=(s,t)=>{const e=document.createElement("div");e.className="b "+s;if(s=="u")e.textContent=t;$("b").hidden=true;$("i").append(e);$("a").scrollTop=1e9;return e};
+async function sor(t){m.push({role:"user",content:t});balon("u",t);const e=balon("o","");e.classList.add("d");let y="",h="";k=new AbortController;$("d").textContent="Dur";
+try{const r=await fetch("/api/sohbet",{method:"POST",headers:{"Content-Type":"application/json","X-Yalin":"1"},body:JSON.stringify({mesajlar:m}),signal:k.signal});const o=r.body.pipeThrough(new TextDecoderStream).getReader();let a="";
+for(;;){const{done,value}=await o.read();if(done)break;a+=value;const p=a.split("\n");a=p.pop();for(const x of p){if(!x)continue;const v=JSON.parse(x);if(v.hata)h=v.hata;else y+=v.m}const dip=$("a").scrollHeight-$("a").scrollTop-$("a").clientHeight<80;bicim(e,y);if(dip)$("a").scrollTop=1e9}}catch(x){if(x.name!="AbortError")h="Bağlantı koptu"}
+e.classList.remove("d");if(h)e.append(h=="kurulu değil"?"Sohbet henüz kurulu değil. Yalın AI'yı aç (Win+Y), “sohbeti kur” yaz.":"Yanıt veremedim: "+h+".");if(y)m.push({role:"assistant",content:y});else m.pop();k=null;$("d").textContent="Gönder"}
+$("f").onsubmit=e=>{e.preventDefault();if(k){k.abort();return}const t=$("g").value.trim();if(!t)return;$("g").value="";$("g").style.height="";sor(t)};
+$("g").oninput=e=>{e.target.style.height="";e.target.style.height=e.target.scrollHeight+2+"px"};$("g").onkeydown=e=>{if(e.key=="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("f").requestSubmit()}};
+$("y").onclick=()=>{if(k)k.abort();m=[];$("i").replaceChildren($("b"));$("b").hidden=false;$("g").focus()};
+fetch("/api/durum").then(r=>r.json()).then(d=>{if(!d.kurulu)$("bm").textContent="Sohbet için bir kez 3 GB'lık dil modeli inmeli. Yalın AI'yı aç (Win+Y) ve “sohbeti kur” yaz."});
+const q=new URLSearchParams(location.search).get("q");if(q){history.replaceState(0,"","/");sor(q)}
+</script></body></html>

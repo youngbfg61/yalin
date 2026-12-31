@@ -22,7 +22,7 @@ from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk, Pango, PangoCa
 
 AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 DOSYA = os.path.join(AYAR, "dagitim-rihtim.json")
-ILK = ["thunar", "firefox-esr", "libreoffice-writer", "org.gnome.Software", "yalin-ai", "xfce-settings-manager"]
+ILK = ["thunar", "yalin-tarayici", "libreoffice-writer", "org.gnome.Software", "yalin-ai", "xfce-settings-manager"]
 EN = 1.55      # Üstüne gelinen simgenin büyüme oranı
 BOSLUK = 8     # Simge arası
 DOLGU = 9      # Çubuğun iç payı
@@ -506,7 +506,7 @@ class Rihtim(Gtk.Window):
             if not yol.endswith(".desktop"):
                 continue
             k = os.path.basename(yol).removesuffix(".desktop")
-            k = {"Dosyalarım": "thunar", "Bilgisayarım": "thunar", "İnternet": "firefox-esr"}.get(k, k)
+            k = {"Dosyalarım": "thunar", "Bilgisayarım": "thunar", "İnternet": "yalin-tarayici"}.get(k, k)
             try:
                 if not Gio.DesktopAppInfo.new(k + ".desktop"):
                     continue

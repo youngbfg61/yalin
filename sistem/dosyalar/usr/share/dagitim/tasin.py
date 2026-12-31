@@ -271,25 +271,18 @@ def profil():
     return ""
 
 
-def firefoxa_aktar(html_yolu):
-    """Firefox'un kendi içe aktarmasını kullanır. Bu işlem eski yer imlerinin yerine geçtiği için sadece
-    kullanıcının hiç yer imi yoksa yapılır. True: bir sonraki açılışta gelecek. False: dosyadan elle alınır."""
-    if not subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "firefox-esr"], capture_output=True).returncode:
-        return False
-    p = profil()
-    if not p or not os.path.exists(p + "/prefs.js"):
-        try:  # Firefox hiç açılmamış: görünmeden bir kez açıp profil oluştur
-            subprocess.run(["timeout", "25", "firefox-esr", "--headless", "about:blank"], capture_output=True, timeout=40)
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-        p = profil()
-    if not p or not os.path.exists(p + "/prefs.js"):
+def tarayiciya_aktar(html_yolu):
+    """Yalın Tarayıcı'nın bir sonraki açılışında yer imlerini aldırır. Firefox motorunun içe aktarması eskilerin
+    yerine geçtiği için sadece kullanıcının hiç yer imi yoksa yapılır. False: dosyadan elle alınır."""
+    p = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "yalin-tarayici")
+    if os.path.islink(p + "/lock"):  # Açık
         return False
     if os.path.exists(p + "/places.sqlite") and [1 for x in duz(firefox_oku(p + "/places.sqlite")) if not re.search(r"//[^/]*(mozilla|firefox|debian)\.", x)]:
         return False
+    os.makedirs(p, mode=0o700, exist_ok=True)
     shutil.copyfile(html_yolu, p + "/bookmarks.html")
-    with open(p + "/prefs.js", "a", encoding="utf-8") as f:
-        f.write('\nuser_pref("browser.places.importBookmarksHTML", true);\n')
+    with open(p + "/ice-aktar", "w", encoding="ascii"):
+        pass
     return True
 
 

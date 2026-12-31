@@ -11,7 +11,7 @@ AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 KAYIT = os.path.join(AYAR, "dagitim-masaustu.json")
 VERI = "/usr/share/dagitim"
 SABIT = (("Bilgisayarım.desktop", f"{VERI}/masaustu-bilgisayarim.desktop"), ("Dosyalarım.desktop", f"{VERI}/masaustu-dosyalarim.desktop"),
-         ("İnternet.desktop", "/usr/share/applications/firefox-esr.desktop"))
+         ("İnternet.desktop", "/usr/share/applications/yalin-tarayici.desktop"))
 
 
 def klasor():

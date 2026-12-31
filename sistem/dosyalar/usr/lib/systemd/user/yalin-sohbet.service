@@ -1,0 +1,6 @@
+[Unit]
+Description=Yalın AI sohbet
+[Service]
+ExecStart=/usr/lib/dagitim/sohbet-sunucu
+OOMScoreAdjust=600
+NoNewPrivileges=yes

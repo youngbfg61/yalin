@@ -64,7 +64,7 @@ jobs:
           sudo apt-get install -y -qq librsvg2-bin apt-utils grub-common fonts-dejavu-core >/dev/null
           gpg --batch --passphrase '' --quick-gen-key "Sinama <sina@localhost>" ed25519 sign 1d
           gpg --export > sistem/anahtar/depo.gpg
-          mkdir /tmp/depo; bash sistem/paket-yap.sh /tmp/depo; bash sistem/ses-paketi.sh /tmp/depo; bash sistem/depo-yap.sh /tmp/depo
+          mkdir /tmp/depo; bash sistem/paket-yap.sh /tmp/depo; bash sistem/ses-paketi.sh /tmp/depo; bash sistem/sohbet-paketi.sh /tmp/depo; bash sistem/depo-yap.sh /tmp/depo
           cp sistem/anahtar/depo.gpg /tmp/depo/anahtar.gpg
           mkdir /tmp/depo/onceki; gh release download v1.6 -p '*.deb' -O /tmp/depo/onceki/eski.deb
           if [ "${{ matrix.senaryo }}" = ai ]; then  # Yalın AI'ya söylenecek cümleler

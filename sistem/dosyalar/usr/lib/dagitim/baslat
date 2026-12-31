@@ -26,7 +26,7 @@ from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk, Pango, PangoCa
 AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 DOSYA = os.path.join(AYAR, "dagitim-baslat.json")
 PID = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "yalin-baslat.pid")
-ILK = ("firefox-esr", "thunar", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "yalin-ai", "org.gnome.Software", "telefon-bagla", "gorunum",
+ILK = ("yalin-tarayici", "thunar", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "yalin-ai", "org.gnome.Software", "telefon-bagla", "gorunum",
        "xfce-settings-manager", "guncelleme-yoneticisi", "xfce4-terminal", "windowstan-tasin", "donanim-kontrol")
 GIZLE = {"xfce4-session-logout", "gparted", "libreoffice-base", "picom", "baslat", "xfce4-web-browser", "xfce4-mail-reader", "xfce4-file-manager", "xfce4-terminal-emulator", "thunar-bulk-rename", "thunar-volman-settings", "thunar-settings", "xfce4-about",
          "libreoffice-startcenter", "libreoffice-draw", "libreoffice-math", "libreoffice-xsltfilter", "exe-ac", "nm-connection-editor", "org.gnome.networkdisplays", "xfce4-run", "xfce4-appfinder", "hardinfo2", "xfce-ui-settings",
@@ -813,7 +813,7 @@ class Baslat(Gtk.Window):
                 with open(y, encoding="utf-8") as f:
                     v = json.load(f)
             except (OSError, ValueError):
-                v = {"sabit": ["thunar", "firefox-esr", "libreoffice-writer", "org.gnome.Software", "yalin-ai", "xfce-settings-manager"], "gizle": "oto"}
+                v = {"sabit": ["thunar", "yalin-tarayici", "libreoffice-writer", "org.gnome.Software", "yalin-ai", "xfce-settings-manager"], "gizle": "oto"}
             if o.kimlik not in v["sabit"]:
                 v["sabit"].append(o.kimlik)
                 with open(y + ".yeni", "w", encoding="utf-8") as f:

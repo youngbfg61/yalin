@@ -67,6 +67,9 @@ def hazirla():
     if eski:
         for x in ("browser.startup.homepage", "sidebar.verticalTabs", "sidebar.main.tools", "browser.toolbars.bookmarks.visibility", "browser.ml.chat.provider", "browser.ml.chat.enabled", "media.eme.enabled", "browser.uidensity", "browser.contentblocking.category"):
             a = re.sub(rf'(?m)^user_pref\("{re.escape(x)}",.*\n', "", a)
+    if os.path.exists(P + "/ice-aktar"):  # Windows'tan Taşın yer imi bıraktı
+        a += '\nuser_pref("browser.places.importBookmarksHTML", true);\n'
+        os.remove(P + "/ice-aktar")
     with open(P + "/user.js", "w", encoding="utf-8") as f:
         f.write(a)
     shutil.copyfile(VERI + "/userChrome.css", P + "/chrome/userChrome.css")

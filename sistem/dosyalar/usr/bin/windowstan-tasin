@@ -254,7 +254,7 @@ class Pencere(Gtk.Window):
             if yi and not self.dur:
                 y = os.path.join(tasin.hedef("belgeler"), "Yer imleri.html")
                 tasin.html_yaz(yi, y)
-                f = tasin.firefoxa_aktar(y)
+                f = tasin.tarayiciya_aktar(y)
             return s, y, f
         arkada(is_, self.bitti)
 
@@ -267,8 +267,8 @@ class Pencere(Gtk.Window):
         self.sayfa(_("Durduruldu") if self.dur else _("Tamam, hepsi burada"), _("{0} dosya kopyalandı.").format(yeni) + (" " + _("{0} dosya zaten vardı.").format(ayni) if ayni else ""),
                    (_("Dosyaları aç"), lambda: subprocess.Popen(["thunar", tasin.hedef("belgeler") if os.path.isdir(tasin.hedef("belgeler")) else os.path.expanduser("~")], start_new_session=True)), (_("Bitti"), self.close))
         if y:
-            self.ic.add(yazi(_("Yer imlerin Firefox'u açınca gelecek.") if f else
-                             _("Yer imlerin Belgeler klasöründeki “Yer imleri.html” dosyasında. Firefox'ta Ctrl+Shift+O'ya bas, İçe Aktar ve Yedekle > HTML'den yer imlerini içe aktar de.")))
+            self.ic.add(yazi(_("Yer imlerin Yalın Tarayıcı'yı açınca gelecek.") if f else
+                             _("Yer imlerin Belgeler klasöründeki “Yer imleri.html” dosyasında. Tarayıcıda Ctrl+Shift+O'ya bas, İçe Aktar ve Yedekle > HTML'den yer imlerini içe aktar de.")))
         if olmayan:
             self.ic.add(yazi(_("{0} dosya okunamadı. OneDrive'da yalnızca internette duran dosyalar böyle olur, onları tarayıcıdan indir:").format(len(olmayan))))
             self.ic.add(yazi("\n".join(olmayan[:12]) + ("\n…" if len(olmayan) > 12 else ""), soluk=True, selectable=True))
