@@ -1,13 +1,14 @@
 # Diske kurulum sihirbazı ve açılış yükleyicisi
 calamares
-calamares-settings-debian
 squashfs-tools
 rsync
 parted
 dosfstools
 e2fsprogs
 btrfs-progs
+cryptsetup
 cryptsetup-initramfs
+keyutils
 efibootmgr
 os-prober
 grub-common
@@ -20,8 +21,8 @@ fdisk
 gdisk
 ntfs-3g
 # Sihirbazın kurulum sırasında gösterdiği tanıtım sayfaları (Qt 6)
-qml6-module-qtquick?
-qml6-module-qtquick-window?
-qml6-module-qtqml-workerscript?
+qml6-module-qtquick
+qml6-module-qtquick-window
+qml6-module-qtqml-workerscript
 # hwclock: sihirbaz donanım saatini bununla ayarlar
-util-linux-extra?
+util-linux-extra

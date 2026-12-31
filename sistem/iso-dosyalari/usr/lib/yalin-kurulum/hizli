@@ -1,0 +1,6 @@
+#!/bin/sh
+# Kurulum sırasında dpkg her dosyada diski beklemesin. "geri": normale dön
+CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
+[ -n "$CHROOT" ] || exit 1
+if [ "${1:-}" = geri ]; then rm -f "$CHROOT/etc/dpkg/dpkg.cfg.d/yalin-hizli"; sync; exit 0; fi
+echo force-unsafe-io > "$CHROOT/etc/dpkg/dpkg.cfg.d/yalin-hizli"

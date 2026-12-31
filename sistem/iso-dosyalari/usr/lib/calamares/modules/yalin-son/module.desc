@@ -1,0 +1,6 @@
+---
+type: "job"
+name: "yalin-son"
+interface: "process"
+command: "/usr/lib/yalin-kurulum/son"
+timeout: 1800

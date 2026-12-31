@@ -1,0 +1,6 @@
+---
+type: "job"
+name: "yalin-onyukleyici"
+interface: "process"
+command: "/usr/lib/yalin-kurulum/onyukleyici"
+timeout: 1800

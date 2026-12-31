@@ -1,0 +1,8 @@
+#!/bin/sh
+# USB oturumunda kurulum sihirbazını açar
+# Casper'ın yazdığı fstab, sihirbazın disk listesini şaşırtır
+sudo mv /etc/fstab /etc/fstab.canli 2>/dev/null
+xhost +si:localuser:root >/dev/null
+pkexec calamares
+xhost -si:localuser:root >/dev/null
+sudo mv /etc/fstab.canli /etc/fstab 2>/dev/null

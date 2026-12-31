@@ -1,0 +1,6 @@
+---
+type: "job"
+name: "yalin-hizli"
+interface: "process"
+command: "/usr/lib/yalin-kurulum/hizli"
+timeout: 1800

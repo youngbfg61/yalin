@@ -3,8 +3,9 @@ power-profiles-daemon
 # Ekran kartları: 3B, Vulkan, video hızlandırma, çift kart, Thunderbolt harici kart
 mesa-vulkan-drivers
 mesa-va-drivers
-va-driver-all?
+va-driver-all
 switcheroo-control
 bolt
 pciutils
-firmware-nvidia-graphics?
+# NVIDIA ve Broadcom'un kapalı sürücülerini karta göre seçen Ubuntu aracı
+ubuntu-drivers-common

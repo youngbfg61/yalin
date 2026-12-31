@@ -3,36 +3,7 @@
 set -eu
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 A="-y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
-K=/usr/share/keyrings/debian-archive-keyring
-[ -e "$K.pgp" ] && K=$K.pgp || K=$K.gpg
-
-yedek_depo() { # Yeni bilgisayarlar için yeni çekirdek ve donanım yazılımları
-    printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: __TEMEL__-backports\nComponents: main contrib non-free-firmware\nSigned-By: %s\n' "$K" > /etc/apt/sources.list.d/yalin-yedek.sources
-}
-kapali_depo() {
-    cat > /etc/apt/sources.list.d/nvidia-non-free.sources <<S
-Types: deb
-URIs: http://deb.debian.org/debian
-Suites: __TEMEL__ __TEMEL__-updates
-Components: non-free
-Signed-By: $K
-
-Types: deb
-URIs: http://security.debian.org/debian-security
-Suites: __TEMEL__-security
-Components: non-free
-Signed-By: $K
-S
-}
-eski_cekirdek() { # Kapalı sürücüler (NVIDIA, Broadcom) yeni çekirdekte derlenmiyor: Debian'ın kararlı çekirdeğine geç, menüde o başa gelsin
-    V=$(apt-cache madison linux-headers-amd64 | awk '$0 !~ /backports/ {print $3; exit}')
-    [ -n "$V" ] || { echo "Kararlı çekirdek bulunamadı" >&2; exit 3; }
-    printf 'Package: linux-image-amd64 linux-headers-amd64\nPin: release n=__TEMEL__-backports\nPin-Priority: -1\n' > /etc/apt/preferences.d/yalin-cekirdek
-    # shellcheck disable=SC2016
-    printf '# Kapalı sürücü bu çekirdeği ister\nGRUB_TOP_LEVEL=$(ls -v /boot/vmlinuz-%s.* 2>/dev/null | tail -1)\n' "$(echo "$V" | cut -d. -f1,2)" > /etc/default/grub.d/yz-eski-cekirdek.cfg
-    # shellcheck disable=SC2086
-    apt-get $A --allow-downgrades install "linux-image-amd64=$V" "linux-headers-amd64=$V"
-}
+guvenli_acilis() { [ "$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | tr -d ' ')" = 1 ]; }
 
 case "${1:-}" in
     denetle)
@@ -56,7 +27,7 @@ case "${1:-}" in
                 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install "$P"
         fi
         # Masaüstünü ya da ağı götürecek bir kaldırma yapılmaz
-        if apt-get -s remove "$P" | grep -Eq '^Remv (__KOD__-temel|xfce4-panel|xfce4-session|xfwm4|xfdesktop4|thunar|lightdm|network-manager|sudo|pkexec|xserver-xorg-core|linux-image-amd64|grub-efi-amd64-signed|shim-signed|python3) '; then
+        if apt-get -s remove "$P" | grep -Eq '^Remv (__KOD__-temel|xfce4-panel|xfce4-session|xfwm4|xfdesktop4|thunar|lightdm|network-manager|sudo|pkexec|xserver-xorg-core|linux-image-generic|grub-efi-amd64-signed|shim-signed|python3) '; then
             echo "Bu paket kaldırılırsa sistem çalışmaz, kaldırılmadı." >&2; exit 3
         fi
         exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 remove "$P" ;;
@@ -96,19 +67,21 @@ case "${1:-}" in
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
             install "$gecici/paket.deb" ;;
     nvidia)
-        # NVIDIA'nın sürücüsü Debian'ın non-free deposunda. Depo sadece istenirse açılır
-        kapali_depo
+        # Karta uyan sürücüyü Ubuntu'nun kendi aracı seçer, resmi Ubuntu deposundan gelir. 3 = uygun sürücü yok, 6 = Secure Boot açık
+        [ -d /cdrom/casper ] && { echo "USB oturumunda kurulmaz" >&2; exit 2; }
         # shellcheck disable=SC2086
         apt-get $A update
-        # shellcheck disable=SC2086
-        apt-get $A install nvidia-detect
-        # Karta uyan paketi nvidia-detect söyler
-        PAKET=$(nvidia-detect | sed -n 's/^ *\(nvidia-[a-z0-9-]*driver\) *$/\1/p' | head -1)
+        PAKET=${DENEME_NVIDIA:-$(ubuntu-drivers devices 2>/dev/null | awk '$1 == "driver" && $3 ~ /^nvidia-driver-/ && /recommended/ {print $3; exit}')}
         [ -n "$PAKET" ] || { echo "Uygun sürücü bulunamadı"; exit 3; }
         echo "Kurulacak sürücü: $PAKET"
-        eski_cekirdek
+        # Ubuntu'nun imzaladığı hazır modül: derleme istemez, Secure Boot açıkken de çalışır
+        MODUL="linux-modules-nvidia-${PAKET#nvidia-driver-}-generic"
+        if ! apt-cache show "$MODUL" >/dev/null 2>&1; then
+            if guvenli_acilis; then echo "İmzalı hazır modül yok, Secure Boot açık"; exit 6; fi
+            MODUL=linux-headers-generic
+        fi
         # shellcheck disable=SC2086
-        apt-get $A install "$PAKET"
+        apt-get $A install "$MODUL" "$PAKET" nvidia-prime
         update-grub ;;
     wifi)
         # Wi-Fi kartı görünmüyorsa: önce kilidi aç, sonra karta göre sürücü. 5 = yapılacak bir şey kalmadı, 6 = Secure Boot açık
@@ -118,38 +91,33 @@ case "${1:-}" in
         if ls -d /sys/class/net/*/wireless >/dev/null 2>&1; then echo "Kart çalışıyor"; exit 0; fi
         # Intel kartı kilitli kaldıysa uyandır: internet gerekmez, USB'den açıkken de olur
         if /usr/lib/dagitim/wifi-uyandir; then echo "Kart çalışıyor"; exit 0; fi
-        [ -d /run/live/medium ] && { echo "USB oturumunda kurulmaz" >&2; exit 2; }
+        [ -d /cdrom/casper ] && { echo "USB oturumunda kurulmaz" >&2; exit 2; }
         BROADCOM=${DENEME_BROADCOM:-}
         for y in /sys/bus/pci/devices/*; do
             case "$(cat "$y/class")" in 0x0280*) [ "$(cat "$y/vendor")" != 0x14e4 ] || BROADCOM=1 ;; esac
         done
         if [ -n "$BROADCOM" ]; then
             # İmzasız sürücüyü Secure Boot yükletmez: boşuna kurma, önce kullanıcı kapatsın
-            if [ "$BROADCOM" != kur ] && [ "$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | tr -d ' ')" = 1 ]; then echo "Secure Boot açık"; exit 6; fi
-            # Broadcom'un kendi sürücüsü kapalı ve yeni çekirdekte derlenmiyor
-            kapali_depo
+            if [ "$BROADCOM" != kur ] && guvenli_acilis; then echo "Secure Boot açık"; exit 6; fi
             # shellcheck disable=SC2086
             apt-get $A -o APT::Update::Error-Mode=any update
-            eski_cekirdek
             # shellcheck disable=SC2086
-            apt-get $A install broadcom-sta-dkms
-            update-grub
+            apt-get $A install linux-headers-generic broadcom-sta-dkms
             exit 0
         fi
-        yedek_depo
+        # Ubuntu'nun en yeni donanım çekirdeği (HWE) ve donanım yazılımları
         # shellcheck disable=SC2086
         apt-get $A -o APT::Update::Error-Mode=any update
-        P=$(dpkg-query -W -f '${db:Status-Status} ${Package}\n' 'firmware-*' | sed -n 's/^installed //p')
-        [ -e /etc/apt/preferences.d/yalin-cekirdek ] || P="$P linux-image-amd64"
-        ONCE=$(dpkg-query -W $P | sha256sum)
+        P="linux-firmware linux-image-generic-hwe-__TEMEL_NO__"
         # shellcheck disable=SC2086
-        apt-get $A --no-remove -t __TEMEL__-backports install $P
+        ONCE=$(dpkg-query -W 'linux-firmware*' 'linux-image-[0-9]*' | sha256sum)
         # shellcheck disable=SC2086
-        [ "$ONCE" != "$(dpkg-query -W $P | sha256sum)" ] || { echo "Çekirdek ve yazılımlar zaten en yeni"; exit 5; }
+        apt-get $A --no-remove install $P
+        [ "$ONCE" != "$(dpkg-query -W 'linux-firmware*' 'linux-image-[0-9]*' | sha256sum)" ] || { echo "Çekirdek ve yazılımlar zaten en yeni"; exit 5; }
         ;;
     wine)
         # Windows uygulamaları: 64 ve 32 bit Wine, 32 bit ekran kartı kitaplıklarıyla
-        [ -d /run/live/medium ] && { echo "USB oturumunda kurulmaz" >&2; exit 2; }
+        [ -d /cdrom/casper ] && { echo "USB oturumunda kurulmaz" >&2; exit 2; }
         dpkg --add-architecture i386
         apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 -o APT::Update::Error-Mode=any update
         exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 --no-remove --no-install-recommends \
@@ -178,15 +146,8 @@ S
                 # shellcheck disable=SC2086
                 apt-get $A --no-install-recommends install podman nftables uidmap passt slirp4netns fuse-overlayfs crun netavark aardvark-dns dbus-user-session ;;
             microsoft)
-                # VS Code ve .NET, Microsoft'un kendi deposundan. Depo sadece bu paketler için kullanılır
+                # .NET Ubuntu'nun kendi deposunda. VS Code Microsoft'un deposundan gelir, o depo sadece bunun için kullanılır
                 cat > /etc/apt/sources.list.d/yalin-microsoft.sources <<S
-Types: deb
-URIs: https://packages.microsoft.com/debian/13/prod
-Suites: trixie
-Components: main
-Architectures: amd64
-Signed-By: /usr/share/keyrings/yalin-microsoft.gpg
-
 Types: deb
 URIs: https://packages.microsoft.com/repos/code
 Suites: stable
@@ -199,7 +160,7 @@ Package: *
 Pin: origin packages.microsoft.com
 Pin-Priority: 1
 
-Package: code dotnet-* aspnetcore-* netstandard-targeting-pack-*
+Package: code
 Pin: origin packages.microsoft.com
 Pin-Priority: 700
 S
@@ -217,15 +178,15 @@ S
         grep -qxF "$SATIR" /etc/locale.gen || echo "$SATIR" >> /etc/locale.gen
         locale-gen
         update-locale "LANG=$YEREL"
-        [ -d /run/live/medium ] && exit 0
+        [ -d /cdrom/casper ] && exit 0
         KISA=${2%%_*}
         TAM=$(echo "$2" | tr 'A-Z_' 'a-z-')
         P=
         for k in "$KISA" "$TAM" "$KISA-$KISA"; do
-            P="$P libreoffice-l10n-$k firefox-esr-l10n-$k hunspell-$k hunspell-$k-$(echo "${2##*_}" | tr A-Z a-z)"
+            P="$P language-pack-$k language-pack-gnome-$k libreoffice-l10n-$k firefox-esr-l10n-$k hunspell-$k hunspell-$k-$(echo "${2##*_}" | tr A-Z a-z)"
         done
         case $KISA in
-            zh) P="$P fonts-noto-cjk ibus ibus-gtk3 ibus-libpinyin im-config" ;;
+            zh) P="$P language-pack-zh-hans language-pack-gnome-zh-hans fonts-noto-cjk ibus ibus-gtk3 ibus-libpinyin im-config" ;;
             ja) P="$P fonts-noto-cjk ibus ibus-gtk3 ibus-mozc im-config" ;;
             ko) P="$P fonts-noto-cjk ibus ibus-gtk3 ibus-hangul im-config" ;;
         esac
@@ -251,7 +212,7 @@ S
         systemctl try-restart systemd-timedated.service 2>/dev/null || true ;;
     canli-dil)
         # Sadece USB oturumunda: dili ve klavyeyi değiştirip masaüstünü yeniden aç
-        [ -d /run/live/medium ] || exit 2
+        [ -d /cdrom/casper ] || exit 2
         "$0" klavye "${3:-us}"
         "$0" dil "${2:-}"
         systemctl restart lightdm.service ;;

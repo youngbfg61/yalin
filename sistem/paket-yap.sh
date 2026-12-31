@@ -50,8 +50,9 @@ Description: $AD masaüstü, ayarlar ve güncelleme araçları
  $AD dağıtımına özgü uygulamalar, tema ve sistem ayarları.
 C
 cp "$S/paket-postinst" "$P/DEBIAN/postinst"
+cp "$S/paket-preinst" "$P/DEBIAN/preinst"
 bash "$S/ad-yaz.sh" "$K/ayarlar.conf" "$P/DEBIAN"
 find "$P" -type d -exec chmod 755 {} +
 find "$P" -type f -exec chmod 644 {} +
-chmod 755 "$P/DEBIAN/postinst" "$P"/usr/bin/* "$P"/usr/lib/dagitim/*
+chmod 755 "$P/DEBIAN/postinst" "$P/DEBIAN/preinst" "$P"/usr/bin/* "$P"/usr/lib/dagitim/*
 dpkg-deb --root-owner-group --build "$P" "$hedef/$KOD-temel_${SURUM}_all.deb"

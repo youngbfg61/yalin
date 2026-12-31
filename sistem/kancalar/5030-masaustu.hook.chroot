@@ -3,10 +3,11 @@ set -e
 glib-compile-schemas /usr/share/glib-2.0/schemas
 systemctl enable NetworkManager.service lightdm.service || true
 # Yavaş ağ, açılışı bekletmesin
-systemctl disable NetworkManager-wait-online.service || true
+systemctl disable NetworkManager-wait-online.service systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service || true
+systemctl enable systemd-resolved.service
 systemctl enable apt-daily.timer apt-daily-upgrade.timer
 # Güvenlik güncellemesi ayarı gerçekten okunuyor mu? Okunmuyorsa ISO çıkmasın
-apt-config dump | grep -q 'Origins-Pattern:: "origin=Debian,codename=__TEMEL__-security'
+apt-config dump | grep -q 'Origins-Pattern:: "origin=Ubuntu,archive=__TEMEL__-security'
 apt-config dump | grep -q 'APT::Periodic::Unattended-Upgrade "1"'
 # Güvenlik duvarı: dışarıdan gelen kapalı, giden açık. Yazıcı bulma (mDNS) ufw'de zaten açık,
 # 7236 kablosuz ekran yansıtma için
@@ -26,3 +27,18 @@ P=/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
 for e in $(sed -n 's/.*name="plugin-[0-9]*" type="string" value="\([^"]*\)".*/\1/p' "$P" | sort -u); do
     [ -e "/usr/share/xfce4/panel/plugins/$e.desktop" ] || { echo "Panel eklentisi yok: $e" >&2; exit 1; }
 done
+# Yalın'da Snap yok
+if dpkg-query -W -f '${db:Status-Status}' snapd 2>/dev/null | grep -qx installed; then echo "Snap kurulmuş" >&2; exit 1; fi
+# Kablolu ağı da NetworkManager yönetsin (Ubuntu'da varsayılan olarak yalnız Wi-Fi onundur)
+netplan get network.renderer | grep -qx NetworkManager
+# Wi-Fi menüsü: panelde bildirim alanı ve ağ simgesi
+[ -x /usr/bin/nm-applet ] && [ -e /etc/xdg/autostart/nm-applet.desktop ]
+grep -q 'value="systray"' "$P"
+# Ubuntu Pro tanıtımları güncelleme çıktısına karışmasın
+pro config set apt_news=false >/dev/null 2>&1 || true
+# Kullanıcının laptopundaki kart dahil yaygın kartlar için sürücü ve yazılım gerçekten içeride mi?
+V=$(ls /lib/modules | sort -V | tail -1)
+for a in pci:v00008086d000051F1sv00008086sd00000094bc02sc80i00 pci:v000014C3d00007961sv*sd*bc02sc80i00 pci:v000010ECd0000C852sv*sd*bc02sc80i00 pci:v0000168Cd0000003Esv*sd*bc02sc80i00 pci:v000014E4d000043A3sv*sd*bc02sc80i00 pci:v000010ECd00008168sv*sd*bc02sc00i00; do
+    modprobe -S "$V" -R "$a" >/dev/null 2>&1 || { echo "Çekirdekte sürücü yok: $a" >&2; exit 1; }
+done
+ls /lib/firmware/iwlwifi-so-a0-gf-a0-89.ucode* /lib/firmware/iwlwifi-so-a0-gf-a0.pnvm* >/dev/null

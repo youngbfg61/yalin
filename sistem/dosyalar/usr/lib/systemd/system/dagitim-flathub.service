@@ -2,7 +2,7 @@
 Description=Flathub uygulamalarını güncelle
 After=network-online.target
 Wants=network-online.target
-ConditionPathExists=!/run/live/medium
+ConditionPathExists=!/cdrom/casper
 ConditionPathExists=/var/lib/flatpak/app
 ConditionACPower=true
 [Service]

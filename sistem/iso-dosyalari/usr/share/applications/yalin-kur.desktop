@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install __AD__
+Name[tr]=__AD__ sistemini kur
+Comment=Install this system to disk
+Comment[tr]=Bu sistemi diske kur
+Exec=yalin-kur
+Icon=/usr/share/dagitim/logo.svg
+Terminal=false
+Categories=System;
+StartupWMClass=calamares
+StartupNotify=true

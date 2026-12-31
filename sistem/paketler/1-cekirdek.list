@@ -1,14 +1,16 @@
-# JeOS tabanı: açılış, oturum, yetki, disk
+# JeOS tabanı: Ubuntu 26.04 LTS Minimal (ubuntu-minimal: ağ aracı, sudo, saat, yerel ayar, anahtarlar)
 # "a|b" = depoda bulunan ilk paket, sonda "?" = yoksa atla
-linux-image-amd64|linux-image-generic
+ubuntu-minimal
+linux-image-generic
+linux-firmware
+thermald
 initramfs-tools
-live-boot
-live-boot-initramfs-tools
-live-config
-live-config-systemd
+# USB oturumu: Ubuntu'nun kendi canlı sistemi
+casper
 user-setup
-sudo
 locales
+language-pack-tr
+language-pack-gnome-tr
 console-setup
 keyboard-configuration
 tzdata
@@ -18,9 +20,8 @@ dbus-user-session
 libpam-systemd
 polkitd
 pkexec
-systemd-timesyncd
 zstd
-intel-microcode?
-amd64-microcode?
-procps
+intel-microcode
+amd64-microcode
+apparmor
 unattended-upgrades

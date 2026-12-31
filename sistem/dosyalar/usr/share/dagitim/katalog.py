@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Yazılım Merkezi'nin kataloğu: Debian ve Flathub uygulamaları tek SQLite dosyasında.
+"""Yazılım Merkezi'nin kataloğu: Ubuntu ve Flathub uygulamaları tek SQLite dosyasında.
 Ayrı süreçte üretilir (python3 katalog.py DİL), böylece büyük listeler pencerenin belleğinde durmaz."""
 import glob
 import gzip
@@ -64,6 +64,9 @@ def bicimsiz(isaretli):
     return re.sub(r"\n{3,}", "\n\n", s).strip()
 
 
+SNAP = {"firefox", "thunderbird", "chromium-browser"}  # Ubuntu'da Snap kuran boş paketler, uygulamaları Flathub'dan gelir
+
+
 def debian(dil, uyg):
     import gi
     gi.require_version("AppStream", "1.0")
@@ -84,7 +87,7 @@ def debian(dil, uyg):
     _h, liste = oku(dil)
     for c in liste:
         p = c.get_pkgname()
-        if c.get_kind() != AppStream.ComponentKind.DESKTOP_APP or not p or not c.get_name():
+        if c.get_kind() != AppStream.ComponentKind.DESKTOP_APP or not p or not c.get_name() or p in SNAP:
             continue
         simge = max((i for i in c.get_icons() or [] if i.get_filename()), key=lambda i: i.get_width(), default=None)
         resim = []
@@ -162,7 +165,7 @@ def flathub(dil, uyg, xml=None):
                 "ara": " ".join([*adlar, ref.split("/")[1], *(x.text or "" for x in e.findall("keywords/keyword")
                                                               if (x.get(XL) or "en")[:2] in ("en", dil[:2]))])}
             eski = uyg.get(k) or next((uyg[kimlik(p.text)] for p in e.findall("provides/id") if kimlik(p.text) in uyg), None)
-            if eski:  # İki kaynakta da var: tek kart, Debian paketi seçenek olarak durur
+            if eski:  # İki kaynakta da var: tek kart, Ubuntu paketi seçenek olarak durur
                 y["deb"] = eski["deb"]
                 y["simge"] = y["simge"] if os.path.exists(y["simge"]) else eski["simge"]
                 y["simge_url"] = y["simge_url"] or eski["simge_url"]

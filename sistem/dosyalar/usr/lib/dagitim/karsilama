@@ -19,7 +19,7 @@ with open("/usr/share/dagitim/surum", encoding="utf-8") as f:
 
 def kur(p):
     p.destroy()
-    subprocess.Popen(["calamares-install-debian"], start_new_session=True)
+    subprocess.Popen(["yalin-kur"], start_new_session=True)
 
 
 def kart(ikon, baslik, metin, islem, ana):

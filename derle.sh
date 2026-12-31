@@ -1,6 +1,6 @@
 #!/bin/bash
 # Tek ISO üretir: USB'den dene ya da kur, UEFI (Secure Boot dahil) ve eski BIOS.
-# Debian 13 üzerinde root olarak: sudo ./derle.sh
+# Ubuntu 26.04 LTS üzerinde root olarak: sudo ./derle.sh
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 PROJE=$PWD
@@ -11,24 +11,22 @@ PROJE=$PWD
 [[ $KOD =~ ^[a-z][a-z0-9-]*$ ]] || { echo "KOD sadece küçük harf, rakam ve - içerebilir" >&2; exit 1; }
 [[ $ISO_ETIKET =~ ^[A-Z0-9_]{1,32}$ ]] || { echo "ISO_ETIKET geçersiz" >&2; exit 1; }
 
-# DENEME=noble: Debian deposuna erişilemeyen yerde aynı adımları Ubuntu paketleriyle sınar. Dağıtılacak ISO için kullanma.
+# DENEME=1: Mozilla deposuna erişilemeyen yerde tarayıcı motoru olmadan sınar. Dağıtılacak ISO için kullanma.
 DENEME=${DENEME:-}
 if [ -z "$DENEME" ]; then
     # shellcheck source=/dev/null
     [ "$(. /etc/os-release; echo "${VERSION_CODENAME:-}")" = "$TEMEL" ] ||
-        { echo "Derleme Debian $TEMEL üzerinde yapılmalı. README.md'ye bak." >&2; exit 1; }
-    ANAHTAR=$(find /usr/share/keyrings -name 'debian-archive-keyring.*' 2>/dev/null | sort | head -1)
-    B="main contrib non-free-firmware"
-    KAYNAK="deb [signed-by=$ANAHTAR] http://deb.debian.org/debian $TEMEL $B
-deb [signed-by=$ANAHTAR] http://deb.debian.org/debian $TEMEL-updates $B
-deb [signed-by=$ANAHTAR] http://security.debian.org/debian-security $TEMEL-security $B"
-    SURUM_ADI=$TEMEL
-else
-    B="main universe restricted"
-    KAYNAK="deb http://archive.ubuntu.com/ubuntu $DENEME $B
-deb http://archive.ubuntu.com/ubuntu $DENEME-updates $B"
-    SURUM_ADI=$DENEME
+        { echo "Derleme Ubuntu $TEMEL_NO ($TEMEL) üzerinde yapılmalı. README.md'ye bak." >&2; exit 1; }
 fi
+ANAHTAR=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+MOZILLA=/usr/share/keyrings/packages.mozilla.org.asc
+MOZILLA_IZ=35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
+B="main restricted universe multiverse"
+KAYNAK="deb [signed-by=$ANAHTAR] http://archive.ubuntu.com/ubuntu $TEMEL $B
+deb [signed-by=$ANAHTAR] http://archive.ubuntu.com/ubuntu $TEMEL-updates $B
+deb [signed-by=$ANAHTAR] http://security.ubuntu.com/ubuntu $TEMEL-security $B"
+[ -n "$DENEME" ] || KAYNAK="$KAYNAK
+deb [signed-by=$MOZILLA] https://packages.mozilla.org/apt mozilla main"
 
 IS=${IS:-$PROJE/derleme}
 KOK=$IS/kok
@@ -47,7 +45,11 @@ export DEBIAN_FRONTEND=noninteractive
 if [ -z "$DENEME" ]; then
     apt-get update
     apt-get install -y --no-install-recommends mmdebstrap ca-certificates squashfs-tools xorriso mtools dosfstools \
-        librsvg2-bin python3 grub-common fonts-dejavu-core
+        librsvg2-bin python3 grub-common fonts-dejavu-core ubuntu-keyring curl gpg
+    # Mozilla'nın imza anahtarı: parmak izi tutmazsa derleme durur
+    curl -fsSL --retry 4 -o "$MOZILLA" https://packages.mozilla.org/apt/repo-signing-key.gpg
+    gpg --show-keys --with-colons "$MOZILLA" | awk -F: '/^fpr:/{print $10; exit}' | grep -qx "$MOZILLA_IZ" ||
+        { echo "Mozilla anahtarının parmak izi tutmuyor" >&2; exit 1; }
 fi
 
 echo "== 2/7 Paket adları denetleniyor"
@@ -59,15 +61,21 @@ apt-get "${APT[@]}" update
 # pkgnames kullanma: sadece adı geçen, gerçekte olmayan paketleri de sayar
 apt-cache "${APT[@]}" dumpavail | sed -n 's/^Package: //p' | sort -u > "$A/adlar"
 EKSIK_TAMAM=${DENEME:+1} bash sistem/paket-sec.sh "$A/adlar" "$IS/liste" sistem/paketler/*.list
-[ -z "$DENEME" ] || echo grub-gfxpayload-lists > "$IS/liste/deneme.chroot"
 
 echo "== 3/7 Sistem kuruluyor"
 mmdebstrap --variant=important --aptopt='APT::Install-Recommends "false"' \
     --include="$(sort -u "$IS"/liste/*.chroot | paste -sd,)" \
-    "$SURUM_ADI" "$KOK" "$A/sources.list"
+    "$TEMEL" "$KOK" "$A/sources.list"
 
 echo "== 4/7 Yalın katmanı"
-cp -r sistem/iso-dosyalari/. "$KOK/"
+cp -r --no-preserve=mode,ownership sistem/iso-dosyalari/. "$KOK/"
+chmod 755 "$KOK"/usr/bin/yalin-kur "$KOK"/usr/lib/yalin-kurulum/*
+chmod 600 "$KOK/etc/netplan/01-network-manager-all.yaml"
+bash sistem/ad-yaz.sh ayarlar.conf "$KOK"/etc/{casper.conf,polkit-1/rules.d/99-yalin-canli.rules} "$KOK/usr/share/applications/yalin-kur.desktop"
+if [ -z "$DENEME" ]; then
+    install -m 644 "$MOZILLA" "$KOK$MOZILLA"
+    printf '# Yalın Tarayıcı motoru (firefox-esr). Ubuntu paketi Snap olduğu için Mozilla deposundan gelir\nTypes: deb\nURIs: https://packages.mozilla.org/apt\nSuites: mozilla\nComponents: main\nSigned-By: %s\n' "$MOZILLA" > "$KOK/etc/apt/sources.list.d/yalin-mozilla.sources"
+fi
 bash sistem/paket-yap.sh "$IS/paket"
 mkdir -p "$KOK/usr/lib/dagitim-paket" "$KOK/root/kanca"
 cp "$IS/paket/$KOD-temel_${SURUM}_all.deb" "$KOK/usr/lib/dagitim-paket/temel.deb"
@@ -86,8 +94,8 @@ done
 chroot "$KOK" update-initramfs -u -k all
 
 echo "== 5/7 Temizlik"
-cp "$KOK/usr/share/dagitim/sources.list" "$KOK/etc/apt/sources.list"
-rm -f "$KOK"/etc/apt/sources.list.d/0000sources.list "$KOK/usr/sbin/policy-rc.d" "$KOK/var/lib/dbus/machine-id"
+install -m 644 "$KOK/usr/share/dagitim/ubuntu.sources" "$KOK/etc/apt/sources.list.d/ubuntu.sources"
+rm -f "$KOK/etc/apt/sources.list" "$KOK"/etc/apt/sources.list.d/0000sources.list "$KOK/usr/sbin/policy-rc.d" "$KOK/var/lib/dbus/machine-id"
 rm -rf "$KOK/root/kanca" "$KOK"/var/lib/apt/lists/* "$KOK"/var/cache/apt/*.bin "$KOK"/var/cache/apt/archives/*.deb "$KOK"/tmp/* "$KOK"/var/log/*.log
 : > "$KOK/etc/machine-id"
 echo "$KOD" > "$KOK/etc/hostname"
@@ -95,12 +103,13 @@ printf '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n::1\tlocalhost ip6-localhost ip6-lo
 
 echo "== 6/7 Açılış dosyaları"
 bash sistem/acilis-yap.sh "$KOK" "$ISO" "$IS"
+chroot "$KOK" dpkg-query -W -f='${Package} ${Version}\n' > "$ISO/casper/filesystem.manifest"
 coz
-rm -f "$KOK/etc/resolv.conf"; ln -s ../run/NetworkManager/resolv.conf "$KOK/etc/resolv.conf"
+rm -f "$KOK/etc/resolv.conf"; ln -s ../run/systemd/resolve/stub-resolv.conf "$KOK/etc/resolv.conf"
 echo "Sıkıştırılıyor (en uzun adım)"
-mksquashfs "$KOK" "$ISO/live/filesystem.squashfs" -noappend -no-progress -b 1M \
+mksquashfs "$KOK" "$ISO/casper/filesystem.squashfs" -noappend -no-progress -b 1M \
     -comp "${SIKISTIRMA:-xz}" -e boot/lost+found
-du -sx --block-size=1 "$KOK" | cut -f1 > "$ISO/live/filesystem.size"
+du -sx --block-size=1 "$KOK" | cut -f1 > "$ISO/casper/filesystem.size"
 (cd "$ISO" && find . -type f ! -name md5sum.txt ! -path './boot/grub/i386-pc/eltorito.img' -print0 | sort -z | xargs -0 md5sum > md5sum.txt)
 
 echo "== 7/7 ISO yazılıyor"

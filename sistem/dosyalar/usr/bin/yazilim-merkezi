@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Yazılım Merkezi: Debian ve Flathub uygulamaları tek yerde. Ara, kur, aç, kaldır, güncelle.
+"""Yazılım Merkezi: Ubuntu ve Flathub uygulamaları tek yerde. Ara, kur, aç, kaldır, güncelle.
 Kullanım: yazilim-merkezi [--uygulama KİMLİK | --ara METİN | --guncellemeler | --kurulu | DOSYA.flatpakref | appstream://KİMLİK]"""
 import colorsys
 import hashlib
@@ -139,7 +139,7 @@ class Katalog:
 
 
 class Flat:
-    """libflatpak'ın kullandığımız kısmı. Kurulu değilse yalnız Debian uygulamaları görünür."""
+    """libflatpak'ın kullandığımız kısmı. Kurulu değilse yalnız Ubuntu uygulamaları görünür."""
 
     def __init__(self):
         self.F = None
@@ -243,7 +243,7 @@ def deb_silinecekler(paket):
 
 
 def deb_ac(paket, kimlik):
-    """Debian uygulamasının menü kaydı."""
+    """Ubuntu uygulamasının menü kaydı."""
     s = subprocess.run(["dpkg", "-L", paket], capture_output=True, text=True, env=ORTAM).stdout.splitlines()
     adaylar = [os.path.basename(x) for x in s if x.startswith("/usr/share/applications/") and x.endswith(".desktop")]
     adaylar.sort(key=lambda x: katalog.kimlik(x) != kimlik)
@@ -571,7 +571,7 @@ class Merkez(Gtk.ApplicationWindow):
         say = lambda s: self.kat.sor(s) if self.kat.b else []
         for m, o, kl, so in ((_("Yazılım Merkezi"), 1.6, True, False), ("__AD__ __SURUM__ __SURUM_ADI__", 1.0, False, True), (_("Yapan: {0}").format("__YAPAN__"), 1.2, True, False),
                              (_("{0} uygulama hazır").format(len(say("1"))), 1.0, False, True),
-                             (_("Uygulamalar Debian ve Flathub depolarından gelir. Her uygulamanın hakkı kendi geliştiricisinindir."), .95, False, True)):
+                             (_("Uygulamalar Ubuntu ve Flathub depolarından gelir. Her uygulamanın hakkı kendi geliştiricisinindir."), .95, False, True)):
             e = yazi(m, o, kl, so, justify=Gtk.Justification.CENTER, max_width_chars=44, wrap=True)
             e.set_xalign(.5)
             k.add(e)
@@ -760,7 +760,7 @@ class Merkez(Gtk.ApplicationWindow):
         if one:  # Her gün başka bir uygulama öne çıkar
             k.add(self.afis(*one[int(time.time() // 86400) % len(one)]))
         if self.flat_yok:
-            k.add(yazi(_("Flathub listesi alınamadı, şimdilik yalnız Debian uygulamaları görünüyor. İnternet gelince yeniden aç."), wrap=True, soluk=True))
+            k.add(yazi(_("Flathub listesi alınamadı, şimdilik yalnız Ubuntu uygulamaları görünüyor. İnternet gelince yeniden aç."), wrap=True, soluk=True))
         for ad, kodlar in VITRIN:
             l = [u for u in (self.kat.bir(x) for x in kodlar) if u]
             if l:
@@ -848,11 +848,11 @@ class Merkez(Gtk.ApplicationWindow):
                 roz.add(e)
         k.add(roz)
 
-        # Kaynak: iki depoda da varsa kullanıcı seçer, öneri küçük olan Debian paketi
+        # Kaynak: iki depoda da varsa kullanıcı seçer, öneri küçük olan Ubuntu paketi
         self.kaynaklar = [x for x in ("deb", "flat") if u[x]]
         self.kaynak = Gtk.ComboBoxText()
         for x in self.kaynaklar:
-            self.kaynak.append(x, "Debian" if x == "deb" else "Flathub")
+            self.kaynak.append(x, "Ubuntu" if x == "deb" else "Flathub")
         kur = self.kurulu_kaynak(u)
         self.kaynak.set_active_id(kur or self.kaynaklar[0])
         self.kaynak.connect("changed", lambda *_x: self.dugmeleri_yaz())
@@ -1044,7 +1044,7 @@ class Merkez(Gtk.ApplicationWindow):
         self.bosalt(k)
         g = Gtk.Button(label=_("Aç"))
         g.connect("clicked", lambda *_x: subprocess.Popen(["guncelleme-yoneticisi"], start_new_session=True))
-        k.add(self.satir(_("Sistem ve Debian uygulamaları"), _("Güncelleme Yöneticisi'nden güncellenir."),
+        k.add(self.satir(_("Sistem ve Ubuntu uygulamaları"), _("Güncelleme Yöneticisi'nden güncellenir."),
                          Gtk.Image.new_from_icon_name("system-software-update", Gtk.IconSize.DND), g))
         bas = Gtk.Box(spacing=12, margin_top=8)
         e = yazi(_("Flathub uygulamaları"), 1.25, True)

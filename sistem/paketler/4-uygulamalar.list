@@ -1,4 +1,4 @@
-# Tarayıcı
+# Tarayıcı motoru. Ubuntu'nun kendi firefox paketi Snap kurar, bu yüzden Mozilla'nın resmi APT deposundan gelir (derle.sh)
 firefox-esr
 firefox-esr-l10n-tr
 # Temel ofis

@@ -2,9 +2,10 @@
 # Kurulan sistemin kalıcı depolarını yazar, kurulum artıklarını siler.
 CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
 [ -n "$CHROOT" ] || exit 1
-cp /usr/share/dagitim/sources.list "$CHROOT/etc/apt/sources.list"
-rm -f "$CHROOT/etc/xdg/autostart/calamares-desktop-icon.desktop"
-rm -rf "$CHROOT/usr/lib/dagitim/grub" "$CHROOT/usr/lib/live/config/1190-dagitim" "$CHROOT/etc/lightdm/lightdm.conf.d/99-canli.conf"
+install -m 644 /usr/share/dagitim/ubuntu.sources "$CHROOT/etc/apt/sources.list.d/ubuntu.sources"
+rm -f "$CHROOT/etc/apt/sources.list"
+
+rm -rf "$CHROOT/usr/lib/yalin-kurulum" "$CHROOT/usr/lib/calamares" "$CHROOT/etc/calamares" "$CHROOT/usr/bin/yalin-kur" "$CHROOT/usr/share/applications/yalin-kur.desktop" "$CHROOT/etc/casper.conf" "$CHROOT/etc/polkit-1/rules.d/99-yalin-canli.rules"
 # Windows donanım saatini yerel saat sayar. Aynı bilgisayarda iki sistemin saati birbirini bozmasın
 if grep -qi windows "$CHROOT/boot/grub/grub.cfg" 2>/dev/null; then
     if [ -s "$CHROOT/etc/adjtime" ]; then sed -i 's/^UTC$/LOCAL/' "$CHROOT/etc/adjtime"; else printf '0.0 0 0.0\n0\nLOCAL\n' > "$CHROOT/etc/adjtime"; fi
@@ -22,8 +23,7 @@ fi
 if [ -d /sys/firmware/efi ]; then
     E="$CHROOT/boot/efi/EFI"
     G=/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed
-    ID=debian
-    if grep -aq /EFI/ubuntu "$CHROOT$G"; then ID=ubuntu; fi
+    ID=ubuntu  # Ubuntu imzalı GRUB ayarını EFI/ubuntu klasöründe arar
     EK=
     if chroot "$CHROOT" grub-install --help | grep -q -- --force-extra-removable; then EK=--force-extra-removable; fi
     # Sonraki GRUB güncellemeleri de BOOT klasörünü yenilesin

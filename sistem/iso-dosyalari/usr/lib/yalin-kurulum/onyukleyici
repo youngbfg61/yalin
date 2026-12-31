@@ -1,0 +1,15 @@
+#!/bin/sh
+# Bilgisayarın açılış türüne uyan GRUB paketini ISO'nun içinden kurar, internet gerekmez.
+CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
+[ -n "$CHROOT" ] || exit 1
+export DEBIAN_FRONTEND=noninteractive
+# Disk şifreliyse açılış imajını başkası okuyamasın, anahtar içinde
+if [ "$(mount | grep "$CHROOT " | cut -c -16)" = /dev/mapper/luks ]; then
+    echo "UMASK=0077" > "$CHROOT/etc/initramfs-tools/conf.d/initramfs-permissions"
+fi
+if [ -d /sys/firmware/efi/efivars ]; then P=grub-efi-amd64; else P=grub-pc; fi
+echo "Kuruluyor: $P"
+if ! chroot "$CHROOT" dpkg-query -W -f '${db:Status-Status}' $P 2>/dev/null | grep -qx installed; then
+    chroot "$CHROOT" apt-get -y install "/usr/lib/yalin-kurulum/grub/$P.deb" || exit 1
+fi
+chroot "$CHROOT" /usr/sbin/update-grub

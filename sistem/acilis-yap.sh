@@ -1,18 +1,18 @@
 #!/bin/bash
 # Kullanım: acilis-yap.sh <kök> <iso-klasörü> <iş-klasörü>
-# ISO'nun açılış kısmı: çekirdek, menü, BIOS ve UEFI yükleyicileri (Secure Boot için Debian'ın imzalı dosyaları).
+# ISO'nun açılış kısmı: çekirdek, menü, BIOS ve UEFI yükleyicileri (Secure Boot için Ubuntu'nun imzalı dosyaları).
 set -euo pipefail
 S=$(dirname "$(readlink -f "$0")"); P=$(dirname "$S")
 # shellcheck source=/dev/null
 . "$P/ayarlar.conf"
 kok=$1; iso=$2; is=$3
-mkdir -p "$iso"/{live,.disk,EFI/BOOT,boot/grub/i386-pc}
+mkdir -p "$iso"/{casper,.disk,EFI/BOOT,boot/grub/i386-pc}
 cekirdek=$(find "$kok/boot" -name 'vmlinuz-*' | sort -V | tail -1)
 [ -n "$cekirdek" ] || { echo "Çekirdek bulunamadı" >&2; exit 1; }
-cp -L "$cekirdek" "$iso/live/vmlinuz"
-cp -L "$kok/boot/initrd.img-${cekirdek##*/vmlinuz-}" "$iso/live/initrd.img"
+cp -L "$cekirdek" "$iso/casper/vmlinuz"
+cp -L "$kok/boot/initrd.img-${cekirdek##*/vmlinuz-}" "$iso/casper/initrd"
 # İmzalı GRUB, ISO'yu bu dosyadan tanır
-echo "$AD $SURUM amd64" > "$iso/.disk/info"
+echo "$AD $SURUM $SURUM_ADI - Release amd64" > "$iso/.disk/info"
 
 # Menü ve tema
 mkdir -p "$is/tema"

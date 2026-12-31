@@ -2,7 +2,7 @@
 # Klavye düzeni göstergesi, kullanıcı ve sahip bilgisi, sistem ve donanım bilgisi
 xfce4-xkb-plugin
 mugshot
-hardinfo2|hardinfo?
+hardinfo2
 # Gece ışığı, menü düzenleyici
 redshift-gtk
 menulibre

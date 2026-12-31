@@ -1,0 +1,4 @@
+# Ubuntu masaüstünün ayarı: kablolu ağ dahil her şeyi NetworkManager yönetir
+network:
+  version: 2
+  renderer: NetworkManager

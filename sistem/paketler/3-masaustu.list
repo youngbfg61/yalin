@@ -1,7 +1,7 @@
 # Xfce'nin yalnızca gereken parçaları
 xserver-xorg-core
 xserver-xorg-input-libinput
-xserver-xorg-video-vesa?
+xserver-xorg-video-vesa
 x11-xserver-utils
 xinit
 libgl1-mesa-dri
@@ -28,7 +28,7 @@ xdg-user-dirs
 xdg-utils
 libglib2.0-bin
 libnotify-bin
-lxpolkit|mate-polkit|policykit-1-gnome
+lxpolkit
 pipewire-audio
 wireplumber
 pavucontrol

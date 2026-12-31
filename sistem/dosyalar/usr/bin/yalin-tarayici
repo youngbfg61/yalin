@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Yalın Tarayıcı: Firefox motorunun üstünde Yalın'ın arayüzü. Kendi profilini kullanır, Firefox'a dokunmaz.
-Motor ve güvenlik güncellemeleri Debian'ın firefox-esr paketinden gelir."""
+Motor ve güvenlik güncellemeleri Mozilla'nın firefox-esr paketinden gelir (Ubuntu'daki firefox paketi Snap'tir)."""
 import os
 import re
 import shutil

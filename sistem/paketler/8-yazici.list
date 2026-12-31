@@ -10,9 +10,9 @@ printer-driver-gutenprint
 printer-driver-hpcups
 printer-driver-brlaser
 printer-driver-splix
-printer-driver-foo2zjs?
+printer-driver-foo2zjs
 foomatic-db-compressed-ppds
-openprinting-ppds?
+openprinting-ppds
 # Tarayıcı (yazıcıların tarama kısmı dahil)
 sane-airscan
 simple-scan

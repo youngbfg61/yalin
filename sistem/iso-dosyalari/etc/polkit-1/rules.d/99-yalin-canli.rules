@@ -1,0 +1,4 @@
+// Sadece USB oturumu: parolasız canlı kullanıcı sistem işlerini yapabilsin. Kurulan sistemde bu dosya yoktur.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "__KOD__" && subject.local && subject.active) return polkit.Result.YES;
+});

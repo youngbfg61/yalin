@@ -19,7 +19,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk, Pango  # noqa: E402
 
 YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
-CANLI = os.path.isdir("/run/live/medium")
+CANLI = os.path.isdir("/cdrom/casper")
 AYAR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dagitim-exe.json")
 GUNLUK = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "exe-ac.log")
 ONEK = os.environ.get("WINEPREFIX") or os.path.expanduser("~/.wine")

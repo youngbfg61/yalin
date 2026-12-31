@@ -2,122 +2,32 @@
 set -e
 K=/usr/share/dagitim/calamares
 B=/etc/calamares/branding/dagitim
-# Yardımcı betiklerin yeri sürüme göre değişir: 13.0.13 (Debian 13) ve öncesi
-Y=/usr/share/calamares/helpers/calamares-
-[ -e "${Y}bootloader-config" ] || Y=/usr/sbin/
-for y in bootloader-config sources-media sources-final; do [ -f "$Y$y" ] || { echo "Calamares betiği yok: $Y$y" >&2; exit 1; }; done
 mkdir -p "$B"
 cp "$K/branding.desc" "$K/show.qml" "$K/logo.png" "$B/"
-sed -i -e 's/^branding: .*/branding: dagitim/' -e 's/^prompt-install: .*/prompt-install: true/' /etc/calamares/settings.conf
-grep -q '^branding: dagitim$' /etc/calamares/settings.conf
-
-# Konum: internetten bul, bulunamazsa İstanbul. Kullanıcı haritadan değiştirebilir
-cat > /etc/calamares/modules/locale.conf <<'S'
----
-region: "Europe"
-zone: "Istanbul"
-adjustLiveTimezone: true
-localeGenPath: "/etc/locale.gen"
-geoip:
-    style: "json"
-    url: "https://geoip.kde.org/v1/calamares"
-    selector: ""
-S
-# Disk: tek ext4 bölüm, isteğe bağlı takas alanı ve şifreleme
-cat > /etc/calamares/modules/partition.conf <<'S'
----
-efi:
-    mountPoint: "/boot/efi"
-    recommendedSize: 512MiB
-    minimumSize: 32MiB
-    label: "EFI"
-userSwapChoices: [ none, small, suspend ]
-initialPartitioningChoice: none
-initialSwapChoice: small
-defaultFileSystemType: "ext4"
-luksGeneration: luks1
-allowManualPartitioning: true
-partitionLayout:
-    - name: "sistem"
-      filesystem: "ext4"
-      mountPoint: "/"
-      size: 100%
-S
-# Kullanıcı: ad, bilgisayar adı önerisi, en az 6 karakter parola, açılışta giriş ekranı
-cat > /etc/calamares/modules/users.conf <<'S'
----
-userGroup: users
-defaultGroups:
-    - cdrom
-    - floppy
-    - sudo
-    - audio
-    - dip
-    - video
-    - plugdev
-    - netdev
-    - lpadmin
-    - scanner
-    - bluetooth
-autologinGroup: autologin
-doAutologin: false
-sudoersGroup: sudo
-setRootPassword: false
-passwordRequirements:
-    nonempty: true
-    minLength: 6
-hostname:
-    location: EtcFile
-    writeHostsFile: true
-    template: "${login}-pc"
-S
-
-# Karşılama ekranında Debian'ın destek bağlantıları görünmesin
-sed -i -E 's/^(show(Support|KnownIssues|ReleaseNotes)Url:).*/\1 false/' /etc/calamares/modules/welcome.conf
-
 # Kurulum bitince USB oturumunun araçları ve sihirbazın kendisi kaldırılsın.
 # Sadece gerçekten kurulu olanlar yazılır: apt bilmediği tek bir adda bile durur, kurulum başarısız olur
 {
     printf -- '---\nbackend: apt\nskip_if_no_internet: false\nupdate_db: false\nupdate_system: false\noperations:\n  - remove:\n'
-    for p in live-boot live-boot-doc live-boot-initramfs-tools live-config live-config-doc live-config-systemd \
-             live-tools live-task-localisation live-task-recommended user-setup calamares-settings-debian calamares; do
+    for p in casper user-setup localechooser-data calamares; do
         if dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null | grep -qx installed; then echo "      - '$p'"; fi
     done
 } > /etc/calamares/modules/packages.conf
 grep -q "'calamares'" /etc/calamares/modules/packages.conf
 
 # İnternetsiz kurulum: çakıştıkları için ikisi birden kurulamayan GRUB paketleri yanımızda dursun
-mkdir -p /usr/lib/dagitim/grub
-cd /usr/lib/dagitim/grub
+G=/usr/lib/yalin-kurulum/grub
+mkdir -p "$G"
+cd "$G"
 for p in grub-pc grub-efi-amd64; do
     apt-get -o APT::Sandbox::User=root download "$p"
     mv "$p"_*.deb "$p.deb"
-    sed -i "s#-y install $p\$#-y install /usr/lib/dagitim/grub/$p.deb#" "${Y}bootloader-config"
-    # Yeni sürüm UEFI için grub-efi üst paketini ister, aynı işi yapan asıl paketi ver
-    if [ "$p" = grub-efi-amd64 ]; then sed -i "s#-y install grub-efi\$#-y install /usr/lib/dagitim/grub/$p.deb#" "${Y}bootloader-config"; fi
-    grep -q "/usr/lib/dagitim/grub/$p.deb" "${Y}bootloader-config"
     # Paket listesi boşken de kurulabildiğini şimdi gör, kullanıcı kurulumda görmesin
     bos=$(mktemp -d); mkdir "$bos/partial"
-    apt-get -o Dir::State::lists="$bos" -o APT::Sandbox::User=root install -s -y "/usr/lib/dagitim/grub/$p.deb" >/dev/null
+    apt-get -o Dir::State::lists="$bos" -o APT::Sandbox::User=root install -s -y "$G/$p.deb" >/dev/null
 done
-printf '#!/bin/sh\n# Paketler sistemin içinde, kurulum ortamı depo olarak gerekmiyor.\nexit 0\n' > "${Y}sources-media"
-install -m 755 "$K/sources-final" "${Y}sources-final"
-
-sed -i -e '/^\(Name\|Comment\|GenericName\)\[/d' -e 's/^Name=.*/Name=Install __AD__\nName[tr]=__AD__ sistemini kur/' \
-    -e 's/^Comment=.*/Comment=Install this system to disk\nComment[tr]=Bu sistemi diske kur/' \
-    -e 's#^Icon=.*#Icon=/usr/share/dagitim/logo.svg#' /usr/share/applications/calamares-install-debian.desktop
-sed -i 's/Name=Install Debian/Name=__AD__ sistemini kur/' /usr/bin/add-calamares-desktop-icon
-# Masaüstü klasörünün adı dile göre değişir, simge her dilde güvenilir sayılsın
-sed -i 's#~/Desktop/#"$DESKTOP"/#g' /usr/bin/add-calamares-desktop-icon
-# Debian 13'teki betikte yazım hatası var: "$(...): do" -> "$(...); do"
-sed -i 's#): do$#); do#' /usr/bin/add-calamares-desktop-icon
-sh -n /usr/bin/add-calamares-desktop-icon
-
-# USB oturumu parola sormadan açılsın. live-config açılışta çalıştırır, kurulan sistemde çalışmaz
-cat > /usr/lib/live/config/1190-dagitim <<'S'
-#!/bin/sh
-mkdir -p /etc/lightdm/lightdm.conf.d
-printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\nuser-session=xfce\n' "__KOD__" \
-    > /etc/lightdm/lightdm.conf.d/99-canli.conf
-S
-chmod 755 /usr/lib/live/config/1190-dagitim
+# Sihirbazda adı geçen her adım gerçekten var mı?
+for m in $(sed -n '/^- exec:/,/^- show:/s/^  - //p' /etc/calamares/settings.conf); do
+    ls -d /usr/lib/calamares/modules/"$m" /usr/lib/*/calamares/modules/"$m" >/dev/null 2>&1 || { echo "Calamares adımı yok: $m" >&2; exit 1; }
+done
+# Bizim yazdığımız casper.conf açılış imajına girmiş mi (update-initramfs en sonda, derle.sh'de)
+grep -q '^export FLAVOUR="..*"' /etc/casper.conf

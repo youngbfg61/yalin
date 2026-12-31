@@ -59,7 +59,7 @@ BILGI = [x for x in (
     (_("Bellek"), _("{0} GB").format(max(1, round(int(bellek[1]) / 1048576))) if bellek else ""),
     (_("Ekran kartı"), ekran_karti()),
     (_("Disk"), _("{0} boş, toplam {1}").format(GLib.format_size(disk.free), GLib.format_size(disk.total))),
-    (_("Temel"), f"Debian {oku('/etc/debian_version').strip()}"),
+    (_("Temel"), re.sub(r'(?s).*PRETTY_NAME="([^"]*)".*', r'\1', oku('/usr/lib/os-release.ubuntu')).strip()),
     (_("Çekirdek"), f"Linux {platform.release()}"),
 ) if x[1]]
 
@@ -91,7 +91,7 @@ dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=24)
 p.add(dis)
 dis.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size("/usr/share/dagitim/logo.svg", 88, 88)))
 dis.add(yazi(SURUM, 1.7, True, margin_top=8))
-dis.add(yazi(_("Debian üzerine kurulu, sade ve Türkçe bir masaüstü"), soluk=True))
+dis.add(yazi(_("Ubuntu üzerine kurulu, sade ve Türkçe bir masaüstü"), soluk=True))
 dis.add(yazi(_("Yapan: {0}").format(B.get("YAPAN", ""))))
 
 t = Gtk.Grid(column_spacing=18, row_spacing=7, margin_top=16, margin_bottom=16, halign=Gtk.Align.CENTER)

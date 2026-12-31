@@ -12,8 +12,8 @@ strings:
     shortVersion:        "__SURUM__"
     versionedName:       "__AD__ __SURUM__"
     shortVersionedName:  "__AD__ __SURUM__"
-    # Debian'ın imzalı GRUB'u EFI/debian klasörünü arar. Bunu değiştirme, açılış bozulur.
-    bootloaderEntryName: Debian
+    # Ubuntu'nun imzalı GRUB'u EFI/ubuntu klasörünü arar. Bunu değiştirme, açılış bozulur.
+    bootloaderEntryName: ubuntu
     productUrl:          "__SITE__"
     supportUrl:          "__SITE__"
     knownIssuesUrl:      "__SITE__"
