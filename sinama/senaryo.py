@@ -285,10 +285,10 @@ chmod +x /usr/local/bin/sor; rm -f /tmp/takildi
     kontrol("Fotoğraf tam geldi", oku(m, "stat -c %s /home/genc/Resimler/Windows*/tatil.jpg") == "90000000")
     m.calistir("bas Bitti; sleep 3", "genc")
     kontrol("Windows diski bırakıldı ve değişmedi", oku(m, "findmnt -n -S LABEL=Windows") == "" and not m.calistir("md5sum -c /var/win.md5")[0])
-    m.calistir("(firefox >/dev/null 2>&1 &); sleep 30", "genc", 60)
+    m.calistir("(yalin-tarayici --sorma >/dev/null 2>&1 &); sleep 30", "genc", 60)
     m.resim("w5-firefox")
     m.calistir("pkill -x firefox-esr; sleep 5", "genc")
-    kontrol("Yer imi Firefox'ta", oku(m, "python3 -c \"import sys;sys.path.insert(0,'/usr/share/dagitim');import tasin;print(list(tasin.duz(tasin.firefox_oku(tasin.profil()+'/places.sqlite'))))\"", "genc").count("ornek.com") == 1)
+    kontrol("Yer imi tarayıcıda", oku(m, "python3 -c \"import sys;sys.path.insert(0,'/usr/share/dagitim');import tasin;print(list(tasin.duz(tasin.firefox_oku('/home/genc/.local/share/yalin-tarayici/places.sqlite'))))\"", "genc").count("ornek.com") == 1)
 
     # --- Telefonunu Bağla
     def iste(yol, veri=None, cerez="", sure=8):
@@ -391,7 +391,7 @@ def hiz(taban):
     kontrol("Hazır süreç çalışıyor", not m.calistir("pgrep -f dagitim/hazir && test -S /run/user/1000/yalin-hazir", "genc")[0])
     kontrol("Windows düzeni: rıhtım yok", m.calistir("xdotool search --onlyvisible --class yalin-rihtim", "genc")[0] != 0)
     kontrol("Windows düzeni: çubuk altta", oku(m, "xfconf-query -c xfce4-panel -p /panels/panel-1/position", "genc").startswith("p=8"))
-    kontrol("Çubukta Yalın Tarayıcı", "yalin-tarayici" in oku(m, "xfconf-query -c xfce4-panel -p /plugins/plugin-2/items", "genc"))
+    kontrol("Çubukta Yalın Tarayıcı", "yalin-tarayici" in oku(m, "xfconf-query -c xfce4-panel -p /plugins/plugin-2/items; cat ~/.config/xfce4/panel/launcher-2/*.desktop", "genc"))
     # Yalın Tarayıcı ve sohbet kapısı
     m.calistir("t0=$(date +%s%N); (yalin-tarayici --sorma >/tmp/yt.log 2>&1 &); for i in $(seq 900); do xdotool search --onlyvisible --class yalin-tarayici >/dev/null 2>&1 && break; sleep .02; done; echo TARAYICI $(( ($(date +%s%N)-t0)/1000000 )) ms; sleep 20; cat /tmp/yt.log", "genc", 90)
     m.resim("t1-tarayici", True)

@@ -182,8 +182,7 @@ def yeni_gorunum():
     for a, v in (("show-home", False), ("show-trash", True)):  # Ev'in yerine Dosyalarım
         ayarla("xfce4-desktop", f"/desktop-icons/file-icons/{a}", v)
     yaz("xfwm4", "/general/show_dock_shadow", "bool", False)  # Rıhtım kendi gölgesini çizer
-    if komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-2/items").stdout.split()[-1:] == ["firefox-esr.desktop"]:  # Çubukta kendi tarayıcımız
-        komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-2/items", "-n", "-a", "-t", "string", "-s", "yalin-tarayici.desktop")
+    tarayici_simgesi()
     if kimlikler() == KLASIK:  # Panelini kendi düzenlemiş kullanıcının paneline dokunulmaz
         duzen_uygula("tek")
     os.makedirs(AYAR, exist_ok=True)
@@ -229,6 +228,21 @@ def duzen_oku():
             return f.read().strip()
     except OSError:
         return "klasik"
+
+
+def tarayici_simgesi():
+    """Çubuktaki hazır Firefox simgesi Yalın Tarayıcı olur. Panel başlatıcıyı kendi adıyla kopyalar, o yüzden dosyanın içine bakılır."""
+    y = "/plugins/plugin-2/items"
+    l = [x for x in komut("xfconf-query", "-c", "xfce4-panel", "-p", y).stdout.split() if x.endswith(".desktop")]
+    if len(l) != 1:
+        return
+    try:
+        with open(os.path.join(AYAR, "xfce4", "panel", "launcher-2", l[0]), encoding="utf-8") as f:
+            eski = re.search(r"(?m)^Exec=\S*firefox", f.read())
+    except OSError:
+        eski = l[0] == "firefox-esr.desktop"
+    if eski:
+        komut("xfconf-query", "-c", "xfce4-panel", "-p", y, "-n", "-a", "-t", "string", "-s", "yalin-tarayici.desktop")
 
 
 def duzen_uygula(ad):
