@@ -1,0 +1,80 @@
+#!/usr/bin/python3
+"""Yalın Tarayıcı: Firefox motorunun üstünde Yalın'ın arayüzü. Kendi profilini kullanır, Firefox'a dokunmaz.
+Motor ve güvenlik güncellemeleri Debian'ın firefox-esr paketinden gelir."""
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+
+VERI = "/usr/share/yalin-tarayici"
+P = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "yalin-tarayici")
+TASI = ("places.sqlite", "favicons.sqlite", "key4.db", "logins.json", "cert9.db", "cookies.sqlite", "formhistory.sqlite", "permissions.sqlite")
+
+
+def eski_profil():
+    import tasin
+    p = tasin.profil()
+    return p if p and os.path.exists(p + "/places.sqlite") else ""
+
+
+def sor():
+    """İlk açılış: Firefox'ta yer imi, parola varsa getirilsin mi?"""
+    from ceviri import _
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+    d = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE, window_position=Gtk.WindowPosition.CENTER, title=_("Yalın Tarayıcı"),
+                          text=_("Firefox'taki yer imlerin, parolaların ve açık oturumların gelsin mi?"), secondary_text=_("Firefox'taki halleri yerinde kalır. Firefox açıksa önce kapat."))
+    d.add_button(_("Boş başla"), Gtk.ResponseType.NO)
+    d.add_button(_("Getir"), Gtk.ResponseType.YES).get_style_context().add_class("suggested-action")
+    r = d.run()
+    d.destroy()
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+    return r == Gtk.ResponseType.YES
+
+
+def hazirla():
+    ilk = not os.path.exists(P + "/times.json") and not os.path.exists(P + "/hazir")
+    os.makedirs(P + "/chrome", mode=0o700, exist_ok=True)
+    os.chmod(P, 0o700)
+    if ilk:
+        e = eski_profil()
+        if e and "--sorma" not in sys.argv and sor():
+            for x in TASI:
+                for u in ("", "-wal"):
+                    if os.path.exists(f"{e}/{x}{u}"):
+                        shutil.copy2(f"{e}/{x}{u}", f"{P}/{x}{u}")
+        with open(P + "/hazir", "w", encoding="ascii"):
+            pass
+    with open(VERI + "/user.js", encoding="utf-8") as f:
+        a = f.read()
+    try:
+        with open(P + "/kendi.js", encoding="utf-8") as f:
+            a += "\n" + f.read()
+    except OSError:
+        pass
+    # Kullanıcı ana sayfasını, dikey sekmeyi ya da sohbeti değiştirdiyse saygı göster: bu ayarlar bir kez yazılır
+    try:
+        with open(P + "/prefs.js", encoding="utf-8") as f:
+            eski = f.read()
+    except OSError:
+        eski = ""
+    if eski:
+        for x in ("browser.startup.homepage", "sidebar.verticalTabs", "sidebar.main.tools", "browser.toolbars.bookmarks.visibility", "browser.ml.chat.provider", "browser.ml.chat.enabled", "media.eme.enabled", "browser.uidensity", "browser.contentblocking.category"):
+            a = re.sub(rf'(?m)^user_pref\("{re.escape(x)}",.*\n', "", a)
+    with open(P + "/user.js", "w", encoding="utf-8") as f:
+        f.write(a)
+    shutil.copyfile(VERI + "/userChrome.css", P + "/chrome/userChrome.css")
+
+
+calisiyor = os.path.islink(P + "/lock")
+if not calisiyor or not os.path.exists(P + "/hazir"):
+    hazirla()
+os.environ["MOZ_APP_REMOTINGNAME"] = "yalin-tarayici"
+a = [x for x in sys.argv[1:] if x != "--sorma"]
+os.execvp("firefox-esr", ["firefox-esr", "--profile", P, "--name", "yalin-tarayici", "--class", "yalin-tarayici", *a])

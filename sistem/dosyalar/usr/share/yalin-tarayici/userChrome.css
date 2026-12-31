@@ -1,0 +1,22 @@
+/* Yalın Tarayıcı: sayfa yüzen bir kart gibi durur, adres çubuğu yuvarlak, renkler Yalın'ın */
+:root {
+  --y-ana: #1f7a66; --y-zemin: #e6ecea; --y-kart: #ffffff; --y-yazi: #1b2325; --y-ince: rgba(27,35,37,.09);
+  --toolbarbutton-border-radius: 10px !important; --tab-border-radius: 10px !important; --urlbar-min-height: 38px !important;
+}
+@media (prefers-color-scheme: dark) { :root { --y-ana: #46c2a5; --y-zemin: #161e1f; --y-kart: #202a2b; --y-yazi: #e9efed; --y-ince: rgba(255,255,255,.09); } }
+:root:not([lwtheme]) {
+  --toolbox-bgcolor: var(--y-zemin) !important; --toolbar-bgcolor: transparent !important; --lwt-accent-color: var(--y-zemin) !important;
+  --sidebar-background-color: var(--y-zemin) !important; --tab-selected-bgcolor: var(--y-kart) !important;
+  --toolbar-field-background-color: var(--y-kart) !important; --focus-outline-color: var(--y-ana) !important; --color-accent-primary: var(--y-ana) !important;
+}
+:root:not([lwtheme]) :is(#navigator-toolbox, #sidebar-main, #browser, #TabsToolbar, #nav-bar) { background-color: var(--y-zemin) !important; border: none !important; box-shadow: none !important; }
+#nav-bar { padding: 5px 6px !important; }
+#urlbar-background, .urlbar-background { border-radius: 19px !important; border: 1px solid var(--y-ince) !important; box-shadow: none !important; }
+#urlbar[focused] .urlbar-background, #urlbar[focused] > #urlbar-background { border-color: var(--y-ana) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--y-ana) 28%, transparent) !important; }
+/* Sayfa kartı */
+:root:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabpanels browser { border-radius: 12px !important; }
+:root:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabbox { margin: 0 8px 8px 0 !important; border-radius: 12px !important; box-shadow: 0 1px 6px rgba(0,0,0,.18) !important; overflow: clip !important; }
+/* Dikey sekmeler */
+.tabbrowser-tab[selected] .tab-background { box-shadow: 0 1px 4px rgba(0,0,0,.16) !important; }
+.tabbrowser-tab[selected] .tab-content::before { content: ""; position: absolute; left: 4px; height: 16px; width: 3px; border-radius: 2px; background: var(--y-ana); }
+.titlebar-spacer { display: none !important; }

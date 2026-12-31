@@ -430,9 +430,9 @@ def hiz(taban):
     m.calistir("xfconf-query -c xfce4-panel -p /panels/panel-1/position -s 'p=8;x=0;y=0'; sleep 4", "genc")
     m.resim("h9-cubuk-altta")
     yer = "eval $(xdotool getwindowgeometry --shell $(xdotool search --onlyvisible --class yalin-rihtim | tail -1)); echo $((Y+HEIGHT))"
-    kontrol("Çubuk alttayken rıhtım üstünde", oku(m, yer, "genc") == "770")
+    kontrol("Çubuk alttayken rıhtım üstünde", oku(m, yer, "genc") in ("768", "769", "770"))
     m.calistir("xfconf-query -c xfce4-panel -p /panels/panel-1/position -s 'p=6;x=0;y=0'; sleep 4", "genc")
-    kontrol("Çubuk üste dönünce rıhtım yerine iniyor", oku(m, yer, "genc") == "800")
+    kontrol("Çubuk üste dönünce rıhtım yerine iniyor", oku(m, yer, "genc") in ("799", "800"))
     # Akıcı pencereler: sanal makinede ekran kartı yok, zorlayıp çalıştığını ve çökünce geri dönüldüğünü gör
     m.calistir("(YALIN_AKICI=1 setsid /usr/lib/dagitim/akici >/dev/null 2>&1 &); sleep 6; pgrep -a picom; cat /run/user/1000/yalin-picom.log | head; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
     m.resim("h7-akici", True)

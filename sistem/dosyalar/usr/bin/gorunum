@@ -23,7 +23,7 @@ KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
 YAZI = "Inter 10"
 ILK_DUVAR = "zeytin"  # Kullanıcı seçene kadar gelen duvar kağıdı
-GORUNUM_SURUMU = "1.7"
+GORUNUM_SURUMU = "2.0"
 TARIH = "\u2002%d.%m.%Y\u2002"  # Boşluklar saati panelin kenarından ayırır
 UCBIRIM = (("color-background", "string", "#182225"), ("color-foreground", "string", "#e4eae8"), ("color-cursor", "string", "#7bd0ca"),
            ("color-palette", "string", "#263238;#e0665b;#5fb58a;#d9b25f;#5b9bd1;#b382c9;#4fb3ad;#d5dcda;#54666d;#f08a80;#82d1a9;#efcf85;#86bbe8;#cfa3e0;#7bd0ca;#ffffff"))
@@ -183,7 +183,7 @@ def yeni_gorunum():
         ayarla("xfce4-desktop", f"/desktop-icons/file-icons/{a}", v)
     yaz("xfwm4", "/general/show_dock_shadow", "bool", False)  # Rıhtım kendi gölgesini çizer
     if kimlikler() == KLASIK:  # Panelini kendi düzenlemiş kullanıcının paneline dokunulmaz
-        duzen_uygula("rihtim")
+        duzen_uygula("tek")
     os.makedirs(AYAR, exist_ok=True)
     with open(isaret, "w", encoding="utf-8") as f:
         f.write(GORUNUM_SURUMU)
@@ -626,7 +626,7 @@ def arayuz():
             satir(_("Yazı tipi"), f)
 
             baslik(_("Masaüstü düzeni"))
-            secim(_("Düzen"), [("rihtim", _("Rıhtım (altta) ve üst çubuk")), ("tek", _("Altta tek çubuk, yeni Başlat")), ("klasik", _("Altta tek çubuk, eski menü"))], duzen_oku(), lambda v: (duzen_uygula(v), GLib.timeout_add(400, lambda: self.ince_doldur() and False)))
+            secim(_("Düzen"), [("tek", _("Altta tek çubuk, yeni Başlat")), ("rihtim", _("Rıhtım (altta) ve üst çubuk")), ("klasik", _("Altta tek çubuk, eski menü"))], duzen_oku(), lambda v: (duzen_uygula(v), GLib.timeout_add(400, lambda: self.ince_doldur() and False)))
             if duzen_oku() == "rihtim":
                 try:
                     with open(os.path.join(AYAR, "dagitim-rihtim.json"), encoding="utf-8") as f:

@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=Yalın Browser
+Name[tr]=Yalın Tarayıcı
+GenericName=Web Browser
+GenericName[tr]=İnternet tarayıcısı
+Comment=Browse the web
+Comment[tr]=İnternette gez
+Exec=yalin-tarayici %u
+Icon=yalin-tarayici
+Terminal=false
+StartupWMClass=yalin-tarayici
+StartupNotify=true
+Categories=Network;WebBrowser;
+Keywords=internet;web;browser;tarayıcı;site;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=yeni;gizli;
+
+[Desktop Action yeni]
+Name=New window
+Name[tr]=Yeni pencere
+Exec=yalin-tarayici --new-window
+
+[Desktop Action gizli]
+Name=New private window
+Name[tr]=Yeni gizli pencere
+Exec=yalin-tarayici --private-window

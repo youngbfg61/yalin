@@ -375,6 +375,15 @@ class Merkez(Gtk.ApplicationWindow):
         yan.pack_start(yazi(_("Kategoriler"), .9, True, True, margin_top=16, margin_bottom=4, margin_start=12), False, False, 0)
         for ad, ikon, kod in KATEGORILER:
             sira("k:" + ad, ad, ikon, lambda ad=ad, kod=kod: self.kategori_ac(ad, kod))
+        yan.pack_end(yazi("__YAPAN__", .85, soluk=True, margin_bottom=6), False, False, 0)
+        h = Gtk.Button()
+        s = Gtk.Box(spacing=12)
+        s.pack_start(Gtk.Image.new_from_icon_name("help-about", Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
+        s.pack_start(yazi(_("Hakkında")), True, True, 0)
+        h.add(s)
+        h.get_accessible().set_name(_("Hakkında"))
+        h.connect("clicked", lambda *_x: self.hakkinda())
+        yan.pack_end(h, False, False, 0)
         sag_ = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         orta.pack_start(sag_, True, True, 0)
         ust = Gtk.Box(spacing=10, margin=12, margin_start=20, margin_end=20)
@@ -551,6 +560,26 @@ class Merkez(Gtk.ApplicationWindow):
             elif ad == "guncel":
                 self.guncel_doldur()
         self.yigin.set_visible_child_name(ad)
+
+    def hakkinda(self):
+        """Yazılım Merkezi Hakkında: kim yaptı, uygulamalar nereden geliyor."""
+        d = Gtk.Dialog(title=_("Yazılım Merkezi Hakkında"), transient_for=self, modal=True, resizable=False)
+        k = d.get_content_area()
+        k.set_spacing(8)
+        k.set_property("margin", 28)
+        k.add(Gtk.Image.new_from_pixbuf(Gtk.IconTheme.get_default().load_icon("yalin-merkez", 96, Gtk.IconLookupFlags.FORCE_SIZE)) if Gtk.IconTheme.get_default().has_icon("yalin-merkez") else Gtk.Image())
+        say = lambda s: self.kat.sor(s) if self.kat.b else []
+        for m, o, kl, so in ((_("Yazılım Merkezi"), 1.6, True, False), ("__AD__ __SURUM__ __SURUM_ADI__", 1.0, False, True), (_("Yapan: {0}").format("__YAPAN__"), 1.2, True, False),
+                             (_("{0} uygulama hazır").format(len(say("1"))), 1.0, False, True),
+                             (_("Uygulamalar Debian ve Flathub depolarından gelir. Her uygulamanın hakkı kendi geliştiricisinindir."), .95, False, True)):
+            e = yazi(m, o, kl, so, justify=Gtk.Justification.CENTER, max_width_chars=44, wrap=True)
+            e.set_xalign(.5)
+            k.add(e)
+        s = Gtk.LinkButton.new_with_label("__SITE__", _("Web sitesi"))
+        k.add(s)
+        d.add_button(_("Kapat"), Gtk.ResponseType.CLOSE)
+        d.connect("response", lambda d, _r: d.destroy())
+        d.show_all()
 
     def sekme_sec(self, ad):
         self.sessiz = True

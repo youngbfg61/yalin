@@ -540,5 +540,14 @@
  "Diskler": "Disks",
  "Disk Kullanımı": "Disk Usage",
  "Altta tek çubuk, yeni Başlat": "One bar at the bottom, new Start",
- "Altta tek çubuk, eski menü": "One bar at the bottom, old menu"
+ "Altta tek çubuk, eski menü": "One bar at the bottom, old menu",
+ "Hakkında": "About",
+ "Yazılım Merkezi Hakkında": "About Software Center",
+ "{0} uygulama hazır": "{0} apps available",
+ "Uygulamalar Debian ve Flathub depolarından gelir. Her uygulamanın hakkı kendi geliştiricisinindir.": "Apps come from Debian and Flathub. Each app belongs to its own developer.",
+ "Yalın Tarayıcı": "Yalın Browser",
+ "Firefox'taki yer imlerin, parolaların ve açık oturumların gelsin mi?": "Bring your bookmarks, passwords and signed-in sites from Firefox?",
+ "Firefox'taki halleri yerinde kalır. Firefox açıksa önce kapat.": "They stay in Firefox too. If Firefox is open, close it first.",
+ "Boş başla": "Start fresh",
+ "Getir": "Bring them"
 }

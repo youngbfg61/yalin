@@ -1,9 +1,9 @@
 [Default Applications]
-text/html=firefox-esr.desktop
-application/xhtml+xml=firefox-esr.desktop
-x-scheme-handler/http=firefox-esr.desktop
-x-scheme-handler/https=firefox-esr.desktop
-image/svg+xml=firefox-esr.desktop
+text/html=yalin-tarayici.desktop
+application/xhtml+xml=yalin-tarayici.desktop
+x-scheme-handler/http=yalin-tarayici.desktop
+x-scheme-handler/https=yalin-tarayici.desktop
+image/svg+xml=yalin-tarayici.desktop
 text/plain=org.xfce.mousepad.desktop
 text/css=org.xfce.mousepad.desktop
 text/javascript=org.xfce.mousepad.desktop
