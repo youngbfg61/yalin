@@ -1,0 +1,27 @@
+name: Yayını denetle
+# Canlı depodan gerçek kullanıcı gibi günceller: 1.6 kurulu, 2.0 ve sonrası gelir. Siteye de bakar.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['surum-*']
+    paths: ['.github/workflows/canli.yml']
+permissions:
+  contents: read
+jobs:
+  canli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -sSf https://youngbfg61.github.io/yalin/ > /tmp/s.html; grep -o 'const DEPO = [^;]*' /tmp/s.html; grep -c "Yalın Geliştirici" /tmp/s.html
+          for i in orman d-orman orman-koyu; do curl -sSf https://youngbfg61.github.io/yalin/img/$i.webp | cmp - site/img/$i.webp && echo "resim $i güncel"; done
+          docker run --rm -v "$PWD:/k:ro" debian:trixie bash -c '
+            set -e; export DEBIAN_FRONTEND=noninteractive; . /k/ayarlar.conf
+            apt-get update -qq; apt-get install -y -qq ca-certificates curl >/dev/null
+            curl -sSfL -o /tmp/e.deb https://github.com/youngbfg61/yalin/releases/download/v1.6/yalin-temel_1.6_all.deb; apt-get install -y -qq /tmp/e.deb >/tmp/l 2>&1 || { tail -20 /tmp/l; exit 1; }
+            dpkg-query -W yalin-temel; cat /etc/apt/sources.list.d/dagitim.sources
+            apt-get update; apt-get -y --with-new-pkgs upgrade >/tmp/l 2>&1 || { tail -30 /tmp/l; exit 1; }
+            dpkg-query -W yalin-temel; [ "$(dpkg-query -W -f "\${Version}" yalin-temel)" = "$SURUM" ]
+            apt-get install -y -qq yalin-sohbet yalin-ses >/dev/null; /usr/lib/yalin-sohbet/llama-server --version 2>&1 | head -2
+            ls -la /usr/share/backgrounds/dagitim/gol*.jpg /usr/bin/yalin-{ai,tarayici,gelistirici}; dpkg --audit; echo CANLI-TAMAM'
