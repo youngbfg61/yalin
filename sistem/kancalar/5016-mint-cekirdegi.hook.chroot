@@ -1,0 +1,17 @@
+#!/bin/sh
+# Sadece deneme ISO'su: Linux Mint 22'nin çekirdeği ikinci seçenek olarak dursun, Wi-Fi karşılaştırılsın
+set -e
+A=http://archive.ubuntu.com/ubuntu/pool/main/l
+cd /tmp
+curl -fsSL --retry 4 -o m1.deb "$A/linux-signed/linux-image-6.8.0-163-generic_6.8.0-163.163_amd64.deb"
+curl -fsSL --retry 4 -o m2.deb "$A/linux/linux-modules-6.8.0-163-generic_6.8.0-163.163_amd64.deb"
+curl -fsSL --retry 4 -o m3.deb "$A/linux/linux-modules-extra-6.8.0-163-generic_6.8.0-163.163_amd64.deb"
+sha256sum -c <<'S'
+465838cf413229ec3fef3d7626d7029ec265c53bcb2cb3ce8ff347f967673292  m1.deb
+7eda16f101366c8601cea9b60f33ae8c629c13bd6336830f5ecb2809c6bb22ad  m2.deb
+d4bdc8ebb830ee67ac1406d760e52e4b81516be41d323a67bd6f7987fc50e0b6  m3.deb
+S
+apt-get install -y --no-install-recommends ./m1.deb ./m2.deb ./m3.deb
+rm m1.deb m2.deb m3.deb
+[ -e /boot/vmlinuz-6.8.0-163-generic ] && [ -e /boot/initrd.img-6.8.0-163-generic ]
+modinfo -k 6.8.0-163-generic -n iwlwifi

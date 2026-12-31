@@ -35,7 +35,26 @@ jobs:
           if-no-files-found: ignore
   sina:
     needs: iso
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/sina.yml
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        c: [vmlinuz initrd.img, vmlinuz-mint initrd-mint.img]
+    steps:
+      - run: sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 xorriso >/dev/null
+      - uses: actions/download-artifact@v6
+        with:
+          name: iso
+          path: i
+      - name: İki çekirdekle de açılıyor mu
+        run: |
+          set -- ${{ matrix.c }}
+          (cd i && sha256sum -c ./*.sha256)
+          iso=$(ls i/*.iso)
+          xorriso -osirrox on -indev "$iso" -extract "/live/$1" k -extract "/live/$2" r -extract /boot/grub/grub.cfg g 2>/dev/null
+          grep -A3 mint g
+          sudo timeout 240 qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 2 -kernel k -initrd r -cdrom "$iso" -display none -no-reboot -serial file:/tmp/s.log \
+            -append "boot=live components username=yalin hostname=yalin console=ttyS0 systemd.show_status=1 systemd.log_target=console" || true
+          sudo grep -aE "Linux version|Started.*(lightdm|Light Display|NetworkManager|Network Manager|uyandır)|Reached target.*(Graphical|graphical)|Failed|panic" /tmp/s.log | tail -40
+          sudo grep -aqE "Reached target.*graphical" /tmp/s.log

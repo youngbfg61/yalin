@@ -11,6 +11,8 @@ cekirdek=$(find "$kok/boot" -name 'vmlinuz-*' | sort -V | tail -1)
 [ -n "$cekirdek" ] || { echo "Çekirdek bulunamadı" >&2; exit 1; }
 cp -L "$cekirdek" "$iso/live/vmlinuz"
 cp -L "$kok/boot/initrd.img-${cekirdek##*/vmlinuz-}" "$iso/live/initrd.img"
+cp -L "$kok/boot/vmlinuz-6.8.0-163-generic" "$iso/live/vmlinuz-mint"
+cp -L "$kok/boot/initrd.img-6.8.0-163-generic" "$iso/live/initrd-mint.img"
 # İmzalı GRUB, ISO'yu bu dosyadan tanır
 echo "$AD $SURUM amd64" > "$iso/.disk/info"
 

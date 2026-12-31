@@ -105,7 +105,7 @@ du -sx --block-size=1 "$KOK" | cut -f1 > "$ISO/live/filesystem.size"
 
 echo "== 7/7 ISO yazılıyor"
 CIKTI=${CIKTI:-$PROJE/cikti}; mkdir -p "$CIKTI"
-AD_ISO=$KOD-$SURUM-amd64.iso
+AD_ISO=$KOD-$SURUM-wifi-deneme-amd64.iso
 xorriso -as mkisofs -quiet -iso-level 3 -J -joliet-long -R -V "$ISO_ETIKET" -o "$CIKTI/$AD_ISO" \
     --grub2-mbr "$KOK/usr/lib/grub/i386-pc/boot_hybrid.img" -partition_offset 16 --mbr-force-bootable \
     -append_partition 2 0xEF "$IS/efi.img" -appended_part_as_gpt \
