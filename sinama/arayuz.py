@@ -13,6 +13,8 @@ SURE = 260
 
 
 def tek(yol, *arg):
+    import resource
+    resource.setrlimit(resource.RLIMIT_DATA, (2 << 30, 2 << 30))  # Belleği şişiren pencere makineyi düşürmesin, nerede olduğu görünsün
     import runpy
     import faulthandler
     import gi

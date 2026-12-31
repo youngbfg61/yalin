@@ -19,7 +19,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin apt-utils grub-common fonts-dejavu-core >/dev/null
           mkdir cikan && bash sistem/paket-yap.sh cikan
           # Takılırsa makineyi düşürmesin: süre ve bellek sınırı var, kayıt ayrı dosyada
-          (while sleep 20; do date +%T; free -m | sed -n 2p; docker top sinama -eo rss,etimes,args 2>/dev/null | sort -rn | head -6 | cut -c1-150; done) > durum.log 2>&1 &
+          (while sleep 20; do date +%T; free -m | sed -n 2p; docker top sinama -eo pid,rss,etimes,args 2>/dev/null | sort -k2 -rn | head -6 | cut -c1-150; done) > durum.log 2>&1 &
           timeout -k 20 1500 docker run --name sinama --memory 12g -v "$PWD:/is:ro" -w /is -e "SINAMA_DEB=/is/cikan/$KOD-temel_${SURUM}_all.deb" ubuntu:26.04 bash -ec '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq
@@ -34,7 +34,7 @@ jobs:
             useradd -m sina; Xvfb :9 -ac -screen 0 1280x900x24 >/dev/null 2>&1 & sleep 2
             su sina -c "DISPLAY=:9 SINAMA_AYRINTI=1 DAGITIM_KATALOG=/tmp/katalog.db python3 sinama/arayuz.py"' > arayuz.log 2>&1 && k=0 || k=$?
           docker kill sinama >/dev/null 2>&1 || true
-          tail -c 6000 arayuz.log; echo; tail -20 durum.log; exit $k
+          grep -vE "^  bas:|dbus-daemon|dbind|Glycin" arayuz.log | tail -c 25000; echo; tail -40 durum.log; exit $k
       - uses: actions/upload-artifact@v6
         if: always()
         with:
