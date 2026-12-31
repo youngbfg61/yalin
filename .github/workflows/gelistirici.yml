@@ -1,0 +1,15 @@
+name: Geliştirici araçlarını dene
+on:
+  workflow_dispatch:
+  push:
+    branches: ['surum-*']
+    paths: ['sistem/dosyalar/usr/share/dagitim/gelistirici.py', 'sinama/gelistirici.sh', '.github/workflows/gelistirici.yml']
+permissions:
+  contents: read
+jobs:
+  gelistirici:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker run --rm --privileged --shm-size=1g -v "$PWD:/k:ro" debian:trixie bash /k/sinama/gelistirici.sh

@@ -32,9 +32,9 @@ for q in ("Merhaba, sen kimsin?", "Bana domatesli makarna tarifi ver, kısa olsu
 P
 python3 /tmp/k.py; ps -eo rss,comm | grep llama
 ss -ltnp 2>/dev/null | head; ls -la /tmp/r
-yalin-ai >/tmp/ai.log 2>&1 & sleep 5; xdotool type --delay 30 "gökyüzü neden mavi, iki maddeyle anlat"; xdotool key Return; sleep 25; import -window root /tmp/t1.png; pkill -f bin/yalin-ai
+export XDG_CURRENT_DESKTOP=XFCE; yalin-ai >/tmp/ai.log 2>&1 & sleep 5; xdotool type --delay 30 "gökyüzü neden mavi, iki maddeyle anlat"; xdotool key Return; sleep 25; import -window root /tmp/t1.png; pkill -f bin/yalin-ai
 yalin-tarayici --sorma "http://localhost:8767/" >/tmp/ff.log 2>&1 & sleep 20; xdotool type --delay 30 "Python'da listeyi ters çeviren kısa kod yaz"; xdotool key Return; sleep 25; import -window root /tmp/t2.png; cat /tmp/ai.log
 pkill -f firefox; sleep 60; pgrep -a llama && echo "KAPANMADI" || echo "boşta kapandı"
 I
-chmod 755 /tmp/ic.sh; su dene -c "dbus-run-session bash /tmp/ic.sh" || true
+chmod 755 /tmp/ic.sh; su dene -c "dbus-run-session bash /tmp/ic.sh" 2>/dev/null || true; sleep 2
 for i in 1 2; do echo "@@RESIM t$i"; convert /tmp/t$i.png -quality 75 jpg:- | base64 -w 180; echo "@@SON"; done
