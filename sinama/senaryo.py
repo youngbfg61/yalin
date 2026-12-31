@@ -47,7 +47,7 @@ def olc(taban):
     m.resim("o1-menu")
     m.bas("esc")
     m.calistir("sysctl vm.swappiness vm.page-cluster; ls /etc/xdg/autostart; systemctl --failed --no-legend")
-    bel = int(oku(m, "free -m | awk '/^Mem/{print $3}'"))
+    bel = int(oku(m, "LC_ALL=C free -m | awk '/^Mem/{print $3}'"))
     kontrol(f"Boşta 1100 MB altı ({bel})", bel < 1100)
     m.calistir("(yalin-tarayici --sorma https://tr.wikipedia.org/wiki/T%C3%BCrkiye https://ubuntu.com >/dev/null 2>&1 &) ; sleep 45", "genc", 90)
     m.calistir("(libreoffice --writer >/dev/null 2>&1 &) ; sleep 40", "genc", 90)
@@ -613,7 +613,7 @@ def wifi(taban):
     """Wi-Fi menüsü: çekirdeğin sanal telsiziyle gerçek bir ağ yayınla, panelden gör, parolayla bağlan. Sonra Wi-Fi'yi düzelt ve Broadcom yolu."""
     m = Makine(taban, 3072)
     m.hazir_bekle()
-    m.calistir("apt-get -qq -o DPkg::Lock::Timeout=300 update; DEBIAN_FRONTEND=noninteractive apt-get install -y hostapd dnsmasq-base xdotool 2>&1 | tail -1; systemctl disable --now hostapd", sure=900)
+    m.calistir(GECICI + "apt-get -qq -o DPkg::Lock::Timeout=300 update; DEBIAN_FRONTEND=noninteractive apt-get install -y hostapd dnsmasq-base xdotool 2>&1 | tail -1; systemctl disable --now hostapd", sure=900)
     m.kapat()
     m = Makine(taban, 3072)
     giris(m, 60)
@@ -630,11 +630,10 @@ sleep 3; systemd-run --unit=dhcp ip netns exec modem dnsmasq -k -p0 --interface=
     # Menüyü simgeye tıklayarak aç: nm-applet'in panel simgesini bul
     m.resim("w1-panel", True)
     m.calistir("sleep 1; xprop -root _NET_CLIENT_LIST >/dev/null; for x in $(xdotool search --class nm-applet); do xdotool getwindowgeometry $x; done", "genc")
-    for x in range(1000, 1240, 24):
-        m.tikla(x, 778)
-        time.sleep(1)
-        m.resim(f"w2-menu{x}")
-        m.bas("esc")
+    m.tikla(1059, 778)
+    time.sleep(2)
+    m.resim("w2-menu", True)
+    m.bas("esc")
     r = m.calistir("nmcli --wait 40 dev wifi connect YalinDeneme password deneme123; sleep 3; nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device; ip -4 addr show wlan0", sure=90)
     kontrol("Parolalı ağa bağlandı ve adres aldı", "192.168.77." in r[1])
     m.calistir("(donanim-kontrol >/dev/null 2>&1 &); sleep 15", "genc")
@@ -656,9 +655,13 @@ def temel(taban):
     """Altyapı: Ubuntu Minimal + genel çekirdek, Snap yok, depolar karışmamış, ağ, ses, Bluetooth, grafik, sürücüler."""
     m = Makine(taban, 4096)
     giris(m, 90)
+    m.resim("t0-tur", True)
+    kontrol("İlk girişte tanıtım turu açılıyor", not m.calistir("xdotool search --onlyvisible --name Başlarken", "genc")[0])
     m.bas("alt+f4")
+    time.sleep(2)
     m.resim("t1-masaustu", True)
     o = lambda k, kim="": oku(m, k, kim)  # noqa: E731
+    m.calistir(GECICI + "apt-get -qq -o DPkg::Lock::Timeout=300 update", sure=300)
     m.calistir("cat /etc/os-release; uname -a; df -h /; free -m; systemd-analyze; systemctl list-units --type=service --state=running --no-legend | awk '{print $1}' | tr '\\n' ' '; dpkg-query -f '.\\n' -W | wc -l")
     kontrol("Ubuntu 26.04 LTS tabanı", "26.04" in o(". /usr/lib/os-release.ubuntu; echo $PRETTY_NAME") and o(". /etc/os-release; echo $ID $VERSION_CODENAME") == "ubuntu resolute")
     kontrol("Ubuntu Minimal kurulu", o("dpkg-query -W -f '${db:Status-Status}' ubuntu-minimal") == "installed")
@@ -669,9 +672,9 @@ def temel(taban):
     for ad in ("intel-wireless", "realtek", "mediatek", "qualcomm-wireless", "broadcom-wireless", "marvell-wireless", "amd-graphics", "intel-graphics", "nvidia-graphics"):
         kontrol(f"Donanım yazılımı: {ad}", o(f"dpkg-query -W -f '${{db:Status-Status}}' linux-firmware-{ad}") == "installed")
     kontrol("Snap yok", o("dpkg-query -W -f '${db:Status-Status}' snapd 2>/dev/null; ls -d /snap /var/lib/snapd 2>/dev/null") in ("", "not-installed"))
-    kontrol("Snap yanlışlıkla gelmiyor", m.calistir("apt-get update -qq; apt-get -s install firefox 2>&1 | grep -i '^Inst snapd'; apt-cache policy snapd | grep -q 'Candidate: (none)'", sure=200)[0] == 0)
+    kontrol("Snap yanlışlıkla gelmiyor", m.calistir("apt-get -s install firefox 2>&1 | grep -i '^Inst snapd' && exit 1; LC_ALL=C apt-cache policy snapd | tee /dev/stderr | grep -q 'Candidate: (none)'", sure=200)[0] == 0)
     m.calistir("grep -rhE '^(URIs|Suites|Components)' /etc/apt/sources.list.d; cat /etc/apt/sources.list 2>/dev/null; apt-cache policy | grep -E 'http|origin'")
-    kontrol("Depolar karışmamış", o("grep -rhE '^URIs|^deb ' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -vE 'archive.ubuntu.com|security.ubuntu.com|packages.mozilla.org|youngbfg61.github.io/yalin/ubuntu'") == "")
+    kontrol("Depolar karışmamış", o("grep -rhE '^URIs|^deb ' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -vE 'archive.ubuntu.com|security.ubuntu.com|packages.mozilla.org|youngbfg61.github.io/yalin/ubuntu|10.0.2.2:8000'") == "")
     kontrol("Kurulu paketlerin kaynağı belli", o("apt list --installed 2>/dev/null | grep -E ',local\\]|\\[installed,local|/now ' | grep -v yalin-temel") == "")
     # Her kart ailesi için sürücü gerçekten bu çekirdekte var mı
     for ad, a in (("Intel AX211 (8086:51f1, 8086:0094)", "pci:v00008086d000051F1sv00008086sd00000094bc02sc80i00"), ("Intel AX200", "pci:v00008086d00002723sv00008086sd00000084bc02sc80i00"),
@@ -700,13 +703,15 @@ def temel(taban):
     # Yalın katmanı
     kontrol("Sistem dili Türkçe", "tr_TR.UTF-8" in o("cat /etc/default/locale") and o("locale -a | grep -ic tr_TR") != "0")
     kontrol("GTK Türkçe", o("python3 -c \"import gettext;print(gettext.translation('gtk30',languages=['tr']).gettext('_Cancel'))\"") not in ("", "_Cancel"))
-    kontrol("Güvenlik güncellemesi Ubuntu'dan", "resolute-security" in o("unattended-upgrade --dry-run --debug 2>&1 | grep -i 'allowed origins'"))
+    kontrol("Güvenlik güncellemesi Ubuntu'dan", "resolute-security" in o("LC_ALL=C unattended-upgrade --dry-run --debug 2>&1 | grep -i 'allowed origins'"))
     kontrol("Hatalı servis yok", o("systemctl --failed --no-legend --plain") == "")
     m.calistir("cat ~/.xsession-errors | grep -vE 'WARN|^$' | tail -15; journalctl -b -p err --no-pager | tail -25", "genc")
     m.calistir("(yalin-tarayici --sorma https://tr.wikipedia.org/ >/tmp/yt.log 2>&1 &); sleep 40", "genc", 80)
     m.resim("t2-tarayici", True)
     kontrol("Yalın Tarayıcı açılıyor", not m.calistir("xdotool search --onlyvisible --class yalin-tarayici; tail -3 /tmp/yt.log", "genc")[0])
     kontrol("Tarayıcı korumalı alanda çalışıyor", "denied" not in o("journalctl -k -b --no-pager | grep -i 'apparmor.*denied.*firefox' | head -3").lower())
+    for u in ("hakkinda", "gorunum", "guc-ekran", "dil-saat", "guncelleme-yoneticisi", "yazilim-merkezi", "yalin-gelistirici", "telefon-bagla", "windowstan-tasin", "exe-ac", "baslarken"):
+        kontrol(f"Açılıyor: {u}", not m.calistir(f"n=$(xdotool search --onlyvisible --name . 2>/dev/null | wc -l); ({u} >/tmp/u.log 2>&1 &); for i in $(seq 60); do sleep .25; [ $(xdotool search --onlyvisible --name . 2>/dev/null | wc -l) -gt $n ] && k=0 && break; done; tail -3 /tmp/u.log; pkill -f '[b]in/{u}'; pkill -x {u[:15]}; sleep 1; exit ${{k:-1}}", "genc")[0])
     m.calistir("pkill -x firefox-esr; (hakkinda >/dev/null 2>&1 &); sleep 5", "genc")
     m.resim("t3-hakkinda")
     m.kapat()
@@ -716,6 +721,7 @@ def nvidia(taban):
     """NVIDIA: kart yok ama Ubuntu'nun imzalı hazır modülü kuruluyor mu, Secure Boot açıkken çekirdek imzayı kabul ediyor mu?"""
     m = Makine(taban, 4096)
     m.hazir_bekle()
+    m.calistir(GECICI + "apt-get -qq -o DPkg::Lock::Timeout=300 update", sure=300)
     kontrol("Kart yoksa söylüyor", m.calistir("/usr/lib/dagitim/guncelle-yardimci nvidia > /tmp/n0.log 2>&1", sure=300)[0] == 3)
     # RTX 4050 Laptop'un kimliğiyle Ubuntu hangi sürücüyü seçiyor
     m.calistir("apt-cache search --names-only '^nvidia-driver-[0-9]+(-open)?$' | sort -V | tail -4")

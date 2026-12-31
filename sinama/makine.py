@@ -60,7 +60,7 @@ class Makine:
             "qemu-system-x86_64", "-machine", "q35,smm=on", "-accel", "kvm", "-cpu", "host", "-smp", "2", "-m", str(bellek),
             "-global", "driver=cfi.pflash01,property=secure,value=on", "-global", "ICH9-LPC.disable_s3=1",
             "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={KOD}", "-drive", f"if=pflash,format=raw,unit=1,file={klasor}/vars",
-            "-vga", "std", "-device", "qemu-xhci", "-device", "usb-tablet", *usb, "-device", "intel-hda", "-device", "hda-duplex",
+            "-vga", "std", "-device", "qemu-xhci", "-device", "usb-tablet", *usb, "-audiodev", "none,id=ses", "-device", "intel-hda", "-device", "hda-duplex,audiodev=ses",
             "-drive", f"if=none,id=d,cache=unsafe,file={disk}", "-device", "virtio-blk-pci,drive=d,bootindex=2",
             "-device", "virtio-serial-pci", "-chardev", f"socket,id=s,path={klasor}/sina,server=on,wait=off",
             "-device", "virtserialport,chardev=s,name=sina", "-display", "none", "-qmp", f"unix:{klasor}/qmp,server=on,wait=off", "-nic", ag])

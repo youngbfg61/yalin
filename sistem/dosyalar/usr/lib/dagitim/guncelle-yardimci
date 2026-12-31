@@ -69,8 +69,9 @@ case "${1:-}" in
     nvidia)
         # Karta uyan sürücüyü Ubuntu'nun kendi aracı seçer, resmi Ubuntu deposundan gelir. 3 = uygun sürücü yok, 6 = Secure Boot açık
         [ -d /cdrom/casper ] && { echo "USB oturumunda kurulmaz" >&2; exit 2; }
+        # Depolardan biri o an yanıt vermese de kurulum sürsün
         # shellcheck disable=SC2086
-        apt-get $A update
+        apt-get $A update || true
         PAKET=${DENEME_NVIDIA:-$(ubuntu-drivers devices 2>/dev/null | awk '$1 == "driver" && $3 ~ /^nvidia-driver-/ && /recommended/ {print $3; exit}')}
         [ -n "$PAKET" ] || { echo "Uygun sürücü bulunamadı"; exit 3; }
         echo "Kurulacak sürücü: $PAKET"

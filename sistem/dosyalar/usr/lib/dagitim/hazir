@@ -22,7 +22,13 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 import warnings  # noqa: E402
 warnings.simplefilter("ignore")
+# PyGObject, Gtk'yı yüklerken init_check çağırır; o da Pango'nun yazı tipi iş parçacığını başlatır. İş parçacığı çoğalan
+# süreçlere geçmediği için hepsi ilk yazıda sonsuza kadar bekler. Yüklerken çağırtma, her çocuk kendi başlatsın (baglan)
+import gi.module  # noqa: E402
+ham = gi.module.get_introspection_module("Gtk")
+ham.init_check = lambda a: (False, a)
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402, F401
+del ham.init_check
 import cairo  # noqa: E402, F401
 import difflib, hashlib, queue, re, shutil, sqlite3, tempfile, urllib.request  # noqa: E401, E402, F401
 os.environ["DISPLAY"] = EKRAN
