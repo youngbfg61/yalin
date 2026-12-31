@@ -145,7 +145,7 @@ def hepsi():
         ev = tempfile.mkdtemp()
         w = i[-1] == "+wine"
         ort = {**os.environ, "PATH": (f"{t}/wdiz:" if w else "") + t + ":" + os.environ["PATH"], "HOME": ev, "XDG_CONFIG_HOME": ev + "/.config", "LANG": dil,
-               "LC_ALL": dil, "SAHTE_KOD": kod, "SINAMA_RESIM": resim, "DAGITIM_KONUM": "http://127.0.0.1:9/", "GIO_USE_VFS": "local"}
+               "LC_ALL": dil, "SAHTE_KOD": kod, "SINAMA_RESIM": resim, "DAGITIM_KONUM": "http://127.0.0.1:9/", "YALIN_MODEL_URL": "http://127.0.0.1:9/m", "YALIN_MODEL_BOY": "1000", "GIO_USE_VFS": "local"}
         try:
             s = subprocess.run(["dbus-run-session", "--", sys.executable, os.path.abspath(__file__), "--tek", *(i[:-1] if w else i)],
                                env=ort, capture_output=True, text=True, timeout=SURE)
