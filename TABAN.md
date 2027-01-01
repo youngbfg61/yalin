@@ -43,7 +43,7 @@ Ubuntu 26.04 paketlerinde doğrulananlar:
 - `linux-firmware-intel-wireless` içinde bu kartın yazılımının 11 sürümü (`iwlwifi-so-a0-gf-a0-72` … `-89`) ve `.pnvm` dosyası vardır. ISO derlemesi bunlar yoksa durur.
 - Çekirdeğe ya da sürücüye ek ayar verilmez.
 
-**Gerçek kartla (MSI, RTX 4050, 1 Ocak 2027):** Yalın 3.0 USB'den açıldığında kart yine gelmedi, yani sorun tabanda değildi. Donanım Kontrolü'ndeki "Wi-Fi'yi düzelt" düğmesinden sonra çalıştığı kullanıcı tarafından bildirildi. Hangi yöntemin (PCI sıfırlaması, güç döngüsü, yönetim motoru sürücüsünü bırakma, kartı yeniden tanıtma) işe yaradığı henüz kaydedilmedi. Bu yüzden `wifi-uyandir.service` aynı yöntemleri her açılışta, yalnızca kart 15 saniyede gelmediyse sırayla dener. Açılıştaki bu kendiliğinden deneme gerçek kartta henüz doğrulanmadı.
+**Gerçek kartla (MSI, RTX 4050, 1 Ocak 2027):** Yalın 3.0 USB'den açıldığında kart yine gelmedi, yani sorun tabanda değildi. Donanım Kontrolü'ndeki "Wi-Fi'yi düzelt" düğmesinden sonra iki dakika içinde açıldı ve çevredeki ağı gördü (fotoğrafla doğrulandı). Hangi yöntemin (PCI sıfırlaması, güç döngüsü, yönetim motoru sürücüsünü bırakma, kartı yeniden tanıtma) işe yaradığı henüz kaydedilmedi. Bu yüzden `wifi-uyandir.service` aynı yöntemleri her açılışta, yalnızca kart 15 saniyede gelmediyse sırayla dener. Açılıştaki bu kendiliğinden deneme gerçek kartta henüz doğrulanmadı.
 
 ## Sınamalar
 
