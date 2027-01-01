@@ -2,8 +2,8 @@
 Type=Application
 Name=Clock and wallpaper
 Name[tr]=Saat ve duvar kağıdı
-Exec=/usr/lib/dagitim/kilit-resmi
-TryExec=/usr/lib/dagitim/kilit-resmi
+Exec=/usr/libexec/xfce4-screensaver/yalin-kilit
+TryExec=/usr/libexec/xfce4-screensaver/yalin-kilit
 Categories=Screensaver;
 OnlyShowIn=XFCE;
 Hidden=true

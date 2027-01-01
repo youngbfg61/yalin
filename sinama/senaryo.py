@@ -900,7 +900,7 @@ def masa(taban):
     m = Makine(taban, 4096)
     m.hazir_bekle()
     time.sleep(25)
-    m.calistir("pgrep -af 'dagitim/giris|greeter'; ls -la /var/lib/lightdm/.cache/yalin /var/lib/lightdm/.cache 2>/dev/null; tail -5 /var/log/lightdm/seat0-greeter.log")
+    m.calistir("cat /etc/lightdm/lightdm.conf | grep -v ^#; pgrep -af 'dagitim/giris|greeter'; ls -la /var/lib/lightdm/.cache/yalin /var/lib/lightdm/.cache 2>/dev/null; tail -5 /var/log/lightdm/seat0-greeter.log")
     kontrol("Giriş ekranı bizim", not m.calistir("pgrep -u lightdm -f dagitim/giris")[0])
     m.resim("s1-giris", True)
     m.yaz("yok9\n")
@@ -927,7 +927,7 @@ def masa(taban):
     kontrol("Ayarlar tek pencere", oku(m, "xdotool search --onlyvisible --name ' - Ayarlar' | wc -l", "genc") == "1")
     kontrol("Dışarıya pencere taşmadı", m.calistir("xdotool search --onlyvisible --name '^(Görünüm|Dil ve Saat|Güç ve Ekran Kartı|Klavye|Ekran)$'", "genc")[0] != 0)
     # Parola ve ad: pencerenin kullandığı sınıfla
-    m.calistir("cat > /tmp/h.py <<'S'\nimport sys\nsys.yalin_cocuk=True\nimport runpy\nsys.argv=['/usr/bin/ayarlar']\nh=runpy.run_path('/usr/bin/ayarlar')['Hesaplar']()\nb=h.hepsi()[0]\nfrom gi.repository import GLib\nh.cagir(b['yol'],'SetRealName',GLib.Variant('(s)',('Genç Deneme',)))\nh.parola(b['yol'],'deneme7')\nh.ekle('misafir1','Misafir','deneme8',False)\nprint([ (x['ad'],x['tam']) for x in h.hepsi()])\nS\npython3 /tmp/h.py", "genc", 60)
+    m.calistir("cat > /tmp/h.py <<'S'\nimport sys\nsys.yalin_cocuk=True\nimport runpy\nsys.argv=['/usr/bin/ayarlar']\nh=runpy.run_path('/usr/bin/ayarlar','ayarlar_sinama')['Hesaplar']()\nb=h.hepsi()[0]\nfrom gi.repository import GLib\nh.cagir(b['yol'],'SetRealName',GLib.Variant('(s)',('Genç Deneme',)))\nh.parola(b['yol'],'deneme7')\nh.ekle('misafir1','Misafir','deneme8',False)\nprint([ (x['ad'],x['tam']) for x in h.hepsi()])\nS\npython3 /tmp/h.py", "genc", 60)
     kontrol("Ad değişti", "Genç Deneme" in oku(m, "getent passwd genc"))
     kontrol("Kullanıcı eklendi", "misafir1" in oku(m, "getent passwd misafir1; ls /home"))
     m.calistir("ayarlar kullanici; sleep 4", "genc")
@@ -958,16 +958,16 @@ def masa(taban):
     m.calistir("killall thunar mousepad", "genc")
 
     # --- Kilit
-    m.calistir("xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s true; (xflock4 >/dev/null 2>&1 &); sleep 6; pgrep -af kilit-resmi; xfce4-screensaver-command --query", "genc", 40)
+    m.calistir("xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s true; (xflock4 >/dev/null 2>&1 &); sleep 6; pgrep -af yalin-kilit; xfce4-screensaver-command --query", "genc", 40)
     m.resim("s10-kilit", True)
-    kontrol("Kilit ekranı saatli", not m.calistir("pgrep -u genc -f dagitim/kilit-resmi")[0])
+    kontrol("Kilit ekranı saatli", not m.calistir("pgrep -u genc -f 'libexec/xfce4-screensaver/[y]alin-kilit'")[0])
     m.bas("shift")
     time.sleep(3)
     m.resim("s11-parola", True)
     m.yaz("deneme7\n")
     time.sleep(6)
     m.calistir("xfce4-screensaver-command --query", "genc")
-    kontrol("Yeni parolayla kilit açıldı", m.calistir("pgrep -u genc -f '[d]agitim/kilit-resmi'")[0] != 0)
+    kontrol("Yeni parolayla kilit açıldı", m.calistir("pgrep -u genc -f 'libexec/xfce4-screensaver/[y]alin-kilit'")[0] != 0)
     m.resim("s12-acildi")
     kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
 

@@ -123,9 +123,11 @@ XfdesktopIconView.view:active {{ background: alpha({v}, .7); }}
 
 #login_window, #panel_window {{ background-color: alpha({panel}, .94); color: #f2f4f3; border: none; }}
 #login_window {{ border-radius: 22px; border: 1px solid rgba(255,255,255,.16); box-shadow: 0 8px 30px rgba(0,0,0,.35); }}
+#login_window infobar, #login_window infobar > revealer > box, #login_window infobar:backdrop, #login_window infobar:backdrop > revealer > box {{ background-image: none; background-color: transparent; border: none; box-shadow: none; }}
 #login_window entry {{ border-radius: 20px; min-height: 40px; padding: 0 14px; }}
 #login_window button:not(.titlebutton):not(.flat), #login_window button:not(.titlebutton):not(.flat):backdrop {{ border-radius: 20px; padding: 8px 18px; }}
 #login_window label, #panel_window label, #panel_window menuitem {{ color: #f2f4f3; }}
+#login_window infobar, #login_window infobar > revealer > box, #login_window infobar:backdrop, #login_window infobar:backdrop > revealer > box {{ background-image: none; background-color: transparent; border: none; box-shadow: none; }}
 #login_window entry {{ background-color: alpha(#ffffff, .12); color: #ffffff; border-color: alpha(#ffffff, .25); }}
 /* Kilit ekranı: koyu kutudaki düğmeler */
 .lightdm-gtk-greeter button:not(.titlebutton):not(.flat), .lightdm-gtk-greeter button:not(.titlebutton):not(.flat):backdrop {{ background-color: alpha(#ffffff, .14); border-color: alpha(#ffffff, .28); color: #ffffff; }}

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Kilit ekranının zemini: kullanıcının duvar kağıdı, saat ve tarih. xfce4-screensaver açar, çizilecek pencereyi
+"""Kilit ekranının zemini: kullanıcının duvar kağıdı, saat ve tarih. xfce4-screensaver yalnız bu klasördekileri açar, çizilecek pencereyi
 XSCREENSAVER_WINDOW ile verir. Parola sormak bu programın işi değil: çökse de ekran kilitli kalır."""
 import os
 import signal
