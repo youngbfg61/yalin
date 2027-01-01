@@ -1,0 +1,16 @@
+# Ubuntu'nun profili notify-send'e yalnız düz bildirim izni verir: düğmeli bildirimler düğmesiz çıkar, basılan düğme geri gelmez
+dbus (send)
+    bus=session
+    path=/org/freedesktop/Notifications
+    interface=org.freedesktop.Notifications
+    member={GetCapabilities,CloseNotification},
+dbus (send)
+    bus=session
+    path=/org/freedesktop/Notifications
+    interface=org.freedesktop.DBus.Properties
+    member=GetAll,
+dbus (receive)
+    bus=session
+    path=/org/freedesktop/Notifications
+    interface=org.freedesktop.Notifications
+    member={ActionInvoked,NotificationClosed,ActivationToken},

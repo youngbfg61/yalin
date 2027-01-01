@@ -2,3 +2,4 @@ Yeni Başlat menüsü: ekranı kapatmaz, çubuğun üstünde açılır. Sabitled
 Yeni bildirimler: temanın renginde kartlar, hangi uygulamadan geldiği ve tek tıkla düğmeler. Fareyi üstüne getirince kapanmaz.
 Bildirim merkezi uygulama uygulama toplanır. Ayar simgesinden istediğin uygulamayı susturabilirsin.
 Ses ve parlaklık tuşlarının yeni göstergesi.
+Düzeltme: "Yeni sürüm çıktı" gibi bildirimlerin düğmeleri artık görünüyor.

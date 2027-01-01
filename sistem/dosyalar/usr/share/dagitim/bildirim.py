@@ -144,7 +144,7 @@ class Kart(Pencere):
         kucuk = resim("", 16, o, u=u)
         if kucuk:
             bas.pack_start(kucuk, False, False, 0)
-        bas.pack_start(yazi(n["uyg"] or _("Bildirim"), 9.2, 500, soluk=True, max_width_chars=28), False, False, 0)
+        bas.pack_start(yazi(n["uyg"] or _("Sistem"), 9.2, 500, soluk=True, max_width_chars=28), False, False, 0)
         bas.pack_start(yazi(_("şimdi"), 9.2, soluk=True), False, False, 0)
         bas.pack_end(dugme(Ikon("carpi", 15), "kapa", lambda: yer.kapat(n["id"], 2), _("Kapat")), False, False, 0)
         k.pack_start(bas, False, False, 0)
