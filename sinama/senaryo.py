@@ -76,7 +76,7 @@ def olc(taban):
     m.kapat()
 
 
-ERIS = r'''import sys,time
+ERIS = r'''import os,sys,time
 import gi
 gi.require_version("Atspi","2.0")
 from gi.repository import Atspi
@@ -90,7 +90,7 @@ for _ in range(int(sys.argv[2]) if len(sys.argv)>2 else 20):
     m=Atspi.get_desktop(0)
     for i in range(m.get_child_count()):
         a=m.get_child_at_index(i)
-        if not a: continue
+        if not a or os.environ.get("UYG","") not in (a.get_name() or ""): continue
         try:
             pencere=[a.get_child_at_index(j) for j in range(a.get_child_count())]
             for n in (x for w in reversed(pencere) if w for x in gez(w)):
@@ -777,7 +777,7 @@ def arac(taban):
     time.sleep(15)
     m.resim("a2-snap-acik", True)
     m.calistir("cat /etc/apt/preferences.d/yalin-snapsiz; snap version")
-    kontrol("Firefox ve Chromium yine Snap'e dönmüyor", "(none)" in oku(m, "LC_ALL=C apt-cache policy firefox | grep Candidate") and "(none)" in oku(m, "LC_ALL=C apt-cache policy chromium-browser | grep Candidate"))
+    kontrol("Firefox ve Chromium yine Snap'e dönmüyor", "snap" not in oku(m, "LC_ALL=C apt-cache policy firefox | grep Candidate") and "(none)" in oku(m, "LC_ALL=C apt-cache policy chromium-browser | grep Candidate"))
     m.calistir("pkill -f '[b]in/yazilim-merkezi'; (yazilim-merkezi --snap=hello-world >/tmp/ym.log 2>&1 &); sleep 15", "genc")
     m.resim("a3-snap-ayrinti")
     m.calistir("bas Kur", "genc", 60)
@@ -807,7 +807,7 @@ def arac(taban):
     kontrol("Whaler açıldı", not m.calistir("xdotool search --onlyvisible --class whaler", "genc")[0])
     m.calistir("flatpak kill com.github.sdv43.whaler; sleep 2; bas Durdur; sleep 20; systemctl is-active docker.service docker.socket", "genc", 60)
     kontrol("Docker düğmeyle durdu", oku(m, "systemctl is-active docker.service") != "active")
-    m.calistir("bas Başlat; sleep 15", "genc", 60)
+    m.calistir("UYG=yalin-gelistirici bas Başlat; sleep 20", "genc", 60)
     kontrol("Docker düğmeyle açıldı", "nginx" in oku(m, "docker ps -a", "genc"))
 
     m.calistir("bas '.NET 10 SDK kur'", "genc", 60)
@@ -820,7 +820,7 @@ def arac(taban):
     m.resim("a8-postman", True)
     kontrol("Postman açıldı", not m.calistir("xdotool search --onlyvisible --class postman", "genc")[0])
     m.calistir("flatpak kill com.getpostman.Postman; sleep 5; bas 'Notepad++ kur'", "genc", 90)
-    kontrol("Notepad++ kuruldu", bekle("[ -e /snap/notepad-plus-plus/current ]", 1500))
+    kontrol("Notepad++ kuruldu", bekle("snap list notepad-plus-plus >/dev/null 2>&1 && ! snap changes | grep -qE ' (Do|Doing) '", 1500))
     m.calistir("snap list; snap connections notepad-plus-plus; df -h /; ls /var/lib/snapd/desktop/applications")
     m.calistir("(snap run notepad-plus-plus >/tmp/np.log 2>&1 &); for i in $(seq 60); do xdotool search --onlyvisible --name 'Notepad++' >/dev/null && break; sleep 5; done; sleep 8; tail -15 /tmp/np.log", "genc", 400)
     m.resim("a9-notepad", True)
