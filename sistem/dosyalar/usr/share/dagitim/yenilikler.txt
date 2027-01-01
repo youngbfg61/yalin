@@ -1,4 +1,4 @@
-Yalın Geliştirici: Docker, Compose ve Whaler tek düğmeyle kurulur. Açtığın kapılar yalnız bu bilgisayardan görünür.
-Yalın Geliştirici: Notepad++, Postman ve .NET 10 SDK eklendi. XAMPP ya da Laragon'daki projelerini ve .sql yedeğini içeri alabilirsin.
-Snap desteği: Yazılım Merkezi'nden istersen aç, Snap mağazası aramalarda ayrı bölümde çıksın. Kapalı gelir.
-Harici ekran kartı: Thunderbolt ve USB4 kartı takınca haber verir, izin ister. Seçtiğin uygulamalar kart takılıyken onunla açılır.
+Yeni Başlat menüsü: ekranı kapatmaz, çubuğun üstünde açılır. Sabitlediklerin, bütün uygulamalar, klasörlerin ve son dosyaların tek yerde. Uygulamaya sağ tıklayıp sabitle.
+Yeni bildirimler: temanın renginde kartlar, hangi uygulamadan geldiği ve tek tıkla düğmeler. Fareyi üstüne getirince kapanmaz.
+Bildirim merkezi uygulama uygulama toplanır. Ayar simgesinden istediğin uygulamayı susturabilirsin.
+Ses ve parlaklık tuşlarının yeni göstergesi.

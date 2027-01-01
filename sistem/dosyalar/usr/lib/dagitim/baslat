@@ -1,27 +1,26 @@
 #!/usr/bin/python3
-"""Başlat: tam ekran, buzlu camlı uygulama ekranı. Oturum boyunca gizli bekler, SIGUSR1 gelince açılır ya da kapanır.
-Her simge ayrı bir katman olarak ekran kartında durur, hareket ederken yeniden çizilmez."""
+"""Başlat: çubuğun üstünde açılan menü. Solda sabitlenenler ya da bütün uygulamalar, sağda klasörler ve son dosyalar.
+Oturum boyunca gizli bekler, SIGUSR1 gelince açılır ya da kapanır. Ekranın gerisi açık ve görünür kalır."""
 import json
 import locale
-import math
 import os
 import re
 import signal
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
 import ai  # noqa: E402
 import masaustu  # noqa: E402
 from ceviri import _  # noqa: E402
+from panel import Ikon, bosalt, dugme, karistir, palet, sinif, yazi  # noqa: E402
 
-import cairo  # noqa: E402
 import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk  # noqa: E402
 
 AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 DOSYA = os.path.join(AYAR, "dagitim-baslat.json")
@@ -36,43 +35,54 @@ KISA = {"thunar": _("Dosyalar"), "firefox-esr": "Firefox", "libreoffice-writer":
         "org.xfce.parole": _("Video Oynatıcı"), "atril": _("Belge Görüntüleyici"), "engrampa": _("Arşivleyici"), "galculator": _("Hesap Makinesi"), "org.xfce.catfish": _("Dosya Ara"), "timeshift-gtk": _("Geri Yükleme"), "simple-scan": _("Tarayıcı"),
         "guc-ekran": _("Güç"), "gufw": _("Güvenlik Duvarı"), "org.gnome.diskutility": _("Diskler"), "org.gnome.baobab": _("Disk Kullanımı")}
 OLC = os.environ.get("BASLAT_OLC")
-CSS = b"""
-entry.ara { background-image: none; background-color: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); border-radius: 21px; box-shadow: none;
-  color: #ffffff; caret-color: #ffffff; padding: 0 18px; min-height: 42px; font-size: 15px; }
-entry.ara image { color: rgba(255,255,255,.85); padding-right: 6px; }
-entry.ara selection { background-color: rgba(255,255,255,.35); color: #ffffff; }
-"""
+GOLGE, SUTUN = 26, 5
+KLASOR = ((None, "ev", _("Ana klasör")), (GLib.UserDirectory.DIRECTORY_DOCUMENTS, "belge", _("Belgeler")), (GLib.UserDirectory.DIRECTORY_DOWNLOAD, "indir", _("İndirilenler")), (GLib.UserDirectory.DIRECTORY_PICTURES, "resim", _("Resimler")))
 
 
-def yumusat(t):
-    return 1 - (1 - min(1, max(0, t))) ** 4
-
-
-def yay(t):
-    """Hedefi azıcık aşıp oturan eğri."""
-    t = min(1, max(0, t)) - 1
-    return 1 + 2.1 * t ** 3 + 1.1 * t ** 2
-
-
-def kutu(c, x, y, w, h, r):
-    c.new_sub_path()
-    for cx, cy, a in ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0), (x + r, y + h - r, 90), (x + r, y + r, 180)):
-        c.arc(cx, cy, r, math.radians(a), math.radians(a + 90))
-    c.close_path()
+def css(p, saydam):
+    yan = karistir(p["yuzey"], p["metin"], .035)
+    return f"""
+window.baslat, window.baslat:backdrop {{ background-color: transparent; }}
+.baslat .govde {{ background-color: {p['yuzey']}; color: {p['metin']}; border: 1px solid {p['cizgi']}; border-radius: {20 if saydam else 0}px;
+  {"box-shadow: 0 8px 22px rgba(0,0,0,.34);" if saydam else ""} }}
+.baslat label {{ color: inherit; }}
+.baslat .soluk {{ color: {p['soluk']}; }}
+.baslat button, .baslat button:backdrop {{ background-image: none; background-color: transparent; border: none; box-shadow: none; text-shadow: none; outline-offset: -3px; color: {p['metin']}; padding: 0; min-height: 0; min-width: 0; border-radius: 12px; }}
+.baslat button.karo {{ padding: 10px 2px 8px; border-radius: 14px; }}
+.baslat button.satir {{ padding: 6px 10px; }}
+.baslat button.karo:hover, .baslat button.satir:hover, .baslat button.yuvar:hover {{ background-color: {p['karo']}; }}
+.baslat button.karo:active, .baslat button.satir:active {{ background-color: {p['ustu']}; }}
+.baslat button.secili, .baslat button.secili:hover {{ background-color: {p['ustu']}; }}
+.baslat button.yuvar {{ border-radius: 12px; min-width: 40px; min-height: 40px; }}
+.baslat button.en {{ background-color: {p['karo']}; border-radius: 16px; padding: 14px 16px; }}
+.baslat button.en.secili, .baslat button.en:hover {{ background-color: {p['ustu']}; }}
+.baslat button.cip, .baslat button.cip:backdrop {{ background-color: {p['vurgu']}; color: {p['vmetin']}; border-radius: 14px; padding: 12px 16px; }}
+.baslat button.cip:hover {{ background-color: {p['vurgu2']}; }}
+.baslat .sekmeler {{ background-color: {p['karo']}; border-radius: 12px; padding: 3px; }}
+.baslat .sekmeler button {{ border-radius: 9px; color: {p['soluk']}; min-height: 30px; padding: 0 14px; font-weight: 500; }}
+.baslat .sekmeler button.acik {{ background-color: {p['yuzey']}; color: {p['metin']}; font-weight: 600; }}
+.baslat .yan {{ background-color: {yan}; border-left: 1px solid {p['cizgi']}; border-radius: 0 {19 if saydam else 0}px 0 0; padding: 18px 12px; }}
+.baslat .alt {{ border-top: 1px solid {p['cizgi']}; padding: 9px 14px; }}
+.baslat .kisi {{ background-color: {p['vurgu']}; color: {p['vmetin']}; border-radius: 17px; min-width: 34px; min-height: 34px; }}
+.baslat .vurgulu {{ color: {p['vyazi']}; }}
+.baslat scrolledwindow, .baslat viewport {{ background-color: transparent; border: none; }}
+.baslat scrollbar, .baslat scrollbar trough {{ background-color: transparent; border: none; }}
+.baslat scrollbar slider {{ background-color: {karistir(p['yuzey'], p['metin'], .28)}; min-width: 5px; border: none; border-radius: 4px; }}
+.baslat entry {{ background-image: none; background-color: {p['karo']}; color: {p['metin']}; caret-color: {p['metin']}; border: 1px solid transparent; border-radius: 14px; min-height: 44px; padding: 0 14px; font-size: 14px; box-shadow: none; }}
+.baslat entry:focus {{ border-color: {p['vurgu']}; }}
+.baslat entry image {{ color: {p['soluk']}; padding-right: 8px; }}
+""".encode()
 
 
 class Oge:
-    """Bir uygulama: resim katmanları ve ekrandaki anlık yeri."""
-    __slots__ = ("bilgi", "ad", "kimlik", "sozler", "resim", "yazi", "x", "y", "o", "b", "hx", "hy", "ho", "hb", "gecik")
+    """Bir uygulama: aranacak sözleri ve simgesi."""
+    __slots__ = ("bilgi", "ad", "kimlik", "sozler", "resim")
 
     def __init__(self, bilgi):
-        self.bilgi, self.kimlik = bilgi, bilgi.get_id().removesuffix(".desktop")
+        self.bilgi, self.kimlik, self.resim = bilgi, bilgi.get_id().removesuffix(".desktop"), {}
         self.ad = KISA.get(self.kimlik.lower()) or bilgi.get_display_name()
         s = [ai.sade(self.ad), ai.sade(bilgi.get_display_name()), ai.sade(bilgi.get_name() or ""), ai.sade(bilgi.get_generic_name() or "")]
         self.sozler = (s, [t for t, k in ai.TAKMA.items() if self.kimlik.lower() in k.lower().split("|")], [ai.sade(x) for x in bilgi.get_keywords() or ()], ai.sade(bilgi.get_description() or ""))
-        self.resim = self.yazi = None
-        self.x = self.y = self.hx = self.hy = 0.0
-        self.o, self.b, self.ho, self.hb, self.gecik = 0.0, 1.0, 1.0, 1.0, 0.0
 
     def puan(self, a):
         adlar, takma, anahtar, acik = self.sozler
@@ -91,56 +101,127 @@ class Oge:
         return 8 if len(a) > 3 and " " + a in " " + acik else None
 
 
+    def simge(self, b, olcek):
+        if b not in self.resim:
+            t, i, p = Gtk.IconTheme.get_default(), self.bilgi.get_icon(), None
+            b2 = b * olcek
+            try:
+                e = t.lookup_by_gicon(i, b2, Gtk.IconLookupFlags.FORCE_SIZE) if i else None
+                p = e.load_icon() if e else None
+            except GLib.Error:
+                pass
+            try:
+                p = p or t.load_icon("application-x-executable", b2, Gtk.IconLookupFlags.FORCE_SIZE)
+            except GLib.Error:
+                p = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, b2, b2)
+                p.fill(0)
+            if max(p.get_width(), p.get_height()) != b2:
+                k = b2 / max(p.get_width(), p.get_height())
+                p = p.scale_simple(max(1, int(p.get_width() * k)), max(1, int(p.get_height() * k)), GdkPixbuf.InterpType.BILINEAR)
+            self.resim[b] = Gdk.cairo_surface_create_from_pixbuf(p, olcek, None)
+        r = Gtk.Image.new_from_surface(self.resim[b])
+        r.set_size_request(b, b)
+        return r
+
+
 class Baslat(Gtk.Window):
     def __init__(self):
-        super().__init__(title=_("Başlat"), decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, app_paintable=True)
+        super().__init__(title=_("Başlat"), decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, resizable=False, app_paintable=True)
         import warnings
         warnings.simplefilter("ignore")
         self.set_wmclass("yalin-baslat", "yalin-baslat")
         self.set_role("yalin-baslat")
         self.set_keep_above(True)
-        s = Gtk.CssProvider()
-        s.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), s, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 10)
-        self.alan = Gtk.DrawingArea()
-        self.alan.connect("draw", self.ciz)
-        self.girdi = Gtk.Entry(halign=Gtk.Align.CENTER, valign=Gtk.Align.START, width_request=380)
-        self.girdi.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY, "system-search-symbolic")
-        self.girdi.set_placeholder_text(_("Ara, sor ya da hesapla"))
-        self.girdi.get_accessible().set_name(_("Uygulama ara"))
-        self.girdi.get_style_context().add_class("ara")
-        self.girdi.connect("changed", lambda *_x: self.yerlestir())
-        ust = Gtk.Overlay()
-        ust.add(self.alan)
-        ust.add_overlay(self.girdi)
-        self.add(ust)
-        self.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
-        for o, f in (("key-press-event", self.tus), ("button-press-event", self.bas), ("button-release-event", self.birak), ("motion-notify-event", self.gez), ("scroll-event", self.kaydir),
-                     ("focus-out-event", self.odak_gitti), ("delete-event", lambda *_x: self.kapat() or True)):
-            self.connect(o, f)
-        self.acik = False      # Kullanıcı açık istiyor mu
-        self.durum = "gizli"   # gizli | aciliyor | acik | kapaniyor
-        self.W = self.H = 0
-        self.t0 = self.son = 0
-        self.sayfa, self.kay, self.surukle, self.tekerlek = 0, 0.0, None, 0.0
-        self.sec, self.ustunde, self.basili, self.firlayan = -1, None, None, None
-        self.cam = self.anlik = self.duvar = None
-        self.rihtim = False
-        self.menude, self.agir, self.kareler = False, False, []
-        self.dugmeler, self.cip, self.cip_is = [], None, None
-        self.tik = 0
-        self.ogeler, self.gorunen = [], []
+        self.stick()
+        g = self.get_screen().get_rgba_visual()
+        self.saydam = bool(g and self.get_screen().is_composited())
+        if g:
+            self.set_visual(g)
+        self.get_style_context().add_class("baslat")
+        self.stil = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.stil, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 20)
+        self.acik, self.kapandi, self.menude, self.konum, self.olcu = False, 0.0, False, None, None
+        self.ogeler, self.hedef, self.sec, self.sekme, self.sutun = [], [], -1, "sabit", 1
+        self.bas_t, self.eski_sayfa, self.sayac_yeni = 0, False, False
+        self.kur()
         self.sabit = self.oku()
         self.topla()
+        self.boya()
+
         self.izle = Gio.AppInfoMonitor.get()
         self.izle.connect("changed", lambda *_x: [GLib.timeout_add(z, self.yenile) for z in (1500, 6000)])
-        self.duvar_izle = Gio.File.new_for_path(os.path.join(AYAR, "dagitim-duvar")).monitor_file(Gio.FileMonitorFlags.NONE, None)
-        self.duvar_izle.connect("changed", lambda *_x: GLib.timeout_add(400, self.cam_yap))
         Gtk.IconTheme.get_default().connect("changed", lambda *_x: self.resimleri_at())
-        Gdk.Screen.get_default().connect("size-changed", lambda *_x: GLib.timeout_add(500, self.hazirla))
+        Gtk.Settings.get_default().connect("notify::gtk-theme-name", lambda *_x: self.boya())
+        self.get_screen().connect("composited-changed", lambda e: (setattr(self, "saydam", bool(g and e.is_composited())), self.boya()))
+        self.connect("key-press-event", self.tus)
+        self.connect("focus-out-event", self.odak_gitti)
+        self.connect("delete-event", lambda *_x: self.kapat() or True)
+        self.connect("size-allocate", lambda *_x: self.yerlestir())
+        self.connect("map-event", lambda *_x: GLib.idle_add(lambda: setattr(self, "konum", None) or self.yerlestir()) and False)  # Pencere yöneticisi ilk açılışta gölge payını ekrana sığdırmaya çalışır
+        self.connect("button-press-event", lambda _w, o: self.kapat() if o.window is self.get_window() and self.disarida(o) else None)
         self.realize()
-        ust.show_all()
-        self.hazirla()
+        self.doldur()
+
+    def kur(self):
+        D, Y = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL
+        self.dis = Gtk.Box()
+        govde = Gtk.Box(orientation=D)
+        govde.get_style_context().add_class("govde")
+        self.dis.add(govde)
+        self.add(self.dis)
+        orta = Gtk.Box(orientation=Y)
+        govde.pack_start(orta, True, True, 0)
+
+        sol = Gtk.Box(orientation=D, spacing=12, margin_start=18, margin_end=14, margin_top=18, margin_bottom=8)
+        orta.pack_start(sol, True, True, 0)
+        self.girdi = Gtk.Entry()
+        self.girdi.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY, "system-search-symbolic")
+        self.girdi.get_accessible().set_name(_("Uygulama ara"))
+        self.girdi.connect("changed", lambda *_x: self.doldur())
+        ust = Gtk.Overlay()
+        ust.add(self.girdi)
+        # GTK odaktayken ipucunu gizler, kendimiz koyalım
+        self.ipucu = yazi(_("Ara, sor ya da hesapla"), 10.5, soluk=True, margin_start=46, valign=Gtk.Align.CENTER, halign=Gtk.Align.START)
+        ust.add_overlay(self.ipucu)
+        ust.set_overlay_pass_through(self.ipucu, True)
+        sol.pack_start(ust, False, False, 0)
+
+        self.sekmeler = Gtk.Box(homogeneous=True, halign=Gtk.Align.START)
+        self.sekmeler.get_style_context().add_class("sekmeler")
+        self.sekme_d = {}
+        for kod, ad in (("sabit", _("Sabitlenenler")), ("hepsi", _("Tüm uygulamalar"))):
+            self.sekme_d[kod] = dugme(Gtk.Label(label=ad), "", lambda kod=kod: self.sekme_sec(kod), ad)
+            self.sekmeler.add(self.sekme_d[kod])
+        sol.pack_start(self.sekmeler, False, False, 0)
+
+        self.yigin = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
+        sol.pack_start(self.yigin, True, True, 0)
+        self.sayfa, self.kay = {}, {}
+        for kod in ("sabit", "hepsi", "ara"):
+            k = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
+            self.sayfa[kod] = Gtk.Box(orientation=D, spacing=2, margin_end=8)
+            k.add(self.sayfa[kod])
+            self.kay[kod] = k
+            self.yigin.add_named(k, kod)
+
+        self.yan = Gtk.Box(orientation=D, spacing=2)
+        self.yan.get_style_context().add_class("yan")
+        self.yan.set_size_request(218, -1)
+        orta.pack_start(self.yan, False, False, 0)
+
+        alt = Gtk.Box(spacing=6)
+        alt.get_style_context().add_class("alt")
+        govde.pack_start(alt, False, False, 0)
+        kim = GLib.get_real_name()
+        kim = kim if kim and kim != "Unknown" else GLib.get_user_name()
+        k = Gtk.Box(valign=Gtk.Align.CENTER, margin_start=4)
+        k.get_style_context().add_class("kisi")
+        k.set_center_widget(yazi(kim[:1].upper(), 11.5, 600))
+        alt.pack_start(k, False, False, 0)
+        alt.pack_start(yazi(kim, 10.5, 600, margin_start=6, max_width_chars=24), False, False, 0)
+        for ikon, ad, is_ in (("guc", _("Kapat"), ["xfce4-session-logout"]), ("kilit", _("Kilitle"), ["xflock4"]), ("ayar", _("Ayarlar"), ["xfce4-settings-manager"])):
+            alt.pack_end(dugme(Ikon(ikon, 20), "yuvar", lambda is_=is_: self.calistir(is_), ad), False, False, 0)
+        self.dis.show_all()
 
     # --- Veri
     def oku(self):
@@ -170,287 +251,314 @@ class Baslat(Gtk.Window):
             if a.should_show() and a.get_id():
                 o = Oge(a)
                 e = eski.get(o.kimlik)
-                if e and e.ad == o.ad:
-                    o.resim, o.yazi, o.x, o.y = e.resim, e.yazi, e.x, e.y
+                if e and e.ad == o.ad and e.bilgi.get_icon() and a.get_icon() and e.bilgi.get_icon().equal(a.get_icon()):
+                    o.resim = e.resim
                 self.ogeler.append(o)
-        sira = {k.lower(): i for i, k in enumerate(self.sabit)}
-        # Önce sabitler, sonra en az 3 kez açılanlar (sıklık sırasıyla), sonra alfabe
-        self.ogeler.sort(key=lambda o: (sira.get(o.kimlik.lower(), 999), -self.sayac.get(o.kimlik, 0) if self.sayac.get(o.kimlik, 0) > 2 else 0, locale.strxfrm(o.ad.lower())))
+        self.ogeler.sort(key=lambda o: locale.strxfrm(o.ad.lower()))
         masaustu.esitle({o.bilgi.get_id(): o.bilgi.get_filename() or "" for o in self.ogeler if o.kimlik.lower() not in GIZLE and "X-XFCE-SettingsDialog" not in (o.bilgi.get_categories() or "")})
 
     def yenile(self):
         self.topla()
-        self.yerlestir()
-        self.isit()
+        self.eski_sayfa = True
+        self.doldur()
         return False
 
     def resimleri_at(self):
         for o in self.ogeler:
-            o.resim = None
-        self.isit()
+            o.resim = {}
+        self.eski_sayfa = True
+        self.doldur()
 
-    def isit(self):
-        """Simgeleri boş zamanda tek tek hazırlar: ilk açılış da hızlı olsun."""
-        bekleyen = [o for o in self.ogeler if o.resim is None or o.yazi is None]
+    def gorunur(self, o):
+        return "X-XFCE-SettingsDialog" not in (o.bilgi.get_categories() or "") and o.kimlik.lower() not in GIZLE
 
-        def bir():
-            if not bekleyen:
-                return False
-            self.katman(bekleyen.pop(0))
-            return True
-        GLib.idle_add(bir, priority=GLib.PRIORITY_LOW)
+    # --- Sayfalar. Sabitlenenler ve bütün uygulamalar bir kez kurulur, açılış bu yüzden hızlıdır
+    def karo(self, o):
+        k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        k.add(o.simge(46, self.get_scale_factor()))
+        k.add(yazi(o.ad, 9.4, 500, xalign=.5, max_width_chars=12, width_chars=11, justify=Gtk.Justification.CENTER, wrap=True, lines=2, yalign=0))
+        return self.uyg_dugme(k, "karo", o)
 
-    # --- Ölçü ve katmanlar
-    def hazirla(self):
-        e = Gdk.Display.get_default()
-        _s, px, py = e.get_default_seat().get_pointer().get_position()
-        m = e.get_monitor_at_point(px, py) or e.get_monitor(0)
-        g = m.get_geometry()
-        self.monitor = g
-        if (g.width, g.height) != (self.W, self.H):
-            self.W, self.H = g.width, g.height
-            self.boy = int(min(112, max(56, g.height * .094)))
-            self.girdi.set_margin_top(int(g.height * .062))
-            self.sutun = 7 if g.width >= 1100 else 5
-            self.ust, alt = int(g.height * .062) + 42 + int(g.height * .05), int(g.height * .155)
-            yer = g.height - self.ust - alt
-            self.satir = max(3, min(5, int(yer / (self.boy * 1.95))))
-            self.gen = min(g.width * .84, self.boy * 2.35 * self.sutun)
-            self.hw, self.hh = self.gen / self.sutun, yer / self.satir
-            for o in self.ogeler:
-                o.resim = o.yazi = None
-            self.cam_yap()
-            self.isit()
-        return False
+    def satir(self, o, b=30, sinif_="satir", alt=""):
+        k = Gtk.Box(spacing=12)
+        k.add(o.simge(b, self.get_scale_factor()))
+        m = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        m.add(yazi(o.ad, 13 if b > 40 else 10.5, 600 if b > 40 else 500))
+        if alt:
+            m.add(yazi(alt, 9.4, soluk=True, max_width_chars=44))
+        k.pack_start(m, True, True, 0)
+        return self.uyg_dugme(k, sinif_, o)
 
-    def yuzey(self, w, h, saydam=True):
-        return self.get_window().create_similar_surface(cairo.CONTENT_COLOR_ALPHA if saydam else cairo.CONTENT_COLOR, max(1, int(w)), max(1, int(h)))
+    def uyg_dugme(self, ic, sinif_, o):
+        d = dugme(ic, sinif_, lambda: self.baslat(o), o.ad)
+        d.set_can_focus(False)  # Yazı kutusu odakta kalsın: her an yazıp arayabilsin
+        d.set_tooltip_text(o.bilgi.get_description() if sinif_ == "karo" else None)
+        d.connect("button-press-event", lambda _w, e: self.sag_menu(o, e) or True if e.button == 3 else False)
+        d.is_ = lambda: self.baslat(o)
+        return d
 
-    def cam_yap(self):
-        """Duvar kağıdından buzlu cam: küçült, büyüt, rengi canlandır, kenarları karart."""
-        try:
-            with open(os.path.join(AYAR, "dagitim-duvar"), encoding="utf-8") as f:
-                yol = f.read().split("\n")[0]
-            p = GdkPixbuf.Pixbuf.new_from_file_at_scale(yol, 480, -1, True)
-        except (OSError, GLib.Error):
-            p = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 480, 300)
-            p.fill(0x1f5a50ff)
-        for w in (120, 40, 26):
-            p = p.scale_simple(w, max(2, w * p.get_height() // p.get_width()), GdkPixbuf.InterpType.BILINEAR)
-        for w in (90, 420):
-            p = p.scale_simple(w, max(2, w * p.get_height() // p.get_width()), GdkPixbuf.InterpType.HYPER)
-        d = p.copy()
-        p.saturate_and_pixelate(d, 1.45, False)
-        W, H = self.W, self.H
-        self.cam = self.yuzey(W, H, False)
-        c = cairo.Context(self.cam)
-        o = max(W / d.get_width(), H / d.get_height())
-        c.save()
-        c.translate((W - d.get_width() * o) / 2, (H - d.get_height() * o) / 2)
-        c.scale(o, o)
-        Gdk.cairo_set_source_pixbuf(c, d, 0, 0)
-        c.get_source().set_filter(cairo.FILTER_BEST)
-        c.get_source().set_extend(cairo.EXTEND_PAD)
-        c.paint()
-        c.restore()
-        g = cairo.LinearGradient(0, 0, 0, H)
-        g.add_color_stop_rgba(0, .03, .07, .09, .40)
-        g.add_color_stop_rgba(.5, .03, .07, .09, .30)
-        g.add_color_stop_rgba(1, .02, .05, .07, .56)
-        c.set_source(g)
-        c.paint()
-        g = cairo.RadialGradient(W / 2, H * .42, H * .2, W / 2, H * .5, W * .68)
-        g.add_color_stop_rgba(0, 1, 1, 1, .07)
-        g.add_color_stop_rgba(.5, 0, 0, 0, 0)
-        g.add_color_stop_rgba(1, 0, 0, 0, .30)
-        c.set_source(g)
-        c.paint()
-        if self.durum != "gizli":
-            self.alan.queue_draw()
-        return False
+    def baslikla(self, k, ad, ust=10):
+        k.add(yazi(ad, 9.4, 600, soluk=True, margin_start=10, margin_top=ust, margin_bottom=4))
 
-    def katman(self, o):
-        b = self.boy
-        if o.resim is None:
-            t = Gtk.IconTheme.get_default()
-            p = None
-            i = o.bilgi.get_icon()
-            try:
-                e = t.lookup_by_gicon(i, b, Gtk.IconLookupFlags.FORCE_SIZE) if i else None
-                p = e.load_icon() if e else t.load_icon("application-x-executable", b, Gtk.IconLookupFlags.FORCE_SIZE)
-            except GLib.Error:
-                pass
-            o.resim = self.yuzey(b + 24, b + 24)
-            c = cairo.Context(o.resim)
-            if p:
-                if max(p.get_width(), p.get_height()) != b:
-                    k = b / max(p.get_width(), p.get_height())
-                    p = p.scale_simple(max(1, int(p.get_width() * k)), max(1, int(p.get_height() * k)), GdkPixbuf.InterpType.BILINEAR)
-                x, y = 12 + (b - p.get_width()) / 2, 12 + (b - p.get_height()) / 2
-                # Yumuşak gölge: simgenin küçültülüp büyütülmüş karası
-                g = p.scale_simple(max(1, p.get_width() // 10), max(1, p.get_height() // 10), GdkPixbuf.InterpType.BILINEAR) if p.get_has_alpha() else None
-                if g:
-                    m = cairo.ImageSurface(cairo.FORMAT_ARGB32, g.get_width() + 2, g.get_height() + 2)
-                    mc = cairo.Context(m)
-                    Gdk.cairo_set_source_pixbuf(mc, g, 1, 1)
-                    mc.paint()
-                    c.save()
-                    k = p.get_width() / g.get_width()
-                    c.translate(x - k, y - k + 5)
-                    c.scale(k, k)
-                    c.set_source_rgba(0, 0, 0, .42)
-                    c.mask_surface(m, 0, 0)
-                    c.restore()
-                Gdk.cairo_set_source_pixbuf(c, p, x, y)
-                c.paint()
-        if o.yazi is None:
-            w, h = int(self.hw - 8), 44
-            o.yazi = self.yuzey(w, h)
-            c = cairo.Context(o.yazi)
-            l = self.metin(c, o.ad, 10.5 if self.boy > 80 else 9.5, w, orta=True, satir=2)
-            c.move_to(0, 3)
-            c.set_source_rgba(0, 0, 0, .38)
-            PangoCairo.show_layout(c, l)
-            c.move_to(0, 2)
-            c.set_source_rgb(1, 1, 1)
-            PangoCairo.show_layout(c, l)
+    def izgara(self, k, l):
+        g = Gtk.Grid(column_homogeneous=True, row_spacing=4, column_spacing=4)
+        for i, o in enumerate(l):
+            g.attach(self.karo(o), i % SUTUN, i // SUTUN, 1, 1)
+        for i in range(len(l), SUTUN):  # Az uygulama varsa karolar genişlemesin
+            g.attach(Gtk.Box(), i, 0, 1, 1)
+        k.add(g)
 
-    def metin(self, c, m, boy, gen=0, orta=False, satir=1, kalin=False):
-        l = PangoCairo.create_layout(c)
-        f = Pango.FontDescription.from_string("Inter")
-        f.set_size(int(boy * Pango.SCALE))
-        f.set_weight(Pango.Weight.SEMIBOLD if kalin else Pango.Weight.MEDIUM)
-        l.set_font_description(f)
-        l.set_text(m, -1)
-        if gen:
-            l.set_width(int(gen * Pango.SCALE))
-            l.set_height(-satir)
-            l.set_ellipsize(Pango.EllipsizeMode.END)
-            l.set_wrap(Pango.WrapMode.WORD_CHAR)
-        if orta:
-            l.set_alignment(Pango.Alignment.CENTER)
-        return l
-
-    # --- Yerleşim
-    def yerlestir(self, hemen=False):
-        ham = self.girdi.get_text().strip()
-        a = ai.sade(ham)
-        self.cip = self.cip_is = None
-        if a:
-            p = [(o.puan(a), i, o) for i, o in enumerate(self.ogeler)]
-            yeni = [o for _p, _i, o in sorted((x for x in p if x[0] is not None), key=lambda x: (int(x[0]), -self.sayac.get(x[2].kimlik, 0), x[0], x[1]))][:self.sutun * self.satir]
-            self.sayfa = 0
-            h = None
-            try:
-                h = ai.hesapla(ham.lower()) if re.search(r"\d", a) else None
-                if h is None and re.search(r"\d", a):
-                    h = ai.hesapla(a)
-            except Exception:
-                pass
-            if h is not None:
-                m = ai.sayi(h) if h != float("inf") else _("sıfıra bölünmez")
-                self.cip = "= " + m
-                self.cip_is = lambda: (Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(m, -1), self.kapat())
-            elif not yeni or len(a.split()) > 1:
-                self.cip = _("Yalın AI'ya sor: {0}").format(ham)
-                self.cip_is = lambda: self.calistir(["yalin-ai", "--sor", ham])
+    def sabit_kur(self):
+        k = self.sayfa["sabit"]
+        bosalt(k)
+        bul = {o.kimlik.lower(): o for o in self.ogeler}
+        sabit = [bul[x.lower()] for x in dict.fromkeys(self.sabit) if x.lower() in bul]
+        if sabit:
+            self.izgara(k, sabit)
         else:
-            yeni = [o for o in self.ogeler if o.kimlik in self.sabit or "X-XFCE-SettingsDialog" not in (o.bilgi.get_categories() or "") and o.kimlik.lower() not in GIZLE]
-        eski = set(map(id, self.gorunen))
-        n = self.sutun * self.satir
-        sol = (self.W - self.gen) / 2
-        for i, o in enumerate(yeni):
-            s, k = divmod(i, n)
-            o.hx = s * self.W + sol + (k % self.sutun + .5) * self.hw
-            if a and i >= len(yeni) // self.sutun * self.sutun:  # Aramada son satır ortalanır
-                o.hx += (self.sutun - len(yeni) % self.sutun) * self.hw / 2
-            o.hy = self.ust + (k // self.sutun + .5) * self.hh - 14
-            o.ho = 1.0
-            if id(o) not in eski:  # Yeni gelen yerinde belirir
-                o.x, o.y, o.o, o.b = o.hx, o.hy, 0.0, .7
-            if hemen:
-                o.x, o.y = o.hx, o.hy
-        kalan = set(map(id, yeni))
-        for o in self.gorunen:
-            if id(o) not in kalan:
-                o.ho = 0.0
-        self.giden = [o for o in self.gorunen if id(o) not in kalan and o.o > .02]
-        self.gorunen = yeni
-        self.sayfalar = max(1, math.ceil(len(yeni) / n))
-        self.sayfa = min(self.sayfa, self.sayfalar - 1)
-        self.sec_yap(0 if a and yeni else -1)
-        self.canlan()
+            k.add(yazi(_("Burası boş. Bir uygulamaya sağ tıklayıp sabitleyebilirsin."), 10, soluk=True, margin_start=10, margin_top=10, wrap=True))
+        sik = sorted((o for o in self.ogeler if self.sayac.get(o.kimlik, 0) > 2 and o not in sabit), key=lambda o: -self.sayac[o.kimlik])[:SUTUN]
+        if sik:
+            self.baslikla(k, _("Sık açtıkların"), 14)
+            self.izgara(k, sik)
+        k.show_all()
+
+    def hepsi_kur(self):
+        k = self.sayfa["hepsi"]
+        bosalt(k)
+        son = None
+        for o in self.ogeler:
+            if not self.gorunur(o):
+                continue
+            h = o.ad[:1].replace("i", "İ").upper()
+            h = h if h.isalpha() else "#"
+            if h != son:
+                self.baslikla(k, h, 10 if son else 0)
+                son = h
+            k.add(self.satir(o))
+        k.show_all()
+
+    def yan_kur(self):
+        bosalt(self.yan)
+        self.baslikla(self.yan, _("Klasörler"), 0)
+        for kod, ikon, ad in KLASOR:
+            yol = GLib.get_home_dir() if kod is None else GLib.get_user_special_dir(kod)
+            if yol and os.path.isdir(yol):
+                self.yan.add(self.yan_satir(Ikon(ikon, 19), ad, lambda yol=yol: self.dosya_ac(yol)))
+        son = []
+        for x in sorted(Gtk.RecentManager.get_default().get_items(), key=lambda x: -x.get_modified()):
+            yol = Gio.File.new_for_uri(x.get_uri()).get_path() if x.get_uri().startswith("file:") else None
+            if yol and not x.get_private_hint() and os.path.isfile(yol):
+                son.append((x, yol))
+                if len(son) == 5:
+                    break
+        if son:
+            self.baslikla(self.yan, _("Son dosyalar"), 16)
+        for x, yol in son:
+            r = Gtk.Image.new_from_gicon(x.get_gicon() or Gio.ThemedIcon.new("text-x-generic"), Gtk.IconSize.LARGE_TOOLBAR)
+            r.set_pixel_size(22)
+            self.yan.add(self.yan_satir(r, os.path.basename(yol), lambda yol=yol: self.dosya_ac(yol), yol))
+        self.yan.show_all()
+
+    def yan_satir(self, resim, ad, is_, ipucu=None):
+        k = Gtk.Box(spacing=11)
+        k.add(resim)
+        k.add(yazi(ad, 10.2, 500, max_width_chars=17))
+        d = dugme(k, "satir", is_, ad)
+        d.set_can_focus(False)
+        d.set_tooltip_text(ipucu)
+        return d
+
+    def dosya_ac(self, yol):
+        self.calistir(["xdg-open", yol])
+
+    def sekme_sec(self, kod):
+        self.sekme = kod
+        self.girdi.set_text("")
+        self.doldur()
+        self.girdi.grab_focus()
+
+    def doldur(self):
+        """Yazılana göre doğru sayfayı gösterir."""
+        ham = self.girdi.get_text().strip()
+        self.ipucu.set_visible(not self.girdi.get_text())
+        if self.eski_sayfa or not self.sayfa["sabit"].get_children():
+            self.sabit_kur()
+            self.hepsi_kur()
+            self.eski_sayfa = False
+        kod = "ara" if ham else self.sekme
+        if ham:
+            self.ara(ham)
+        self.sekmeler.set_visible(not ham)
+        for x, d in self.sekme_d.items():
+            sinif(d, "acik", x == self.sekme)
+        self.yigin.set_visible_child_name(kod)
+        self.kay[kod].get_vadjustment().set_value(0)
+        self.hedef, self.sutun = [], 1
+        for c in self.sayfa[kod].get_children():
+            if isinstance(c, Gtk.Grid):
+                self.sutun = SUTUN
+                self.hedef += sorted((x for x in c.get_children() if isinstance(x, Gtk.Button)), key=lambda x: (c.child_get_property(x, "top-attach"), c.child_get_property(x, "left-attach")))
+            elif isinstance(c, Gtk.Button):
+                self.hedef.append(c)
+        self.sec = -1
+        if ham and self.hedef:
+            self.sec_yap(0)
+
+    def ara(self, ham):
+        k, a = self.sayfa["ara"], ai.sade(ham)
+        bosalt(k)
+        p = [(o.puan(a), i, o) for i, o in enumerate(self.ogeler)] if a else []
+        l = [o for _p, _i, o in sorted((x for x in p if x[0] is not None), key=lambda x: (int(x[0]), -self.sayac.get(x[2].kimlik, 0), x[0], x[1]))][:9]
+        h = None
+        try:
+            h = ai.hesapla(ham.lower()) if re.search(r"\d", a) else None
+            if h is None and re.search(r"\d", a):
+                h = ai.hesapla(a)
+        except Exception:
+            pass
+        if h is not None:
+            m = ai.sayi(h) if h != float("inf") else _("sıfıra bölünmez")
+            self.cip(k, "= " + m, _("Kopyalamak için bas"), lambda: (Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(m, -1), self.kapat()), 17)
+        if l:
+            self.baslikla(k, _("En iyi sonuç"), 8 if h is not None else 0)
+            k.add(self.satir(l[0], 48, "en", l[0].bilgi.get_description() or ""))
+            if len(l) > 1:
+                self.baslikla(k, _("Öbür uygulamalar"), 12)
+            for o in l[1:]:
+                k.add(self.satir(o))
+        if h is None and (not l or len(a.split()) > 1):
+            self.cip(k, _("Yalın AI'ya sor: {0}").format(ham), "", lambda: self.calistir(["yalin-ai", "--sor", ham]), 11)
+        k.show_all()
+
+    def cip(self, k, ad, alt, is_, b):
+        m = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        m.add(yazi(ad, b, 600, max_width_chars=40))
+        if alt:
+            m.add(yazi(alt, 9.2))
+        d = dugme(m, "cip", is_, ad)
+        d.set_can_focus(False)
+        d.set_margin_top(4)
+        d.is_ = is_
+        k.add(d)
 
     def sec_yap(self, i):
+        if 0 <= self.sec < len(self.hedef):
+            sinif(self.hedef[self.sec], "secili", False)
         self.sec = i
-        if 0 <= i < len(self.gorunen):
-            self.girdi.get_accessible().set_description(self.gorunen[i].ad)
-            self.sayfaya(i // (self.sutun * self.satir))
-        self.canlan()
+        if 0 <= i < len(self.hedef):
+            d = self.hedef[i]
+            sinif(d, "secili", True)
+            self.girdi.get_accessible().set_description(d.get_accessible().get_name() or "")
 
-    def sayfaya(self, s):
-        self.sayfa = min(max(0, s), self.sayfalar - 1)
-        self.canlan()
+            def gor():
+                k = self.kay[self.yigin.get_visible_child_name()]
+                y = d.translate_coordinates(k.get_child().get_child(), 0, 0) if d.get_parent() else None
+                if y:
+                    k.get_vadjustment().clamp_page(y[1], y[1] + d.get_allocated_height())
+                return False
+            gor() if d.get_allocated_height() > 1 else GLib.idle_add(gor)
 
-    # --- Aç, kapat
-    def degis(self, *_x):
-        self.kapat() if self.acik else self.ac()
-        return True
+    # --- Pencere
+    def boya(self):
+        self.stil.load_from_data(css(palet(), self.saydam))
+        b = GOLGE if self.saydam else 0
+        for y in ("start", "end", "top", "bottom"):
+            self.dis.set_property(f"margin-{y}", b)
 
-    def ac(self):
+    def disarida(self, o):
+        """Gölge payına basılmış mı?"""
+        b = GOLGE if self.saydam else 0
+        en, boy = self.get_size()
+        return not (b <= o.x <= en - b and b <= o.y <= boy - b)
+
+    def ekran(self):
+        e = Gdk.Display.get_default()
+        _s, x, y = e.get_default_seat().get_pointer().get_position()
+        m = e.get_monitor_at_point(x, y) or e.get_monitor(0)
+        return m.get_workarea(), m.get_geometry()
+
+    def olcule(self):
+        """Ekranın en çok üçte ikisi kadar yer kaplar, küçük ekranda yan sütun kalkar."""
+        self.a, self.g = self.ekran()
         try:
             with open(os.path.join(AYAR, "dagitim-duzen"), encoding="utf-8") as f:
                 self.rihtim = f.read().strip() == "rihtim"
         except OSError:
             self.rihtim = False
+        genis = self.a.width >= 1000
+        self.yan.set_visible(genis)
+        boy = min(620, int(self.a.height * .80) if self.a.height > 620 else self.a.height - 24) - (60 if self.rihtim else 0)
+        self.dis.set_size_request(min(740 if genis else 520, self.a.width - 24), boy)
+
+    def yerlestir(self):
+        """Solda, çubuğun hemen üstünde (çubuk üstteyse altında). Rıhtım düzeninde onun üstünde, ortada."""
+        if not self.acik:
+            return
+        a, b = self.a, GOLGE if self.saydam else 0
+        ustte = a.y > self.g.y and not self.rihtim
+        ust = min(b, 12) if ustte else b  # Pencere üstteki çubuğun altına giremez
+        if self.dis.get_margin_top() != ust:
+            self.dis.set_margin_top(ust)
+        en, boy = self.get_size()
+        if self.rihtim:
+            x, y = a.x + (a.width - en) // 2, a.y + a.height - boy + b - 88
+        else:
+            x = a.x + 12 - b
+            y = a.y + 12 - ust if ustte else a.y + a.height - boy + b - 12
+        if (x, y) != self.konum:
+            self.konum = (x, y)
+            self.move(x, y)
+
+    def degis(self, *_x):
+        if self.acik:
+            self.kapat()
+        elif time.monotonic() - self.kapandi > .5:  # Çubuktaki düğmeye basınca odak gider ve menü kapanır: aynı basış yeniden açmasın
+            self.ac()
+        return True
+
+    def ac(self):
         self.bas_t = GLib.get_monotonic_time()
-        self.hazirla()
-        g = self.monitor
-        if self.durum == "gizli":
-            kok = Gdk.get_default_root_window()
-            p = Gdk.pixbuf_get_from_window(kok, g.x, g.y, g.width, g.height)
-            self.anlik = self.yuzey(self.W, self.H, False)
-            if p:
-                c = cairo.Context(self.anlik)
-                Gdk.cairo_set_source_pixbuf(c, p, 0, 0)
-                c.paint()
-            self.kay = 0.0
-            self.sayfa = 0
+        self.acik, self.konum, self.sekme = True, None, "sabit"
+        self.eski_sayfa = self.eski_sayfa or self.sayac_yeni
+        self.sayac_yeni = False
         self.girdi.set_text("")
-        self.giden = []
-        self.yerlestir(True)
-        for o in self.gorunen:
-            uz = math.hypot((o.hx - self.W / 2) / self.W, (o.hy - self.H * .45) / self.H)
-            o.gecik, o.o, o.b = uz * .10, 1.0, 1.0
-        self.firlayan, self.ustunde, self.basili, self.surukle = None, None, None, None
-        self.acik, self.durum, self.ilerleme = True, "aciliyor", 0.0
-        self.t0 = 0
-        self.kareler = []
-        self.move(g.x, g.y)
-        self.resize(g.width, g.height)
+        self.doldur()
+        self.yan_kur()
+        self.olcule()
+        self.resize(1, 1)
         self.show()
-        self.fullscreen()
-        self.present_with_time(GdkX11.x11_get_server_time(self.get_window()))
+        self.yerlestir()
+        w = self.get_window()
+        z = GdkX11.x11_get_server_time(w)
+        self.present_with_time(z)
+        w.focus(z)
         self.girdi.grab_focus()
-        self.canlan()
+        if OLC:
+            def cizildi(saat):
+                print(f"BASLAT ilk kare {(GLib.get_monotonic_time() - self.bas_t) / 1000:.0f} ms", file=sys.stderr, flush=True)
+                saat.disconnect(no)
+            saat = w.get_frame_clock()
+            no = saat.connect("after-paint", cizildi)
 
     def kapat(self, *_x):
         if self.acik:
-            self.acik, self.durum, self.t0 = False, "kapaniyor", 0
-            self.canlan()
+            self.acik = False
+            self.hide()
 
     def odak_gitti(self, *_x):
         # Açılırken pencere yöneticisi odağı bir an oynatabilir
         def bak():
-            if self.durum != "acik" or self.menude or self.is_active():
+            if not self.acik or self.menude or self.is_active():
                 return False
             w = Gdk.Screen.get_default().get_active_window()
-            if w is None or w.get_type_hint() in (Gdk.WindowTypeHint.DESKTOP, Gdk.WindowTypeHint.DOCK):
+            if (w is None or w.get_type_hint() == Gdk.WindowTypeHint.DOCK) and GLib.get_monotonic_time() - self.bas_t < 1200000:
                 self.present_with_time(GdkX11.x11_get_server_time(self.get_window()))  # Odak boşa düştü, geri al
             else:
+                self.kapandi = time.monotonic()
                 self.kapat()
             return False
-        GLib.timeout_add(180, bak)
+        GLib.timeout_add(90, bak)
         return False
 
     def calistir(self, k):
@@ -461,10 +569,10 @@ class Baslat(Gtk.Window):
         self.kapat()
 
     def baslat(self, o):
-        if o is None or not self.acik:
+        if not self.acik:
             return
-        self.firlayan = o
         self.sayac[o.kimlik] = self.sayac.get(o.kimlik, 0) + 1
+        self.sayac_yeni = True
         self.yaz()
         try:
             b = Gdk.Display.get_default().get_app_launch_context()
@@ -474,325 +582,23 @@ class Baslat(Gtk.Window):
             subprocess.Popen(["gtk-launch", o.kimlik], start_new_session=True)
         self.kapat()
 
-    # --- Canlandırma
-    def canlan(self):
-        if not self.tik and self.durum != "gizli":
-            self.son = 0
-            self.tik = self.alan.add_tick_callback(self.kare)
-
-    def kare(self, _w, saat):
-        t = saat.get_frame_time() / 1e6
-        dt = min(.05, t - self.son) if self.son else 1 / 60
-        if self.son and self.durum == "aciliyor":
-            self.kareler.append(t - self.son)
-        self.son = t
-        if not self.t0:
-            self.t0 = t
-        g = t - self.t0
-        hareket = False
-        if self.durum == "aciliyor":
-            self.ilerleme = min(1, g / .42)
-            hareket = True
-            if g >= .55:
-                self.durum = "acik"
-                if self.kareler:
-                    o = sum(self.kareler) / len(self.kareler)
-                    self.agir = o > .024  # Zayıf ekran kartı: arka plan yakınlaşmasını bırak, simgeler akıcı kalsın
-                    if OLC:
-                        print(f"BASLAT kare {o * 1000:.1f} ms, en uzun {max(self.kareler) * 1000:.0f} ms, {len(self.kareler)} kare", file=sys.stderr, flush=True)
-        elif self.durum == "kapaniyor":
-            self.ilerleme = max(0, 1 - g / .20)
-            hareket = True
-            if g >= .20:
-                self.durum = "gizli"
-                self.hide()
-                self.anlik = None
-                self.tik = 0
-                return False
-        k = 1 - math.exp(-dt * 17)
-        if self.surukle is None:
-            h = self.sayfa * self.W
-            self.kay += (h - self.kay) * (1 - math.exp(-dt * 12))
-            if abs(h - self.kay) < .4:
-                self.kay = h
-            else:
-                hareket = True
-        for i, l in enumerate((self.gorunen, self.giden)):
-            for o in l:
-                hb = 1.0
-                if not i:
-                    hb = .9 if o is self.basili else 1.09 if o is self.ustunde else 1.0
-                for a, hd, esik in (("x", o.hx, .3), ("y", o.hy, .3), ("o", o.ho, .01), ("b", hb, .003)):
-                    v = getattr(o, a)
-                    if v != hd:
-                        v += (hd - v) * k
-                        if abs(hd - v) < esik:
-                            v = hd
-                        else:
-                            hareket = True
-                        setattr(o, a, v)
-        self.giden = [o for o in self.giden if o.o > .01]
-        self.alan.queue_draw()
-        if not hareket:
-            self.tik = 0
-            return False
-        return True
-
-    def ciz(self, _w, c):
-        W, H, p = self.W, self.H, getattr(self, "ilerleme", 1)
-        e = yumusat(p)
-        if self.anlik and p < 1:
-            self.zemin(c, self.anlik, 1 + .10 * e, 1)
-        if self.cam:
-            self.zemin(c, self.cam, 1.12 - .12 * e, min(1, e * 1.05))
-        ust = min(1, p * 2.2) if self.durum == "aciliyor" else e
-        self.girdi.set_opacity(ust)
-        if not self.girdi.get_text():  # GTK odaktayken ipucunu gizler, biz çizelim
-            l = self.metin(c, self.girdi.get_placeholder_text(), 11)
-            c.set_source_rgba(1, 1, 1, .62 * ust)
-            c.move_to(W / 2 - 190 + 52, self.girdi.get_margin_top() + (max(42, self.girdi.get_allocated_height()) - l.get_pixel_size()[1]) / 2)
-            PangoCairo.show_layout(c, l)
-        g = max(0, self.son - self.t0) if self.durum == "aciliyor" else 9
-        n = self.sutun * self.satir
-        if 0 <= self.sec < len(self.gorunen):
-            o = self.gorunen[self.sec]
-            r = self.boy * 1.02
-            kutu(c, o.x - self.kay - self.hw / 2 + 10, o.y - r / 2 - 16, self.hw - 20, r + 66, 20)
-            c.set_source_rgba(1, 1, 1, .15 * ust * o.o)
-            c.fill()
-        for l in (self.giden, self.gorunen):
-            for o in l:
-                x = o.x - self.kay
-                if x < -self.hw or x > W + self.hw:
-                    continue
-                b, s, y = o.b, o.o, o.y
-                if self.durum == "aciliyor":
-                    q = (g - o.gecik) / .38
-                    b *= 1.42 - .42 * yay(q)
-                    s *= min(1, max(0, q * 2.4))
-                    x, y = W / 2 + (x - W / 2) * (1.22 - .22 * yay(q)), H * .45 + (y - H * .45) * (1.22 - .22 * yay(q))
-                elif self.durum == "kapaniyor":
-                    if o is self.firlayan:
-                        b *= 1 + 1.1 * (1 - p)
-                    else:
-                        b *= .86 + .14 * p
-                        x, y = W / 2 + (x - W / 2) * (.93 + .07 * p), H * .45 + (y - H * .45) * (.93 + .07 * p)
-                    s *= p
-                if s <= .01:
-                    continue
-                if o.resim is None or o.yazi is None:
-                    self.katman(o)
-                k = self.boy + 24
-                c.save()
-                c.translate(x, y - 8)
-                if abs(b - 1) > .002:
-                    c.scale(b, b)
-                    c.set_source_surface(o.resim, -k / 2, -k / 2)
-                else:
-                    c.translate(round(x) - x, round(y) - y)
-                    c.set_source_surface(o.resim, -(k // 2), -(k // 2))
-                c.paint_with_alpha(s)
-                c.restore()
-                if o is not self.firlayan:
-                    c.set_source_surface(o.yazi, round(x - (self.hw - 8) / 2), round(y + self.boy / 2 + 2))
-                    c.paint_with_alpha(s)
-        self.alt_ciz(c, ust, n)
-        if OLC and getattr(self, "bas_t", 0):
-            print(f"BASLAT ilk kare {(GLib.get_monotonic_time() - self.bas_t) / 1000:.0f} ms", file=sys.stderr, flush=True)
-            self.bas_t = 0
-        return False
-
-    def zemin(self, c, y, olcek, saydam):
-        c.save()
-        if not self.agir and abs(olcek - 1) > .001:
-            c.translate(self.W / 2, self.H / 2)
-            c.scale(olcek, olcek)
-            c.translate(-self.W / 2, -self.H / 2)
-        c.set_source_surface(y, 0, 0)
-        c.get_source().set_filter(cairo.FILTER_BILINEAR)
-        c.get_source().set_extend(cairo.EXTEND_PAD)
-        c.paint_with_alpha(saydam) if saydam < 1 else c.paint()
-        c.restore()
-
-    def alt_ciz(self, c, s, n):
-        W, H = self.W, self.H
-        self.dugmeler = []
-        yo = H - int(H * .058)
-        nokta = yo - (62 if self.rihtim else 0)  # Rıhtım açıkken noktalar üstünde durur
-        if self.sayfalar > 1:  # Sayfa noktaları: bulunulan sayfa uzar
-            konum, x = self.kay / W, W / 2 - (self.sayfalar * 22 + 14) / 2
-            for i in range(self.sayfalar):
-                y = max(0, 1 - abs(konum - i))
-                g = 8 + 16 * y
-                kutu(c, x, nokta - 4, g, 8, 4)
-                c.set_source_rgba(1, 1, 1, (.38 + .57 * y) * s)
-                c.fill()
-                self.dugmeler.append(((x - 7, nokta - 16, g + 14, 32), lambda i=i: self.sayfaya(i)))
-                x += g + 14
-        if self.cip:
-            l = self.metin(c, self.cip, 12 if self.cip[0] != "=" else 17, kalin=True)
-            g, y = min(l.get_pixel_size()[0], W * .6), l.get_pixel_size()[1]
-            l.set_width(int(g * Pango.SCALE))
-            l.set_ellipsize(Pango.EllipsizeMode.END)
-            x, q = W / 2 - g / 2 - 22, self.ust - 4 + (len(self.gorunen) > 0) * (self.hh * math.ceil(len(self.gorunen) / self.sutun) + 6)
-            q = min(q, nokta - 60)
-            kutu(c, x, q, g + 44, y + 22, (y + 22) / 2)
-            c.set_source_rgba(1, 1, 1, .2 * s)
-            c.fill()
-            c.set_source_rgba(1, 1, 1, s)
-            c.move_to(x + 22, q + 11)
-            PangoCairo.show_layout(c, l)
-            self.dugmeler.append(((x, q, g + 44, y + 22), self.cip_is))
-        kim = GLib.get_real_name()
-        kim = kim if kim and kim != "Unknown" else GLib.get_user_name()
-        x = int(W * .045)
-        c.arc(x + 20, yo, 20, 0, 2 * math.pi)
-        c.set_source_rgba(1, 1, 1, .2 * s)
-        c.fill()
-        c.set_source_rgba(1, 1, 1, .95 * s)
-        l = self.metin(c, kim[:1].upper(), 13, kalin=True)
-        g, y = l.get_pixel_size()
-        c.move_to(x + 20 - g / 2, yo - y / 2)
-        PangoCairo.show_layout(c, l)
-        l = self.metin(c, kim, 11, W * .2)
-        c.move_to(x + 52, yo - l.get_pixel_size()[1] / 2)
-        PangoCairo.show_layout(c, l)
-        x = W - int(W * .045) - 40
-        for simge, ad, k in (("system-shutdown-symbolic", _("Kapat"), ["xfce4-session-logout"]), ("system-lock-screen-symbolic", _("Kilitle"), ["xflock4"]), ("emblem-system-symbolic", _("Ayarlar"), ["xfce4-settings-manager"])):
-            ust = self.ustunde == ad
-            c.arc(x + 20, yo, 20, 0, 2 * math.pi)
-            c.set_source_rgba(1, 1, 1, (.34 if ust else .16) * s)
-            c.fill()
-            p = self.sembol(simge)
-            if p:
-                c.set_source_rgba(1, 1, 1, s)
-                c.mask_surface(p, x + 11, yo - 9)
-            if ust:
-                l = self.metin(c, ad, 9.5)
-                c.move_to(x + 20 - l.get_pixel_size()[0] / 2, yo - 44)
-                PangoCairo.show_layout(c, l)
-            self.dugmeler.append(((x, yo - 20, 40, 40), lambda k=k: self.calistir(k), ad))
-            x -= 52
-
-    def sembol(self, ad, onbellek={}):
-        if ad not in onbellek:
-            e = Gtk.IconTheme.get_default().lookup_icon(ad, 18, Gtk.IconLookupFlags.FORCE_SIZE)
-            try:
-                p = e.load_symbolic(Gdk.RGBA(1, 1, 1, 1), None, None, None)[0]
-                m = cairo.ImageSurface(cairo.FORMAT_ARGB32, 18, 18)
-                c = cairo.Context(m)
-                Gdk.cairo_set_source_pixbuf(c, p, 0, 0)
-                c.paint()
-                onbellek[ad] = m
-            except (GLib.Error, AttributeError):
-                onbellek[ad] = None
-        return onbellek[ad]
-
-    # --- Girdiler
-    def altinda(self, x, y):
-        for d in self.dugmeler:
-            (a, b, w, h), is_ = d[0], d[1]
-            if a <= x <= a + w and b <= y <= b + h:
-                return is_ if len(d) < 3 else (is_, d[2])
-        for o in self.gorunen:
-            if abs(o.x - self.kay - x) < self.hw * .42 and -self.boy * .62 < y - o.y < self.boy * .5 + 44:
-                return o
-        return None
-
-    def gez(self, _w, o):
-        if self.surukle:
-            d = self.surukle[0] - o.x_root
-            if abs(d) > 12:
-                self.surukle[3] = True
-                self.basili = None
-            if self.surukle[3]:
-                k = self.surukle[1] + d
-                son = (self.sayfalar - 1) * self.W
-                self.kay = k if 0 <= k <= son else k * .3 if k < 0 else son + (k - son) * .3
-                self.canlan()
-            return False
-        a = self.altinda(o.x, o.y)
-        a = a[1] if isinstance(a, tuple) else a if isinstance(a, Oge) else None
-        if a is not self.ustunde:
-            self.ustunde = a
-            self.canlan()
-            self.alan.queue_draw()
-        return False
-
-    def bas(self, _w, o):
-        if o.type != Gdk.EventType.BUTTON_PRESS or o.window is not self.get_window() and o.window is not self.alan.get_window():
-            return False
-        a = self.altinda(o.x, o.y)
-        if o.button == 3:
-            if isinstance(a, Oge):
-                self.sag_menu(a, o)
-            return True
-        if o.button == 1:
-            self.basili = a if isinstance(a, Oge) else None
-            self.surukle = [o.x_root, self.kay, a, False, o.time]
-            self.canlan()
-        return True
-
-    def birak(self, _w, o):
-        if o.button != 1 or not self.surukle:
-            return False
-        bas_x, bas_kay, a, oldu, zaman = self.surukle
-        self.surukle = self.basili = None
-        d = bas_x - o.x_root
-        if oldu:
-            hizli = abs(d) / max(1, o.time - zaman) > .45
-            self.sayfaya(self.sayfa + (1 if d > 0 else -1) if hizli or abs(d) > self.W * .22 else self.sayfa)
-        elif isinstance(a, Oge):
-            self.baslat(a)
-        elif isinstance(a, tuple):
-            a[0]()
-        elif a:
-            a()
-        else:
-            self.kapat()
-        self.canlan()
-        return True
-
-    def kaydir(self, _w, o):
-        if o.direction == Gdk.ScrollDirection.SMOOTH:
-            _s, dx, dy = o.get_scroll_deltas()
-            d = dx if abs(dx) > abs(dy) else dy
-        else:
-            d = {Gdk.ScrollDirection.UP: -1, Gdk.ScrollDirection.LEFT: -1}.get(o.direction, 1)
-        if o.time - getattr(self, "son_kay", 0) > 180:
-            self.tekerlek = 0.0
-        self.son_kay = o.time
-        self.tekerlek += d
-        if abs(self.tekerlek) >= .9 and o.time - getattr(self, "son_gec", 0) > 260:
-            self.son_gec = o.time
-            self.sayfaya(self.sayfa + (1 if self.tekerlek > 0 else -1))
-            self.tekerlek = 0.0
-        return True
-
     def tus(self, _w, o):
-        k = o.keyval
-        n, s = self.sutun * self.satir, len(self.gorunen)
-        yaziyor = bool(self.girdi.get_text())
+        k, s = o.keyval, len(self.hedef)
         if k == Gdk.KEY_Escape:
-            self.girdi.set_text("") if yaziyor else self.kapat()
+            self.girdi.set_text("") if self.girdi.get_text() else self.kapat()
             return True
         if k in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
-            if self.cip and self.cip[0] == "=" or not s:
-                if self.cip_is:
-                    self.cip_is()
-            elif self.sec >= 0:
-                self.baslat(self.gorunen[self.sec])
-            elif self.cip_is:
-                self.cip_is()
+            if 0 <= self.sec < s:
+                self.hedef[self.sec].is_()
             return True
-        if k in (Gdk.KEY_Page_Down, Gdk.KEY_Page_Up):
-            self.sec = -1
-            self.sayfaya(self.sayfa + (1 if k == Gdk.KEY_Page_Down else -1))
+        if k in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab) and not self.girdi.get_text():
+            self.sekme_sec("hepsi" if self.sekme == "sabit" else "sabit")
             return True
-        yon = {Gdk.KEY_Down: self.sutun, Gdk.KEY_Up: -self.sutun, Gdk.KEY_Right: 1, Gdk.KEY_Left: -1, Gdk.KEY_Tab: 1, Gdk.KEY_ISO_Left_Tab: -1}.get(k)
+        yon = {Gdk.KEY_Down: self.sutun, Gdk.KEY_Up: -self.sutun, Gdk.KEY_Page_Down: 8, Gdk.KEY_Page_Up: -8, Gdk.KEY_Tab: 1, Gdk.KEY_ISO_Left_Tab: -1}.get(k)
+        if self.sutun > 1 and not self.girdi.get_text():
+            yon = yon or {Gdk.KEY_Right: 1, Gdk.KEY_Left: -1}.get(k)
         if yon and s:
-            i = self.sayfa * n if self.sec < 0 else self.sec + yon
-            self.sec_yap(min(max(i, 0), s - 1))
+            self.sec_yap(0 if self.sec < 0 else min(max(self.sec + yon, 0), s - 1))
             return True
         return False
 
@@ -802,10 +608,9 @@ class Baslat(Gtk.Window):
         sabit = o.kimlik in self.sabit
 
         def sabitle(*_x):
-            self.sabit = [x for x in self.sabit if x != o.kimlik] if sabit else [o.kimlik, *self.sabit]
+            self.sabit = [x for x in self.sabit if x != o.kimlik] if sabit else [*self.sabit, o.kimlik]
             self.yaz()
-            self.topla()
-            self.yerlestir()
+            self.yenile()
 
         def rihtima(*_x):
             y = os.path.join(AYAR, "dagitim-rihtim.json")
@@ -823,7 +628,7 @@ class Baslat(Gtk.Window):
         def masaustune(*_x):
             masaustu.koy(o.bilgi.get_filename() or "", o.bilgi.get_id())
 
-        for ad, f in ((_("Baştan kaldır") if sabit else _("Başa al"), sabitle), (_("Rıhtıma sabitle"), rihtima), (_("Masaüstüne ekle"), masaustune), (_("Kaldır ya da bilgisine bak"), lambda *_x: self.calistir(["yazilim-merkezi", f"--ara={o.ad}"]))):
+        for ad, f in ((_("Sabitlemeyi kaldır") if sabit else _("Sabitle"), sabitle), (_("Rıhtıma sabitle"), rihtima), (_("Masaüstüne ekle"), masaustune), (_("Kaldır ya da bilgisine bak"), lambda *_x: self.calistir(["yazilim-merkezi", f"--ara={o.ad}"]))):
             i = Gtk.MenuItem(label=ad)
             i.connect("activate", f)
             m.append(i)

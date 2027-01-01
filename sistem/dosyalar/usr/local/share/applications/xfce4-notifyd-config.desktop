@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Notifications
+Name[tr]=Bildirimler
+Comment=Choose which apps may show notifications
+Comment[tr]=Hangi uygulamalar bildirim gösterebilir, sessiz mod
+Exec=/usr/lib/dagitim/hizli-ayarlar-cubuk bildirim
+Icon=org.xfce.notification
+Keywords=notification;silent;bildirim;sessiz;
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;

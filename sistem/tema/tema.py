@@ -117,7 +117,7 @@ XfdesktopIconView.view {{ background: transparent; color: #ffffff; text-shadow: 
 XfdesktopIconView.view.cell, XfdesktopIconView.view.label {{ background: transparent; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,.85); }}
 XfdesktopIconView.view.cell:selected, XfdesktopIconView.view.label:selected {{ background: alpha({v}, .85); }}
 XfdesktopIconView.view:active {{ background: alpha({v}, .7); }}
-#XfceNotifyWindow {{ background-color: alpha({panel}, .96); border-radius: 14px; border: none; }}
+#XfceNotifyWindow {{ background-color: alpha({panel}, .96); border-radius: 14px; border: none; box-shadow: none; }}
 #XfceNotifyWindow label {{ color: #f2f4f3; }}
 #XfceNotifyWindow button:not(.titlebutton) {{ background-color: alpha(#ffffff, .14); border: none; color: #ffffff; }}
 

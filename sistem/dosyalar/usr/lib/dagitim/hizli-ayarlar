@@ -16,14 +16,15 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
 from ceviri import DIL, _  # noqa: E402
-from renkler import AILELER  # noqa: E402
+import bildirim  # noqa: E402
+from panel import Ikon, bosalt, dugme, karistir, palet, sinif, svg, yazi  # noqa: E402
 
 import cairo  # noqa: E402
 import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
 AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 YER = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "yalin-cubuk")
@@ -37,45 +38,6 @@ if DIL == "tr":
     KISA_GUN = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
 else:
     AYLAR, GUNLER, KISA_GUN = list(calendar.month_name)[1:], list(calendar.day_name), list(calendar.day_abbr)
-
-CIZIM = {
-    "wifi0": "M12 19.600v.01", "wifi1": "M9 16.200a4.300 4.300 0 0 1 6 0M12 19.600v.01",
-    "wifi2": "M5.800 12.600a9 9 0 0 1 12.400 0M9 16.200a4.300 4.300 0 0 1 6 0M12 19.600v.01",
-    "wifi3": "M2.500 9a14 14 0 0 1 19 0M5.800 12.600a9 9 0 0 1 12.400 0M9 16.200a4.300 4.300 0 0 1 6 0M12 19.600v.01",
-    "kablo": "M9.500 3.500h5v4h-5zM4 16.500h5v4H4zM15 16.500h5v4h-5zM12 7.500V12M6.500 16.500V12h11v4.500",
-    "agyok": "M3 3l18 18M8.500 9.800c-1 .6-1.900 1.300-2.700 2.800M9 16.200a4.300 4.300 0 0 1 6 0M2.500 9a14 14 0 0 1 3.300-2.400M10.500 5.100A14 14 0 0 1 21.500 9M12 19.600v.01",
-    "bt": "M6.500 7.500l11 9L12 21V3l5.500 4.500-11 9",
-    "ses2": "M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10",
-    "ses1": "M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9.500a4 4 0 0 1 0 5", "ses0": "M4 10v4h3.500l4.500 4V6L7.500 10zM16 9.500l5 5M21 9.500l-5 5",
-    "isik": "M16 12a4 4 0 1 1-8 0a4 4 0 0 1 8 0zM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400",
-    "koyu": "M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z",
-    "gece": "M9 18h6M10 21h4M8.500 14.500a6 6 0 1 1 7 0c-.6.5-1 1.200-1 2v1.500h-5v-1.500c0-.8-.4-1.500-1-2z",
-    "sus": "M6 16V11a6 6 0 0 1 9-5.200M18 11v5M4.500 16.500h12M10 20h4M4 4l16 16",
-    "yansit": "M3.500 9V7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H14M3.500 12.500a6.500 6.500 0 0 1 6.500 6.500M3.500 16a3 3 0 0 1 3 3",
-    "ayar": "M4 7h8.800M17.200 7H20M4 17h2.800M11.200 17H20M17.200 7a2.200 2.200 0 1 1-4.400 0a2.200 2.200 0 0 1 4.400 0zM11.200 17a2.200 2.200 0 1 1-4.400 0a2.200 2.200 0 0 1 4.400 0z",
-    "kilit": "M7.500 11h9a2.500 2.500 0 0 1 2.500 2.500v4a2.500 2.500 0 0 1-2.500 2.500h-9A2.500 2.500 0 0 1 5 17.500v-4A2.500 2.500 0 0 1 7.500 11zM8 11V8a4 4 0 0 1 8 0v3",
-    "guc": "M12 4v8M7 7a7.500 7.500 0 1 0 10 0", "ileri": "M9 5l7 7-7 7", "geri": "M15 5l-7 7 7 7", "carpi": "M7 7l10 10M17 7L7 17", "zil": "M6 16v-5a6 6 0 0 1 12 0v5M4.500 16.500h15M10 20h4",
-}
-
-
-def karistir(a, b, o):
-    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * (1 - o) + int(b[i:i + 2], 16) * o):02x}" for i in (1, 3, 5))
-
-
-def palet():
-    """Seçili Yalın temasından panelin renkleri."""
-    ad = Gtk.Settings.get_default().get_property("gtk-theme-name") or ""
-    m = re.fullmatch(r"Yalin-(\w+?)(-koyu)?", ad)
-    koyu = bool(m and m[2]) or ad.lower().endswith("dark")
-    _a, acik, koyu_v, panel, _g = AILELER.get(m[1] if m else "orman", AILELER["orman"])
-    if koyu:
-        v = karistir(koyu_v, "#ffffff", .26)
-        y = karistir("#1a2022", panel, .42)
-        return {"koyu": True, "yuzey": y, "metin": "#eef3f1", "soluk": karistir(y, "#ffffff", .68), "karo": karistir(y, "#ffffff", .08), "ustu": karistir(y, "#ffffff", .14),
-                "cizgi": karistir(y, "#ffffff", .15), "vurgu": v, "vurgu2": karistir(v, "#ffffff", .14), "vmetin": karistir(panel, "#000000", .55), "vyazi": karistir(v, "#ffffff", .22), "panel": panel}
-    y = karistir("#ffffff", acik, .03)
-    return {"koyu": False, "yuzey": y, "metin": karistir("#101a1a", panel, .5), "soluk": karistir("#4c5a5c", panel, .22), "karo": karistir("#ffffff", acik, .12), "ustu": karistir("#ffffff", acik, .20),
-            "cizgi": karistir("#ffffff", acik, .20), "vurgu": acik, "vurgu2": karistir(acik, "#000000", .12), "vmetin": "#ffffff", "vyazi": karistir(acik, "#000000", .12), "panel": panel}
 
 
 def css(p, saydam):
@@ -328,76 +290,6 @@ class Sistem:
 
 # --- Küçük parçalar
 
-def svg(ad, renk, b, olcek, kalin=1.9):
-    k = (ad, renk, b, olcek, kalin)
-    if k not in svg.bellek:
-        y = GdkPixbuf.PixbufLoader.new_with_type("svg")
-        y.set_size(b * olcek, b * olcek)
-        y.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{CIZIM[ad]}" fill="none" stroke="{renk}" stroke-width="{kalin}" stroke-linecap="round" stroke-linejoin="round"/></svg>'.encode())
-        y.close()
-        if len(svg.bellek) > 400:
-            svg.bellek.clear()
-        svg.bellek[k] = Gdk.cairo_surface_create_from_pixbuf(y.get_pixbuf(), olcek, None)
-    return svg.bellek[k]
-
-
-svg.bellek = {}
-
-
-class Ikon(Gtk.Image):
-    """Çizgi simge. Rengi, içinde durduğu düğmenin yazı rengini izler."""
-
-    def __init__(self, ad, b=21):
-        super().__init__()
-        self.ad, self.b = ad, b
-        self.connect("style-updated", lambda *_x: self.yap())
-        self.connect("state-flags-changed", lambda *_x: self.yap())
-        self.yap()
-
-    def sec(self, ad):
-        if ad != self.ad:
-            self.ad = ad
-            self.yap()
-
-    def yap(self):
-        c = self.get_style_context()
-        r = c.get_color(c.get_state())
-        self.set_from_surface(svg(self.ad, f"#{round(r.red * 255):02x}{round(r.green * 255):02x}{round(r.blue * 255):02x}", self.b, self.get_scale_factor()))
-
-
-def yazi(metin, b=10.5, kalin=0, soluk=False, **k):
-    e = Gtk.Label(label=metin, xalign=0, **{"ellipsize": Pango.EllipsizeMode.END, **k})
-    n = Pango.AttrList()
-    n.insert(Pango.attr_size_new(int(b * Pango.SCALE)))
-    if kalin:
-        n.insert(Pango.attr_weight_new(Pango.Weight(kalin)))
-    e.set_attributes(n)
-    if soluk:
-        e.get_style_context().add_class("soluk")
-    return e
-
-
-def dugme(ic, sinif, is_, ad=""):
-    d = Gtk.Button()
-    d.add(ic)
-    for s in sinif.split():
-        d.get_style_context().add_class(s)
-    d.connect("clicked", lambda *_x: is_())
-    if ad:
-        d.get_accessible().set_name(ad)
-        d.set_tooltip_text(ad if isinstance(ic, Ikon) else None)
-    return d
-
-
-def sinif(w, ad, var):
-    (w.get_style_context().add_class if var else w.get_style_context().remove_class)(ad)
-
-
-def bosalt(k):
-    for c in k.get_children():
-        c.destroy()
-
-
 def iki_satir(ad, alt, b=10.5):
     k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, valign=Gtk.Align.CENTER)
     k.ad, k.alt = yazi(ad, b, 600), yazi(alt, 9.4)
@@ -484,6 +376,8 @@ class Hizli(Gtk.Window):
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.stil, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 20)
         self.d = {"ag": {"var": False, "acik": False, "ad": "", "kablo": False, "guc": 0, "aglar": [], "kart": "", "kilit": False, "baglaniyor": False}, "bt": {"var": False, "acik": False, "ad": "", "cihaz": [], "yol": ""}, "guc": {"var": [], "secili": "", "kim": None}, "pil": {"var": False}, "ses": {"var": False, "yuzde": 0, "sus": False}, "isik": {"var": False}, "bildirim": [], "sus": False}
         self.acik, self.kapandi, self.sayfa, self.parola_ag, self.mesaj, self.ugras = False, 0.0, "ana", None, "", ""
+        self.hepsi = set()  # Bütün bildirimleri açılmış uygulamalar
+        self.bil_s = bildirim.Bildirimler(self.sis.o, lambda: self.gecikmeli("bildirim"), lambda: self.d["sus"])
         self.ay = None  # Takvim açıksa (yıl, ay)
         self.gece = os.path.exists(GECE)
         self.cubuk_son, self.cubuk_dk, self.ses_is = None, "", 0
@@ -510,6 +404,7 @@ class Hizli(Gtk.Window):
         self.connect("focus-out-event", self.odak_gitti)
         self.connect("delete-event", lambda *_x: self.kapat() or True)
         self.connect("size-allocate", lambda *_x: self.yerlestir())
+        self.connect("map-event", lambda *_x: GLib.idle_add(lambda: setattr(self, "konum", None) or self.yerlestir()) and False)  # Pencere yöneticisi ilk açılışta gölge payını ekrana sığdırmaya çalışır
         self.boya()
         self.izle()
         for ne in ("ag", "bt", "guc", "pil", "ses", "isik", "bildirim", "sus"):
@@ -536,7 +431,6 @@ class Hizli(Gtk.Window):
             hat.signal_subscribe(ad, None, None, None, None, Gio.DBusSignalFlags.NONE, lambda *_x: self.gecikmeli(ne))
         for ad, ne in ((NM, "ag"), ("org.bluez", "bt"), ("org.freedesktop.UPower", "pil"), ("org.freedesktop.UPower.PowerProfiles", "guc"), ("net.hadess.PowerProfiles", "guc")):
             sistem(ad, ne, self.sis.s)
-        sistem("org.xfce.Notifyd", "bildirim", self.sis.o)
         self.sis.o.signal_subscribe("org.xfce.Xfconf", "org.xfce.Xfconf", "PropertyChanged", None, "xfce4-notifyd", Gio.DBusSignalFlags.NONE, lambda *_x: self.gecikmeli("sus"))
         self.ses_dinle()
 
@@ -568,7 +462,7 @@ class Hizli(Gtk.Window):
             self.isler[ne] = GLib.timeout_add(ms or (350 if self.acik else 1500 if ne == "ag" else 700), lambda: (self.isler.pop(ne), self.tazele(ne)) and False)
 
     def tazele(self, ne):
-        oku = {"ag": self.sis.ag, "bt": self.sis.bt, "guc": self.sis.guc, "pil": self.sis.pil, "ses": self.sis.ses, "isik": self.sis.isik, "bildirim": self.sis.bildirimler,
+        oku = {"ag": self.sis.ag, "bt": self.sis.bt, "guc": self.sis.guc, "pil": self.sis.pil, "ses": self.sis.ses, "isik": self.sis.isik, "bildirim": lambda: self.bil_s.liste() if self.bil_s.sahip else self.sis.bildirimler(),
                "sus": lambda: komut("xfconf-query", "-c", "xfce4-notifyd", "-p", "/do-not-disturb").strip() == "true"}[ne]
 
         def geldi(s):
@@ -652,6 +546,9 @@ class Hizli(Gtk.Window):
         bas.pack_start(yazi(_("Bildirimler"), 10.5, 600), True, True, 0)
         self.temizle_d = dugme(Gtk.Label(label=_("Temizle")), "yazili", self.temizle)
         bas.pack_start(self.temizle_d, False, False, 0)
+        a = dugme(Ikon("ayar", 17), "", lambda: self.git("bildirim"), _("Bildirim ayarları"))
+        a.set_size_request(32, 30)
+        bas.pack_start(a, False, False, 0)
         bas.set_size_request(-1, 30)
         self.bil.add(bas)
         self.bil_liste = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -721,75 +618,104 @@ class Hizli(Gtk.Window):
         self.baslik.alt.set_text(alt)
 
     # --- Bildirimler
-    def uygulama(self, n):
-        for a in (n["kimlik"], n["uyg"]):
-            if a:
-                try:
-                    u = Gio.DesktopAppInfo.new(a if a.endswith(".desktop") else a + ".desktop")
-                    if u:
-                        return u
-                except TypeError:
-                    pass
-        adlar = {x for x in (n["kimlik"], n["uyg"]) if x}
-        return next((u for u in Gio.AppInfo.get_all() if u.get_display_name() in adlar and u.should_show()), None)
-
     def bildirim_doldur(self):
+        """Uygulama uygulama toplanır. Kalabalık olanın ilk ikisi görünür."""
         bosalt(self.bil_liste)
         l = self.d["bildirim"]
         self.temizle_d.set_visible(bool(l))
         if not l:
             self.bil_liste.add(yazi(_("Yeni bildirim yok."), 10, soluk=True, margin_top=6, margin_bottom=10))
+        grup = {}
         for n in l:
-            s = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_end=2)
-            u = self.uygulama(n)
-            kutu = Gtk.Box(valign=Gtk.Align.CENTER)
-            kutu.get_style_context().add_class("simge")
-            kutu.set_size_request(36, 36)
-            kutu.set_center_widget(self.bildirim_resmi(n, u))
-            s.pack_start(kutu, False, False, 0)
-            m = iki_satir(n["ad"], f"{ne_zaman(n['an'])}  {n['alt']}" if n["alt"] else ne_zaman(n["an"]), 10.2)
-            m.ad.set_max_width_chars(20)
-            m.alt.set_max_width_chars(24)
-            m.alt.get_style_context().add_class("soluk")
-            m.alt.set_tooltip_text(n["alt"] or None)
-            s.pack_start(m, True, True, 0)
-            if u:
-                s.pack_start(dugme(Gtk.Label(label=_("Aç")), "cerceve", lambda n=n, u=u: self.bildirim_ac(n, u), _("{0} bildirimini aç").format(n["ad"])), False, False, 0)
-                s.get_children()[-1].set_valign(Gtk.Align.CENTER)
-            x = dugme(Ikon("carpi", 16), "", lambda n=n: self.arka(lambda: self.sis.gunluk("Delete", GLib.Variant("(as)", ([n["id"]],))), lambda _s: self.tazele("bildirim")), _("Bildirimi sil"))
+            grup.setdefault(n["uyg"] or n["kimlik"], []).append(n)
+        for ad, g in grup.items():
+            u = bildirim.uygulama(g[0]["kimlik"], g[0]["uyg"])
+            b = Gtk.Box(spacing=9, margin_start=2, margin_top=8 if self.bil_liste.get_children() else 0)
+            r = bildirim.resim("" if u else g[0]["simge"], 18, self.get_scale_factor(), u=u)
+            b.pack_start(r or Ikon("zil", 17), False, False, 0)
+            b.pack_start(yazi(ad or _("Sistem"), 9.8, 600, max_width_chars=26), False, False, 0)
+            if len(g) > 1:
+                b.pack_start(yazi(str(len(g)), 9.4, soluk=True), False, False, 0)
+            x = dugme(Ikon("carpi", 15), "", lambda g=g: self.bildirim_sil([n["id"] for n in g]), _("{0} bildirimlerini sil").format(ad or _("Sistem")))
             x.set_size_request(28, 28)
-            x.set_valign(Gtk.Align.CENTER)
-            s.pack_start(x, False, False, 0)
-            self.bil_liste.add(s)
+            b.pack_end(x, False, False, 0)
+            self.bil_liste.add(b)
+            acik = ad in self.hepsi
+            for n in g if acik else g[:2]:
+                s = Gtk.Box(spacing=10, margin=11, margin_start=13)
+                m = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                m.add(yazi(n["ad"], 10.2, 600, max_width_chars=26))
+                if n["alt"]:
+                    m.add(yazi(n["alt"], 9.6, soluk=True, wrap=True, lines=2, max_width_chars=36, width_chars=20))
+                s.pack_start(m, True, True, 0)
+                s.pack_start(yazi(ne_zaman(n["an"]), 9.2, soluk=True, valign=Gtk.Align.START), False, False, 0)
+                d = dugme(s, "karo", lambda n=n, u=u: self.bildirim_ac(n, u), _("{0} bildirimini aç").format(n["ad"]))
+                d.set_margin_bottom(4)
+                self.bil_liste.add(d)
+            if len(g) > 2:
+                def cevir(ad=ad):
+                    self.hepsi ^= {ad}
+                    self.bildirim_doldur()
+                d = dugme(Gtk.Label(label=_("Daha az göster") if acik else _("{0} tane daha").format(len(g) - 2)), "yazili", cevir)
+                d.set_halign(Gtk.Align.START)
+                self.bil_liste.add(d)
         self.bil_liste.show_all()
 
-    def bildirim_resmi(self, n, u):
-        t, s = Gtk.IconTheme.get_default(), n["simge"]
-        try:
-            if s.startswith("file://"):
-                s = Gio.File.new_for_uri(s).get_path() or ""
-            if s.startswith("/") and os.path.isfile(s):
-                return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(s, 22, 22))
-            if s and t.has_icon(s):
-                return Gtk.Image.new_from_pixbuf(t.load_icon(s, 22, Gtk.IconLookupFlags.FORCE_SIZE))
-            if u and u.get_icon():
-                g = Gtk.Image.new_from_gicon(u.get_icon(), Gtk.IconSize.LARGE_TOOLBAR)
-                g.set_pixel_size(22)
-                return g
-        except GLib.Error:
-            pass
-        return Ikon("zil", 19)
+    def bildirim_sil(self, k):
+        if self.bil_s.sahip:
+            self.bil_s.sil(k)
+        else:
+            self.arka(lambda: self.sis.gunluk("Delete", GLib.Variant("(as)", (k,))), lambda _s: self.tazele("bildirim"))
 
     def bildirim_ac(self, n, u):
         self.kapat()
         try:
-            u.launch([], Gdk.Display.get_default().get_app_launch_context())
+            if u:
+                u.launch([], Gdk.Display.get_default().get_app_launch_context())
         except GLib.Error:
             pass
-        self.arka(lambda: self.sis.gunluk("Delete", GLib.Variant("(as)", ([n["id"]],))), lambda _s: self.tazele("bildirim"))
+        self.bildirim_sil([n["id"]])
 
     def temizle(self):
-        self.arka(lambda: self.sis.gunluk("Clear"), lambda _s: self.tazele("bildirim"))
+        if self.bil_s.sahip:
+            self.bil_s.temizle()
+        else:
+            self.arka(lambda: self.sis.gunluk("Clear"), lambda _s: self.tazele("bildirim"))
+
+    def bildirim_ayari(self):
+        """Hangi uygulama bildirim gösterebilir?"""
+        k = self.liste
+        bosalt(k)
+        bas = Gtk.Box(spacing=12)
+        g = dugme(Ikon("geri", 18), "karo", lambda: self.git("ana"), _("Geri"))
+        g.set_size_request(44, 44)
+        bas.pack_start(g, False, False, 0)
+        bas.pack_start(yazi(_("Bildirim ayarları"), 12.5, 600), True, True, 0)
+        k.add(bas)
+        ic = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, min_content_height=250, max_content_height=max(250, self.en_yuksek() - 130))
+        kay.add(ic)
+        k.add(kay)
+
+        def satir(ad, alt, acik, is_):
+            s = Gtk.Box(spacing=12, margin=8)
+            m = iki_satir(ad, alt)
+            m.alt.get_style_context().add_class("soluk")
+            m.alt.set_visible(bool(alt))
+            m.alt.set_no_show_all(not alt)
+            m.ad.set_max_width_chars(28)
+            s.pack_start(m, True, True, 0)
+            a = Gtk.Switch(active=acik, valign=Gtk.Align.CENTER)
+            a.get_accessible().set_name(ad)
+            a.connect("notify::active", lambda w, _p: is_(w.get_active()))
+            s.pack_start(a, False, False, 0)
+            ic.add(s)
+        satir(_("Sessiz"), _("Kart çıkmaz, bildirimler listede birikir"), self.d["sus"], lambda v: v != self.d["sus"] and self.sus_cevir())
+        uyg = sorted(self.bil_s.ayar["uyg"].items(), key=lambda x: x[1].lower())
+        ic.add(yazi(_("Uygulamalar") if uyg else _("Bildirim gönderen uygulamalar burada görünür."), 9.6, 600 if uyg else 0, soluk=True, margin_start=8, margin_top=12))
+        for a, ad in uyg:
+            satir(ad, "", a not in self.bil_s.ayar["susan"], lambda v, a=a: self.bil_s.sustur(a, not v))
+        k.show_all()
 
     # --- Takvim
     def takvim_doldur(self):
@@ -844,7 +770,7 @@ class Hizli(Gtk.Window):
         if ne == "ana":
             self.yigin.set_visible_child_name("ana")
             return
-        self.liste_doldur()
+        self.bildirim_ayari() if ne == "bildirim" else self.liste_doldur()
         self.yigin.set_visible_child_name("liste")
         if ne == "ag" and self.d["ag"].get("kart"):
             kart = self.d["ag"]["kart"]
@@ -1092,7 +1018,7 @@ class Hizli(Gtk.Window):
     # --- Pencere
     def boya(self):
         p = palet()
-        self.stil.load_from_data(css(p, self.saydam))
+        self.stil.load_from_data(css(p, self.saydam) + bildirim.css(p, self.saydam))
         b = GOLGE if self.saydam else 0
         for y in ("start", "end", "top", "bottom"):
             self.dis.set_property(f"margin-{y}", b)
@@ -1114,14 +1040,25 @@ class Hizli(Gtk.Window):
             return
         a, g = self.alan()
         b = GOLGE if self.saydam else 0
+        ust = min(b, 12) if a.y > g.y else b  # Pencere üstteki çubuğun altına giremez
+        if self.dis.get_margin_top() != ust:
+            self.dis.set_margin_top(ust)
         en, boy = self.get_size()
         x = a.x + a.width - en + b - 12
-        y = a.y + 12 - b if a.y > g.y else a.y + a.height - boy + b - 12
+        y = a.y + 12 - ust if a.y > g.y else a.y + a.height - boy + b - 12
         if (x, y) != getattr(self, "konum", None):
             self.konum = (x, y)
             self.move(x, y)
 
     def degis(self, *_x):
+        try:
+            os.unlink(f"{YER}/bildirim")  # Ayarlar'dan "Bildirimler" açıldı
+            if not self.acik:
+                self.goster_panel()
+            self.git("bildirim")
+            return True
+        except OSError:
+            pass
         if self.acik:
             self.kapat()
         elif time.monotonic() - self.kapandi > .35:  # Çubuğa basınca odak gider ve panel kapanır: aynı basış yeniden açmasın
@@ -1130,6 +1067,8 @@ class Hizli(Gtk.Window):
 
     def goster_panel(self):
         self.acik, self.konum, self.ay = True, None, None
+        self.bil_s.kayma = GENIS + 12
+        self.bil_s.diz()
         self.git("ana")
         self.bil.show()
         self.baslik_yaz()
@@ -1151,7 +1090,7 @@ class Hizli(Gtk.Window):
                 w.focus(GdkX11.x11_get_server_time(w))
             except (ImportError, AttributeError, TypeError):
                 w.focus(Gdk.CURRENT_TIME)
-        self.arka(lambda: self.sis.gunluk("MarkAllRead"))
+        self.bil_s.okundu() if self.bil_s.sahip else self.arka(lambda: self.sis.gunluk("MarkAllRead"))
         self.cubuk()
 
     def kapat(self):
@@ -1159,6 +1098,8 @@ class Hizli(Gtk.Window):
             self.acik, self.kapandi = False, time.monotonic()
             self.parola_ag = None
             self.hide()
+            self.bil_s.kayma = 0
+            self.bil_s.diz()
             self.cubuk()
 
     def odak_gitti(self, *_x):

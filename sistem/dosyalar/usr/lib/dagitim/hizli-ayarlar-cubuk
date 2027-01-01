@@ -8,6 +8,10 @@ case "${1:-}" in
     ac)
         yasiyor && kill -USR1 "$p" && exit 0
         exec /usr/lib/dagitim/hizli-ayarlar --ac ;;
+    bildirim)
+        # Bildirim ayarları sayfası. Panel kapalıysa (eski simgeler seçili) Xfce'nin kendi penceresi
+        yasiyor && touch "$Y/bildirim" && kill -USR1 "$p" && exit 0
+        exec xfce4-notifyd-config ;;
     ses)
         case "${2:-}" in
             sus) pactl set-sink-mute @DEFAULT_SINK@ toggle ;;

@@ -409,6 +409,8 @@ def hiz(taban):
     m.bas("meta_l")
     time.sleep(3)
     m.resim("h2-baslat", True)
+    en = [int(x) for x in oku(m, "xdotool search --onlyvisible --class yalin-baslat getwindowgeometry --shell | grep -E 'WIDTH|HEIGHT' | cut -d= -f2", "genc").split()]
+    kontrol(f"Menü ekranı kapatmıyor ({en})", len(en) == 2 and en[0] * en[1] < 1280 * 800 * .62)
     kontrol("Win tuşu Başlat'ı açıyor", not m.calistir("xdotool search --onlyvisible --class yalin-baslat", "genc")[0])
     m.yaz("yaz")
     time.sleep(2)
@@ -735,12 +737,30 @@ sleep 3; systemd-run --unit=dhcp ip netns exec modem dnsmasq -k -p0 --interface=
     time.sleep(2)
     m.resim("h11-ses-tusu")
     kontrol("Ses tuşu çalışıyor", "45%" in oku(m, "LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@", "genc"))
+    # Bildirimler
+    sahip = "busctl --user status org.freedesktop.Notifications | sed -n 's/^PID=//p'"
+    kontrol("Bildirimleri Yalın gösteriyor", oku(m, f'[ "$({sahip})" = "$(cat /run/user/1000/yalin-cubuk/pid)" ] && ! pgrep -x xfce4-notifyd && echo evet', "genc") == "evet")
+    m.calistir("systemctl --user start xfce4-notifyd.service; sleep 2; systemctl --user --failed --no-legend --plain", "genc")
+    kontrol("Xfce'nin bildirim hizmeti araya girmiyor", m.calistir("pgrep -x xfce4-notifyd")[0] != 0)
+    m.calistir("(notify-send -a 'Güncelleme Yöneticisi' -i system-software-update -t 60000 -A ac=Göster -A x=Sonra 'Yalın çıktı' '4 paket güncellenebilir.' > /tmp/ns.txt &); sleep 1; notify-send -a 'Telefonunu Bağla' -i phone -t 60000 'Telefondan geldi' 'IMG_2044.jpg <b>Resimler</b> klasöründe'; notify-send -u critical 'Pil azaldı' '%7 kaldı'; sleep 3", "genc")
+    m.resim("h11b-bildirim", True)
+    m.calistir("bas Göster; sleep 2", "genc")
+    kontrol("Bildirimdeki düğme çalışıyor", oku(m, "cat /tmp/ns.txt") == "ac")
+    m.calistir("/usr/lib/dagitim/hizli-ayarlar-cubuk bildirim; sleep 3", "genc")
+    m.resim("h11c-ayar", True)
+    m.calistir("bas Geri; sleep 2", "genc")
+    m.resim("h11d-merkez", True)
+    m.calistir("bas Temizle; sleep 2; xdotool key Escape", "genc")
+    kontrol("Bildirimler temizlendi", m.calistir("xdotool search --onlyvisible --class yalin-bildirim", "genc")[0] != 0)
     # Çökerse eski simgeler dönüyor mu
     m.calistir("for i in 1 2 3 4 5 6 7; do [ -e ~/.config/dagitim-hizli ] || break; kill -SEGV $(cat /run/user/1000/yalin-cubuk/pid); sleep 6; done; sleep 5", "genc", 120)
     kim = oku(m, "xfconf-query -c xfce4-panel -p /panels/panel-1/plugin-ids | grep -E '^[0-9]+$' | tr '\\n' ' '", "genc").split()
     m.resim("h12-geri-donus")
     kontrol("Panel açılamazsa eski simgeler geri geliyor", "40" not in kim and "10" in kim)
-    m.calistir("gorunum --hizli ac; sleep 6", "genc")
+    m.calistir("timeout 20 notify-send -a Deneme 'Yedek' 'hizmet'; sleep 2", "genc")
+    kontrol("Panel yokken bildirim yedek hizmetten geliyor", not m.calistir("pgrep -x xfce4-notifyd")[0])
+    m.calistir("gorunum --hizli ac; sleep 12", "genc")
+    kontrol("Panel dönünce bildirimleri geri alıyor", oku(m, f'[ "$({sahip})" = "$(cat /run/user/1000/yalin-cubuk/pid)" ] && echo evet', "genc") == "evet")
     m.resim("h13-yeniden", True)
     kontrol("Yeniden açılınca çalışıyor", not m.calistir("kill -0 $(cat /run/user/1000/yalin-cubuk/pid) && grep -q cubuk.png /run/user/1000/yalin-cubuk/durum")[0])
     kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
@@ -752,11 +772,11 @@ def arac(taban):
     """3.1.1: yayındaki 3.1'den güncelle. Snap desteği, Docker ve Whaler, Notepad++, Postman, .NET, dışarıdan proje alma, harici ekran kartı."""
     m = Makine(taban, 6144)
     m.hazir_bekle()
-    m.calistir("curl -sSL -o /var/tmp/eski.deb https://github.com/youngbfg61/yalin/releases/download/v3.1/yalin-temel_3.1_all.deb; apt-get -qq -o DPkg::Lock::Timeout=300 update; "
+    m.calistir("curl -sSL -o /var/tmp/eski.deb https://github.com/youngbfg61/yalin/releases/download/v3.1.1/yalin-temel_3.1.1_all.deb; apt-get -qq -o DPkg::Lock::Timeout=300 update; "
                "DEBIAN_FRONTEND=noninteractive apt-get install -y /var/tmp/eski.deb gir1.2-atspi-2.0 xdotool 2>&1 | tail -2; df -h /", sure=900)
-    kontrol("Yayındaki 3.1 kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == "3.1")
+    kontrol("Yayındaki 3.1.1 kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == "3.1.1")
     m.calistir(GECICI + "/usr/lib/dagitim/guncelle-yardimci denetle | tail -2; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -6", sure=1500)
-    kontrol("3.1'den yeni sürüme geçti", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
+    kontrol("3.1.1'den yeni sürüme geçti", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
     kontrol("Snap kendiliğinden gelmedi", m.calistir("command -v snap")[0] != 0)
     m.calistir("cat > /usr/local/share/eris.py <<'S'\n" + ERIS + "S\nprintf '#!/bin/sh\\npython3 /usr/local/share/eris.py \"$@\"\\n' > /usr/local/bin/bas; chmod +x /usr/local/bin/bas")
     # Parola pencereleri başka senaryoda sınanıyor, burada sorulmasın
