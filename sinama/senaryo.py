@@ -731,8 +731,8 @@ def windows(taban):
     m.bas("tab", "tab", "ret")
     for b in ("64", "32"):
         if b == "32":
-            m.calistir("(wine deneme32.exe >/tmp/w32.log 2>&1 &) ; true", "genc")
-        kontrol(f"{b} bit program açıldı", not m.calistir("for i in $(seq 120); do xdotool search --onlyvisible --name '^Deneme$' && exit 0; sleep 1; done; tail -5 ~/.cache/exe-ac.log /tmp/w32.log; exit 1", "genc", 150)[0])
+            m.calistir("(cd; wine deneme32.exe >/tmp/w32.log 2>&1 &) ; true", "genc")
+        kontrol(f"{b} bit program açıldı", not m.calistir("for i in $(seq 120); do xdotool search --onlyvisible --name '^Deneme$' && exit 0; sleep 1; done; tail -n 5 ~/.cache/exe-ac.log /tmp/w32.log; exit 1", "genc", 150)[0])
         m.resim(f"x2-program{b}")
         m.calistir("xdotool search --onlyvisible --name '^Deneme$' windowactivate --sync key Return; sleep 4", "genc")
     m.kapat()
