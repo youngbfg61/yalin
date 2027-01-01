@@ -32,7 +32,6 @@ Debian ve Ubuntu depoları hiçbir yerde birlikte kullanılmaz. `yalin-temel` 3.
 | `kancalar/5015-cekirdek` (backports çekirdeği) | Ubuntu'nun çekirdeği |
 | `calamares/sources-final`, `sources.list` | `yalin-kurulum/son`, `ubuntu.sources` |
 | `NetworkManager/conf.d/zz-dagitim.conf` | Ubuntu varsayılanı |
-| `wifi-uyandir.service` (açılışta kendiliğinden) | Aynı araç "Wi-Fi'yi düzelt" düğmesinde duruyor |
 
 ## Intel Raptor Lake CNVi Wi-Fi (8086:51f1, alt sistem 8086:0094)
 
@@ -44,7 +43,7 @@ Ubuntu 26.04 paketlerinde doğrulananlar:
 - `linux-firmware-intel-wireless` içinde bu kartın yazılımının 11 sürümü (`iwlwifi-so-a0-gf-a0-72` … `-89`) ve `.pnvm` dosyası vardır. ISO derlemesi bunlar yoksa durur.
 - Çekirdeğe ya da sürücüye ek ayar verilmez.
 
-**Gerçek kartla henüz denenmedi.** Yukarıdakiler desteğin var olduğunu gösterir, kartın uyanacağını kanıtlamaz.
+**Gerçek kartla (MSI, RTX 4050, 1 Ocak 2027):** Yalın 3.0 USB'den açıldığında kart yine gelmedi, yani sorun tabanda değildi. Donanım Kontrolü'ndeki "Wi-Fi'yi düzelt" düğmesinden sonra çalıştığı kullanıcı tarafından bildirildi. Hangi yöntemin (PCI sıfırlaması, güç döngüsü, yönetim motoru sürücüsünü bırakma, kartı yeniden tanıtma) işe yaradığı henüz kaydedilmedi. Bu yüzden `wifi-uyandir.service` aynı yöntemleri her açılışta, yalnızca kart 15 saniyede gelmediyse sırayla dener. Açılıştaki bu kendiliğinden deneme gerçek kartta henüz doğrulanmadı.
 
 ## Sınamalar
 

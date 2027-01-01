@@ -689,6 +689,7 @@ def temel(taban):
     kontrol("AX211 yazılımı var", o("ls /lib/firmware/iwlwifi-so-a0-gf-a0-89.ucode* /lib/firmware/iwlwifi-so-a0-gf-a0.pnvm* | wc -l") == "2")
     # Ağ
     kontrol("Ağ ve ad çözümleme", not m.calistir("nmcli general; resolvectl status | head -12; getent hosts archive.ubuntu.com")[0])
+    kontrol("Kilitli Wi-Fi kartını açılışta uyandıran servis etkin", o("systemctl is-enabled wifi-uyandir") == "enabled" and o("systemctl show -P Result wifi-uyandir") == "success")
     kontrol("Ağ arayüzü çalışıyor", not m.calistir("pgrep -a nm-applet && command -v nm-connection-editor", "genc")[0])
     # Ses
     kontrol("Ses çıkışı var", "auto_null" not in o("pactl list short sinks", "genc") and o("pactl list short sinks", "genc") != "")

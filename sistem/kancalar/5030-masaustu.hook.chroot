@@ -5,6 +5,8 @@ systemctl enable NetworkManager.service lightdm.service || true
 # Yavaş ağ, açılışı bekletmesin
 systemctl disable NetworkManager-wait-online.service systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service || true
 systemctl enable systemd-resolved.service
+# Kilitli kalan Intel Wi-Fi kartını açılışta uyandır (kart çalışıyorsa hiçbir şeye dokunmaz)
+systemctl enable wifi-uyandir.service
 systemctl enable apt-daily.timer apt-daily-upgrade.timer
 # Güvenlik güncellemesi ayarı gerçekten okunuyor mu? Okunmuyorsa ISO çıkmasın
 apt-config dump | grep -q 'Origins-Pattern:: "origin=Ubuntu,archive=__TEMEL__-security'

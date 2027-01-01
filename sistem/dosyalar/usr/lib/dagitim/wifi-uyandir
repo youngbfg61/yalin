@@ -40,7 +40,7 @@ ana() {
         if $y 2>/dev/null; then
             modprobe mei_me 2>/dev/null
             rfkill unblock wifi 2>/dev/null; nmcli radio wifi on 2>/dev/null
-            echo "Kart uyandı: $y"; return 0
+            echo "Kart uyandı: $y" | tee "$S/run/yalin-wifi-uyandi"; return 0
         fi
         [ -n "$K" ] || K=$B
     done
