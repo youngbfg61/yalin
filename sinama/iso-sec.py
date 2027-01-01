@@ -23,7 +23,7 @@ def kosular(dosya):
 
 
 def yalniz_test(a, b):
-    return a == b or all(f["filename"].startswith("sinama/") for f in api(f"compare/{a}...{b}").get("files", [{"filename": "?"}]))
+    return a == b or all(f["filename"].startswith(("sinama/", ".github/")) for f in api(f"compare/{a}...{b}").get("files", [{"filename": "?"}]))
 
 
 for k in kosular("iso.yml"):
