@@ -775,6 +775,8 @@ def arac(taban):
     m.calistir("curl -sSL -o /var/tmp/eski.deb https://github.com/youngbfg61/yalin/releases/download/v3.1.1/yalin-temel_3.1.1_all.deb; apt-get -qq -o DPkg::Lock::Timeout=300 update; "
                "DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades /var/tmp/eski.deb gir1.2-atspi-2.0 xdotool 2>&1 | tail -2; df -h /", sure=900)
     kontrol("Yayındaki 3.1.1 kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == "3.1.1")
+    if m.calistir("python3 -c 'import gi; gi.require_version(\"Atspi\",\"2.0\")'")[0]:
+        raise SystemExit("Sınama aracı kurulamadı, boşuna bekleme")
     m.calistir(GECICI + "/usr/lib/dagitim/guncelle-yardimci denetle | tail -2; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -6", sure=1500)
     kontrol("3.1.1'den yeni sürüme geçti", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
     kontrol("Snap kendiliğinden gelmedi", m.calistir("command -v snap")[0] != 0)
