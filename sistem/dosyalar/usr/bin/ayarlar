@@ -553,7 +553,7 @@ class Pencere(Gtk.ApplicationWindow):
                 if not l:
                     self.satir(k, yok, "", None, ikon)
                     continue
-                self.secim(k, _("Aygıt"), "", [(x["name"], x.get("description") or x["name"]) for x in l], secili, lambda v, tur=tur: (ac("pactl", f"set-default-{tur}", v), GLib.timeout_add(400, lambda: self.simdi("ses") and self.sayfa_ses() and False)), ikon)
+                self.secim(k, _("Aygıt"), "", [(x["name"], self.aygit_adi(x)) for x in l], secili, lambda v, tur=tur: (ac("pactl", f"set-default-{tur}", v), GLib.timeout_add(400, lambda: self.simdi("ses") and self.sayfa_ses() and False)), ikon)
                 s = next((x for x in l if x["name"] == secili), l[0])
                 v = max([int(x["value_percent"].rstrip("%")) for x in s.get("volume", {}).values()] or [0])
                 o = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
@@ -567,6 +567,14 @@ class Pencere(Gtk.ApplicationWindow):
             self.acan(k, _("Uygulama sesleri ve profiller"), _("Her uygulamanın sesini ayrı ayarla, HDMI profili seç"), "multimedia-volume-control", "pavucontrol")
             g.show_all()
         self.arka(oku, ciz)
+
+    @staticmethod
+    def aygit_adi(x):
+        o = x.get("properties", {})
+        for a in (x.get("description"), o.get("device.description"), o.get("node.nick"), o.get("alsa.card_name")):
+            if a and a != "(null)":
+                return a
+        return x["name"].split(".")[-1].replace("-", " ").replace("_", " ").capitalize()
 
     # --- Bildirimler
     def sayfa_bildirim(self):

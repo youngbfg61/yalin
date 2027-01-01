@@ -927,7 +927,7 @@ def masa(taban):
     kontrol("Ayarlar tek pencere", oku(m, "xdotool search --onlyvisible --name ' - Ayarlar' | wc -l", "genc") == "1")
     kontrol("Dışarıya pencere taşmadı", m.calistir("xdotool search --onlyvisible --name '^(Görünüm|Dil ve Saat|Güç ve Ekran Kartı|Klavye|Ekran)$'", "genc")[0] != 0)
     # Parola ve ad: pencerenin kullandığı sınıfla
-    m.calistir("cat > /tmp/h.py <<'S'\nimport sys\nsys.yalin_cocuk=True\nimport runpy\nsys.argv=['/usr/bin/ayarlar']\nh=runpy.run_path('/usr/bin/ayarlar','ayarlar_sinama')['Hesaplar']()\nb=h.hepsi()[0]\nfrom gi.repository import GLib\nh.cagir(b['yol'],'SetRealName',GLib.Variant('(s)',('Genç Deneme',)))\nh.parola(b['yol'],'deneme7')\nh.ekle('misafir1','Misafir','deneme8',False)\nprint([ (x['ad'],x['tam']) for x in h.hepsi()])\nS\npython3 /tmp/h.py", "genc", 60)
+    m.calistir("cat > /tmp/h.py <<'S'\nimport sys\nsys.yalin_cocuk=True\nimport runpy\nsys.argv=['/usr/bin/ayarlar']\nh=runpy.run_path('/usr/bin/ayarlar',run_name='ayarlar_sinama')['Hesaplar']()\nb=h.hepsi()[0]\nfrom gi.repository import GLib\nh.cagir(b['yol'],'SetRealName',GLib.Variant('(s)',('Genç Deneme',)))\nh.parola(b['yol'],'deneme7')\nh.ekle('misafir1','Misafir','deneme8',False)\nprint([ (x['ad'],x['tam']) for x in h.hepsi()])\nS\npython3 /tmp/h.py", "genc", 60)
     kontrol("Ad değişti", "Genç Deneme" in oku(m, "getent passwd genc"))
     kontrol("Kullanıcı eklendi", "misafir1" in oku(m, "getent passwd misafir1; ls /home"))
     m.calistir("ayarlar kullanici; sleep 4", "genc")

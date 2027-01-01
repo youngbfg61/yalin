@@ -35,7 +35,7 @@ if [ -d /run/systemd/system ]; then
 fi
 # 3.3: kurulum programı /etc/lightdm/lightdm.conf'a Ubuntu'nun giriş ekranını yazıyor ve bizimkini gölgeliyor. Başka bir giriş ekranı seçilmişse dokunma
 if [ -e /etc/lightdm/lightdm.conf ] && { [ -z "${2:-}" ] || dpkg --compare-versions "$2" lt 3.3; }; then
-    sed -i 's/^greeter-session *= *lightdm-gtk-greeter *$/greeter-session=yalin-giris/' /etc/lightdm/lightdm.conf
+    sed -i 's/^greeter-session *= *lightdm-\(gtk-\)\{0,1\}greeter *$/greeter-session=yalin-giris/' /etc/lightdm/lightdm.conf
 fi
 # Düğmeli bildirimlerin izni (etc/apparmor.d/local/notify-send) yeniden başlatmadan geçsin
 if [ -e /etc/apparmor.d/notify-send ] && [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then apparmor_parser -r /etc/apparmor.d/notify-send 2>/dev/null || true; fi
