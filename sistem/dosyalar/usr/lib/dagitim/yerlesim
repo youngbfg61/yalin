@@ -1,0 +1,4 @@
+#!/bin/sh
+# Win+Z: etkin pencere için hazır yerleşimleri gösterir (dagitim/pencereler)
+p=$(cat "${XDG_RUNTIME_DIR:-/tmp}/yalin-pencereler.pid" 2>/dev/null)
+[ -n "$p" ] && grep -q "dagitim/\(pencereler\|hazir\)" "/proc/$p/cmdline" 2>/dev/null && kill -USR1 "$p"

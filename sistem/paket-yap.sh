@@ -41,7 +41,7 @@ Package: $KOD-temel
 Version: $SURUM
 Architecture: all
 Maintainer: $AD <$KOD@localhost>
-Depends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, pkexec, apt, libnotify-bin, unattended-upgrades, plymouth, plymouth-themes, x11-xserver-utils, xfconf, fonts-inter, fonts-jetbrains-mono, fonts-dejavu-core, flatpak, appstream, gir1.2-appstream-1.0, gir1.2-flatpak-1.0, webp-pixbuf-loader, pciutils, mesa-utils, pulseaudio-utils, qrencode, xdotool, x11-utils, gir1.2-wnck-3.0, picom, xcape, xfce4-genmon-plugin, elementary-xfce-icon-theme
+Depends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, pkexec, apt, libnotify-bin, unattended-upgrades, plymouth, plymouth-themes, x11-xserver-utils, xfconf, fonts-inter, fonts-jetbrains-mono, fonts-dejavu-core, flatpak, appstream, gir1.2-appstream-1.0, gir1.2-flatpak-1.0, webp-pixbuf-loader, pciutils, mesa-utils, pulseaudio-utils, qrencode, xdotool, x11-utils, gir1.2-wnck-3.0, gir1.2-lightdm-1, openssl, x11-xkb-utils, picom, xcape, xfce4-genmon-plugin, elementary-xfce-icon-theme
 Recommends: timeshift, xdg-desktop-portal-gtk
 Section: misc
 Priority: optional
@@ -54,5 +54,5 @@ cp "$S/paket-preinst" "$P/DEBIAN/preinst"
 bash "$S/ad-yaz.sh" "$K/ayarlar.conf" "$P/DEBIAN"
 find "$P" -type d -exec chmod 755 {} +
 find "$P" -type f -exec chmod 644 {} +
-chmod 755 "$P/DEBIAN/postinst" "$P/DEBIAN/preinst" "$P"/usr/bin/* "$P"/usr/lib/dagitim/*
+chmod 755 "$P/DEBIAN/postinst" "$P/DEBIAN/preinst" "$P"/usr/bin/* "$P"/usr/lib/dagitim/* "$P"/usr/local/bin/*
 dpkg-deb --root-owner-group --build "$P" "$hedef/$KOD-temel_${SURUM}_all.deb"

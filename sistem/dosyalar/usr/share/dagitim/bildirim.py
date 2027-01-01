@@ -269,8 +269,7 @@ class Bildirimler:
         self.kayma = 0         # Panel açıkken kartlar onun soluna geçer
         self.sahip = True      # Başka bir hizmet adı bırakmazsa False olur, panel eski listeyi okur
         self.no, self.kartlar, self.sira, self.gos = 0, {}, [], None
-        self.ayar = self.oku(AYAR, {"susan": [], "uyg": {}})
-        self.ayar = {"susan": [str(x) for x in self.ayar.get("susan", [])], "uyg": {str(a): str(b) for a, b in dict(self.ayar.get("uyg", {})).items()}}
+        self.ayar_oku()
         self.l = [n for n in self.oku(KAYIT, []) if isinstance(n, dict) and {"id", "an", "kimlik", "uyg", "simge", "ad", "alt", "okundu"} <= set(n)]
         self.alindi = self.yaz_is = 0
         a = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
@@ -314,6 +313,14 @@ class Bildirimler:
         except OSError as h:
             print("bildirim:", h, file=sys.stderr)
 
+    def ayar_oku(self):
+        """Ayarlar uygulaması da bu dosyaya yazar, her kullanımdan önce yeniden okunur."""
+        a = self.oku(AYAR, {"susan": [], "uyg": {}})
+        try:
+            self.ayar = {"susan": [str(x) for x in a.get("susan", [])], "uyg": {str(k): str(v) for k, v in dict(a.get("uyg", {})).items()}}
+        except (TypeError, ValueError):
+            self.ayar = {"susan": [], "uyg": {}}
+
     def liste_degisti(self):
         self.degisti()
         if not self.yaz_is:
@@ -344,6 +351,7 @@ class Bildirimler:
             self.liste_degisti()
 
     def sustur(self, anahtar, sus):
+        self.ayar_oku()
         s = [x for x in self.ayar["susan"] if x != anahtar]
         self.ayar["susan"] = s + [anahtar] if sus else s
         self.sakla(AYAR, self.ayar)
@@ -375,6 +383,7 @@ class Bildirimler:
         if deger is not None and not alt.strip() and (not ad.strip() or ip.get("x-canonical-private-synchronous") or ip.get("synchronous")):
             self.gosterge(simge or str(ip.get("image-path") or ""), deger, sure)
             return no
+        self.ayar_oku()
         u = uygulama(kimlik, uyg)
         yol = str(ip.get("image-path") or ip.get("image_path") or simge or "")
         anahtar = (u.get_id() if u else "") or kimlik or uyg

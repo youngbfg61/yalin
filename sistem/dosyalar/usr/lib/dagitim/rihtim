@@ -270,7 +270,7 @@ class Rihtim(Gtk.Window):
             if w.is_minimized() or w.get_window_type() == Wnck.WindowType.DESKTOP or w.get_window_type() == Wnck.WindowType.DOCK or alan and not w.is_visible_on_workspace(alan):
                 continue
             x, y, gn, yk = w.get_geometry()
-            if not (x < g.x + g.width and x + gn > g.x and w.get_class_group_name() not in ("yalin-baslat", "yalin-hizli", "yalin-bildirim")):
+            if not (x < g.x + g.width and x + gn > g.x and w.get_class_group_name() not in ("yalin-baslat", "yalin-hizli", "yalin-bildirim", "yalin-pencereler")):
                 continue
             if w.is_fullscreen() and w is a or self.gizle == "hep":
                 h = 1.0

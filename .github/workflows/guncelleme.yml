@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       senaryo:
-        description: "Tek senaryo: temel, wifi, nvidia, windows, olc, guncelle, merkez, ai, hiz, onarim, gelistir, hizli, arac (boş: hepsi)"
+        description: "Tek senaryo: temel, wifi, nvidia, windows, olc, guncelle, merkez, ai, hiz, onarim, gelistir, hizli, arac, masa (boş: hepsi)"
         type: string
 concurrency:
   group: kurulu-${{ github.ref_name }}-${{ inputs.senaryo }}
@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["temel","wifi","nvidia","windows","olc","guncelle","merkez","ai","hiz","onarim","gelistir","hizli","arac"]') }}
+        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["temel","wifi","nvidia","windows","olc","guncelle","merkez","ai","hiz","onarim","gelistir","hizli","arac","masa"]') }}
     steps:
       - uses: actions/checkout@v5
       - run: sudo mkdir -p /mnt/taban; sudo chown "$USER" /mnt/taban

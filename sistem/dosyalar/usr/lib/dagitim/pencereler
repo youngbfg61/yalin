@@ -1,0 +1,494 @@
+#!/usr/bin/python3
+"""Pencere yerleşimleri ve görev çubuğu önizlemesi. Oturum boyunca arkada bekler (dagitim/hazir açar).
+Yerleşim: pencereyi yukarı sürükleyince ya da Win+Z ile hazır bölmeler çıkar, seçince pencere oraya oturur ve kalan bölmeler
+için öbür pencereler önerilir. Önizleme: çubukta bir pencerenin düğmesinde durunca küçük resmi açılır."""
+import ctypes
+import os
+import signal
+import sys
+import time
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+from ceviri import _  # noqa: E402
+from panel import Ikon, dugme, palet, sinif, yazi  # noqa: E402
+
+import cairo  # noqa: E402
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("Wnck", "3.0")
+from gi.repository import Gdk, GdkPixbuf, GdkX11, GLib, Gtk, Wnck  # noqa: E402
+
+PID = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "yalin-pencereler.pid")
+GOLGE, RESIM = 22, (236, 148)
+Y, U, D = 1 / 2, 1 / 3, 1 / 4
+DUZEN = (((0, 0, Y, 1), (Y, 0, Y, 1)), ((0, 0, 2 * U, 1), (2 * U, 0, U, 1)), ((0, 0, Y, 1), (Y, 0, Y, Y), (Y, Y, Y, Y)),
+         ((0, 0, Y, Y), (Y, 0, Y, Y), (0, Y, Y, Y), (Y, Y, Y, Y)), ((0, 0, U, 1), (U, 0, U, 1), (2 * U, 0, U, 1)), ((0, 0, D, 1), (D, 0, Y, 1), (3 * D, 0, D, 1)))
+
+
+def css(p, saydam):
+    return f"""
+window.pencereler, window.pencereler:backdrop {{ background-color: transparent; }}
+.pencereler .govde {{ background-color: {p['yuzey']}; color: {p['metin']}; border: 1px solid {p['cizgi']}; border-radius: {16 if saydam else 0}px; padding: 10px;
+  {"box-shadow: 0 6px 18px rgba(0,0,0,.34);" if saydam else ""} }}
+.pencereler label {{ color: inherit; }}
+.pencereler .soluk {{ color: {p['soluk']}; }}
+.pencereler button, .pencereler button:backdrop {{ background-image: none; background-color: transparent; border: none; box-shadow: none; text-shadow: none; color: {p['metin']}; padding: 0; min-height: 0; min-width: 0; border-radius: 11px; }}
+.pencereler button.kapa {{ min-width: 24px; min-height: 24px; border-radius: 12px; }}
+.pencereler button.kapa:hover {{ background-color: #c5432f; color: #ffffff; }}
+.pencereler button.secenek {{ padding: 9px; }}
+.pencereler button.secenek:hover, .pencereler button.secenek:focus {{ background-color: {p['ustu']}; }}
+.pencereler .bolme {{ background-color: {p['karo']}; border: 1px solid {p['cizgi']}; border-radius: 6px; }}
+.pencereler .bolme.ustunde, .pencereler button.bolme:hover, .pencereler button.bolme:focus {{ background-color: {p['vurgu']}; border-color: {p['vurgu']}; color: {p['vmetin']}; }}
+""".encode()
+
+
+class X:
+    """Wnck'in vermediği iki pencere özelliği: çubuktaki düğmenin yeri ve pencerenin kendi çizdiği gölge."""
+
+    def __init__(self):
+        x = self.x = ctypes.CDLL("libX11.so.6")
+        x.XOpenDisplay.restype = ctypes.c_void_p
+        x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+        x.XInternAtom.restype = ctypes.c_ulong
+        x.XFree.argtypes = [ctypes.c_void_p]
+        x.XGetWindowProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_long, ctypes.c_long, ctypes.c_int, ctypes.c_ulong] + [ctypes.c_void_p] * 5
+        self.d = x.XOpenDisplay(None)
+        self.a = {ad: x.XInternAtom(self.d, ad.encode(), 0) for ad in ("_NET_WM_ICON_GEOMETRY", "_GTK_FRAME_EXTENTS")} if self.d else {}
+
+    def oku(self, xid, ad):
+        """Dört sayı ya da None. Pencere o arada kapandıysa Gdk'nin hata yakalayıcısı sessizce geçer."""
+        if not self.d:
+            return None
+        tur, bicim, n, kalan, veri = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong(), ctypes.POINTER(ctypes.c_long)()
+        s = self.x.XGetWindowProperty(self.d, xid, self.a[ad], 0, 4, 0, 6, *(ctypes.byref(v) for v in (tur, bicim, n, kalan, veri)))
+        v = [veri[i] for i in range(4)] if s == 0 and n.value == 4 and bicim.value == 32 else None
+        if veri:
+            self.x.XFree(veri)
+        return v
+
+
+class Kucuk(Gtk.Window):
+    """Odak almayan, gölgeli küçük pencere."""
+
+    def __init__(self, ad, odak=False):
+        super().__init__(title=ad, decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, resizable=False, app_paintable=True, accept_focus=odak, focus_on_map=odak,
+                         type_hint=Gdk.WindowTypeHint.DIALOG if odak else Gdk.WindowTypeHint.NOTIFICATION)
+        self.set_wmclass("yalin-pencereler", "yalin-pencereler")
+        self.set_keep_above(True)
+        self.stick()
+        g = self.get_screen().get_rgba_visual()
+        self.saydam = bool(g and self.get_screen().is_composited())
+        if g:
+            self.set_visual(g)
+        self.get_style_context().add_class("pencereler")
+        self.pay = GOLGE if self.saydam else 0
+        self.govde = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=self.pay)
+        self.govde.get_style_context().add_class("govde")
+        self.add(self.govde)
+
+    def olcu(self):
+        o = self.get_preferred_size()[1]
+        return o.width, o.height
+
+
+class Pencereler:
+    def __init__(self):
+        self.x = X()
+        self.e = Wnck.Screen.get_default()
+        self.e.force_update()
+        self.stil = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.stil, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 20)
+        Gtk.Settings.get_default().connect("notify::gtk-theme-name", lambda *_x: self.boya())
+        Gdk.Screen.get_default().connect("composited-changed", lambda *_x: self.boya())
+        self.boya()
+        self.kucuk = {}         # xid: son görünen küçük resim
+        self.on = self.on_xid = None
+        self.durdu, self.cikti = 0.0, 0.0
+        self.cubuk = self.secici = self.oneri = self.surukle = None
+        self.bagli = 0
+        self.son_aktif = None
+        self.e.connect("active-window-changed", self.aktif)
+        self.e.connect("window-closed", lambda _e, w: (self.kucuk.pop(w.get_xid(), None), self.on_kapat() if self.on_xid == w.get_xid() else None))
+        self.aktif()
+        self.isaretci = Gdk.Display.get_default().get_default_seat().get_pointer()
+        GLib.timeout_add(220, self.bak)
+
+    def boya(self):
+        self.stil.load_from_data(css(palet(), Gdk.Screen.get_default().is_composited()))
+
+    def pencere(self, xid):
+        return Wnck.Window.get(xid)
+
+    def fare(self):
+        _s, x, y = self.isaretci.get_position()
+        return x, y
+
+    def basili(self):
+        return bool(Gdk.get_default_root_window().get_device_position(self.isaretci)[3] & Gdk.ModifierType.BUTTON1_MASK)
+
+    # --- Küçük resimler
+    def cek(self, xid):
+        w = self.pencere(xid)
+        if not w or w.is_minimized() or not Gdk.Screen.get_default().is_composited():
+            return
+        d = Gdk.Display.get_default()
+        d.error_trap_push()
+        try:
+            g = GdkX11.X11Window.foreign_new_for_display(d, xid)
+            p = None
+            if g and g.is_visible():
+                gn, yk, o = g.get_width(), g.get_height(), g.get_scale_factor()
+                k = (self.x.oku(xid, "_GTK_FRAME_EXTENTS") or [0] * 4)
+                sol, sag, ust, alt = (v // o for v in k)
+                if gn - sol - sag > 20 and yk - ust - alt > 20:
+                    p = Gdk.pixbuf_get_from_window(g, sol, ust, gn - sol - sag, yk - ust - alt)
+            if p:
+                b = min(RESIM[0] / p.get_width(), RESIM[1] / p.get_height(), 1)
+                self.kucuk[xid] = p.scale_simple(max(1, int(p.get_width() * b)), max(1, int(p.get_height() * b)), GdkPixbuf.InterpType.BILINEAR)
+        except (TypeError, GLib.Error):
+            pass
+        finally:
+            d.flush()
+            d.error_trap_pop_ignored()
+
+    def aktif(self, *_x):
+        """Odak değişince bırakılan pencerenin son halini sakla: küçültülünce resmi alınamaz."""
+        w = self.e.get_active_window()
+        if self.son_aktif and self.pencere(self.son_aktif):
+            self.cek(self.son_aktif)
+        self.son_aktif = w.get_xid() if w and w.get_window_type() == Wnck.WindowType.NORMAL else None
+        if self.bagli:
+            eski, no = self.bagli
+            try:
+                eski.disconnect(no)
+            except (TypeError, SystemError):
+                pass
+            self.bagli = 0
+        if self.son_aktif:
+            self.bagli = (w, w.connect("geometry-changed", self.kipirdadi))
+            self.surukle_ilk = w.get_geometry()
+
+            def sonra(x=self.son_aktif):
+                if self.son_aktif == x:
+                    self.cek(x)
+                return False
+            GLib.timeout_add(1500, sonra)
+
+    # --- Çubukta önizleme
+    def cubuk_mu(self, x, y):
+        for w in self.e.get_windows():
+            if w.get_window_type() == Wnck.WindowType.DOCK:
+                a, b, g, h = w.get_geometry()
+                if a <= x < a + g and b <= y < b + h:
+                    return a, b, g, h
+        return None
+
+    def bak(self):
+        x, y = self.fare()
+        b = self.cubuk_mu(x, y)
+        o = Gdk.Display.get_default().get_monitor(0).get_scale_factor()
+        hedef = None
+        if b and not self.basili():
+            for w in self.e.get_windows():
+                if w.is_skip_tasklist():
+                    continue
+                g = self.x.oku(w.get_xid(), "_NET_WM_ICON_GEOMETRY")
+                if g and g[2] and g[0] <= x * o < g[0] + g[2] and g[1] <= y * o < g[1] + g[3]:
+                    hedef = (w.get_xid(), [v // o for v in g], b)
+                    break
+        simdi = time.monotonic()
+        if hedef:
+            self.cikti = 0
+            if hedef[0] != self.on_xid:
+                if not self.durdu or self.durdu[0] != hedef[0]:
+                    self.durdu = (hedef[0], simdi)
+                if self.on or simdi - self.durdu[1] > .35:
+                    self.on_ac(*hedef)
+        elif self.on:
+            a, c = self.on.get_position()
+            g, h = self.on.get_size()
+            if a <= x < a + g and c <= y < c + h + 12 and not self.on.birak:
+                self.cikti = 0
+            elif not self.cikti:
+                self.cikti = simdi
+            elif simdi - self.cikti > .25:
+                self.on_kapat()
+        else:
+            self.durdu = 0
+        if self.durdu and not self.on:  # Düğmenin üstünde duruyor: daha sık bak
+            GLib.timeout_add(90, self.bak)
+        else:
+            GLib.timeout_add(120 if b or self.on else 220, self.bak)
+        return False
+
+    def on_kapat(self):
+        if self.on:
+            self.on.destroy()
+        self.on = self.on_xid = None
+        self.durdu = self.cikti = 0
+
+    def on_ac(self, xid, yer, cubuk):
+        eski = self.on
+        w = self.pencere(xid)
+        if not w:
+            return
+        self.cek(xid)
+        p = self.on = Kucuk(_("Önizleme"))
+        p.birak = False
+        self.on_xid = xid
+        bas = Gtk.Box(spacing=8)
+        r = Gtk.Image.new_from_pixbuf(w.get_mini_icon())
+        bas.pack_start(r, False, False, 0)
+        bas.pack_start(yazi(w.get_name(), 9.6, 500, max_width_chars=26), True, True, 0)
+        bas.pack_end(dugme(Ikon("carpi", 14), "kapa", lambda: (w.close(Gtk.get_current_event_time()), self.on_kapat()), _("Kapat")), False, False, 0)
+        p.govde.add(bas)
+        p.govde.add(self.resim(w))
+
+        def bas_(_w, e):
+            p.birak = True
+            if e.button == 2:
+                w.close(e.time)
+            else:
+                w.activate(e.time)
+            self.on_kapat()
+            return True
+        p.connect("button-release-event", bas_)
+        p.add_events(Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.BUTTON_PRESS_MASK)
+        p.show_all()
+        g, h = p.olcu()
+        m = Gdk.Display.get_default().get_monitor_at_point(yer[0], cubuk[1]).get_geometry()
+        x = min(max(yer[0] + yer[2] // 2 - g // 2, m.x + 6 - p.pay), m.x + m.width - g + p.pay - 6)
+        ustte = cubuk[1] < m.y + m.height // 2
+        y = cubuk[1] + cubuk[3] + 8 - p.pay if ustte else cubuk[1] - h + p.pay - 8
+        p.move(x, y)
+        GLib.idle_add(lambda: p is self.on and p.move(x, y) and False)
+        if eski:
+            eski.destroy()
+
+    def resim(self, w, b=RESIM):
+        p = self.kucuk.get(w.get_xid())
+        k = Gtk.Box()
+        k.set_size_request(*b)
+        if p:
+            o = min(b[0] / p.get_width(), b[1] / p.get_height(), 1)
+            y = Gdk.cairo_surface_create_from_pixbuf(p if o == 1 else p.scale_simple(max(1, int(p.get_width() * o)), max(1, int(p.get_height() * o)), GdkPixbuf.InterpType.BILINEAR), 1, None)
+            gn, yk = y.get_width(), y.get_height()
+            s = cairo.ImageSurface(cairo.FORMAT_ARGB32, gn, yk)
+            c = cairo.Context(s)
+            r = 7
+            for cx, cy, a in ((gn - r, r, -1.5708), (gn - r, yk - r, 0), (r, yk - r, 1.5708), (r, r, 3.14159)):
+                c.arc(cx, cy, r, a, a + 1.5708)
+            c.clip()
+            c.set_source_surface(y, 0, 0)
+            c.paint()
+            g = Gtk.Image.new_from_surface(s)
+        else:
+            g = Gtk.Image.new_from_pixbuf(w.get_icon())
+        k.set_center_widget(g)
+        return k
+
+    # --- Yerleşim
+    def alan(self, x, y):
+        return Gdk.Display.get_default().get_monitor_at_point(x, y).get_workarea()
+
+    def duzenler(self, a):
+        return [d for i, d in enumerate(DUZEN) if i < 4 or a.width >= 1600]
+
+    def sigar(self, w):
+        return w and w.get_window_type() == Wnck.WindowType.NORMAL and w.get_actions() & Wnck.WindowActions.RESIZE and not w.is_fullscreen()
+
+    def secici_kur(self, a, tikla):
+        """Bölme resimlerinin dizildiği pencere. Her bölme: (kutu, düzen, sıra)."""
+        p = Kucuk(_("Pencere yerleşimi"), odak=tikla is not None)
+        p.bolmeler = []
+        s = Gtk.Box(spacing=8)
+        g, h = 118, max(56, min(76, int(118 * a.height / a.width)))
+        for d in self.duzenler(a):
+            f = Gtk.Fixed(margin=6)
+            f.set_size_request(g, h)
+            for i, (bx, by, bg, bh) in enumerate(d):
+                if tikla:
+                    k = dugme(yazi("", 8), "bolme", lambda d=d, i=i: tikla(d, i), _("{0}. bölme, {1} bölmeli düzen").format(i + 1, len(d)))
+                else:
+                    k = Gtk.Box()
+                    k.get_style_context().add_class("bolme")
+                k.set_size_request(int(bg * g) - 4, int(bh * h) - 4)
+                f.put(k, int(bx * g) + 2, int(by * h) + 2)
+                p.bolmeler.append((k, d, i))
+            s.add(f)
+        p.govde.add(s)
+        if tikla:
+            p.govde.add(yazi(_("Pencereyi nereye koyayım? Seç ya da Esc'e bas."), 9.4, soluk=True, xalign=.5))
+        p.show_all()
+        en, boy = p.olcu()
+        p.yer = (a.x + (a.width - en) // 2, a.y + 10 - min(p.pay, 10) if tikla is None else a.y + (a.height - boy) // 2)
+        if tikla is None:
+            p.govde.set_margin_top(min(p.pay, 10))
+        p.move(*p.yer)
+        GLib.idle_add(lambda: p.move(*p.yer) and False)
+        return p
+
+    def kipirdadi(self, w, *_x):
+        """Etkin pencere sürükleniyor ve fare yukarıdaysa düzenleri göster."""
+        g, self.surukle_ilk = self.surukle_ilk, w.get_geometry()
+        if self.cubuk or self.secici or g[2:] != self.surukle_ilk[2:] or g[:2] == self.surukle_ilk[:2]:
+            return
+        x, y = self.fare()
+        a = self.alan(x, y)
+        if y > a.y + 90 or not self.basili() or not self.sigar(w):
+            return
+        self.cubuk = self.secici_kur(a, None)
+        xid = w.get_xid()
+        ustunde = [None]
+
+        def izle():
+            p = self.cubuk
+            x, y = self.fare()
+            bulunan = None
+            for k, d, i in p.bolmeler:
+                ok, kx, ky = k.get_window().get_origin()
+                r = k.get_allocation()
+                if kx + r.x <= x < kx + r.x + r.width and ky + r.y <= y < ky + r.y + r.height:
+                    bulunan = (k, d, i)
+            if bulunan != ustunde[0]:
+                if ustunde[0]:
+                    sinif(ustunde[0][0], "ustunde", False)
+                if bulunan:
+                    sinif(bulunan[0], "ustunde", True)
+                ustunde[0] = bulunan
+            if self.basili():
+                if y > a.y + 260:
+                    self.cubuk = None
+                    p.destroy()
+                    return False
+                return True
+            self.cubuk = None
+            p.destroy()
+            if bulunan:  # Pencere yöneticisi sürüklemeyi bitirsin
+                GLib.timeout_add(120, lambda: self.yerlestir(xid, a, bulunan[1], bulunan[2]) and False)
+            return False
+        GLib.timeout_add(40, izle)
+
+    def sor(self, *_x):
+        """Win+Z: etkin pencere için düzen seçtir."""
+        if self.secici:
+            self.secici.destroy()
+            self.secici = None
+            return True
+        w = self.e.get_active_window()
+        if not self.sigar(w):
+            return True
+        g, xid = w.get_geometry(), w.get_xid()
+        a = self.alan(g[0] + g[2] // 2, g[1] + g[3] // 2)
+
+        def sec(d, i):
+            self.kapat_secici()
+            self.yerlestir(xid, a, d, i)
+        self.secici = p = self.secici_kur(a, sec)
+        self.odakla(p, self.kapat_secici)
+        p.bolmeler[0][0].grab_focus()
+        return True
+
+    def odakla(self, p, kapat):
+        p.connect("key-press-event", lambda _w, e: e.keyval == Gdk.KEY_Escape and (kapat() or True))
+        p.connect("focus-out-event", lambda *_x: GLib.timeout_add(150, lambda: p.get_visible() and not p.is_active() and kapat() and False) and False)
+        z = GdkX11.x11_get_server_time(p.get_window())
+        p.present_with_time(z)
+        p.get_window().focus(z)
+
+    def kapat_secici(self):
+        p, self.secici = self.secici, None
+        if p:
+            p.destroy()
+
+    def koy(self, w, a, b):
+        """Pencereyi bölmeye oturtur. Kendi gölgesini çizen pencerelerde (Firefox, GNOME) gölge dışarıda kalır."""
+        if w.is_maximized() or w.is_maximized_horizontally() or w.is_maximized_vertically():
+            w.unmaximize()
+        x, y = a.x + round(b[0] * a.width), a.y + round(b[1] * a.height)
+        g, h = a.x + round((b[0] + b[2]) * a.width) - x, a.y + round((b[1] + b[3]) * a.height) - y
+        o = Gdk.Display.get_default().get_monitor(0).get_scale_factor()
+        sol, sag, ust, alt = self.x.oku(w.get_xid(), "_GTK_FRAME_EXTENTS") or (0, 0, 0, 0)
+        m = Wnck.WindowMoveResizeMask
+        w.set_geometry(Wnck.WindowGravity.STATIC, m.X | m.Y | m.WIDTH | m.HEIGHT, x * o - sol, y * o - ust, g * o + sol + sag, h * o + ust + alt)
+
+    def yerlestir(self, xid, a, d, i):
+        w = self.pencere(xid)
+        if not w:
+            return
+        buyuk = w.is_maximized()
+        self.koy(w, a, d[i])
+        if buyuk:  # Büyütülmüş pencere önce eski boyuna döner, sonra taşınır
+            GLib.timeout_add(150, lambda: self.pencere(xid) and self.koy(self.pencere(xid), a, d[i]) and False)
+        w.activate(GdkX11.x11_get_server_time(Gdk.get_default_root_window()))
+        GLib.timeout_add(260, lambda: self.onerilen(a, d, [j for j in range(len(d)) if j != i], {xid}) and False)
+
+    def onerilen(self, a, d, kalan, konan):
+        """Boş kalan bölmede öbür pencereleri göster: seçince oraya oturur."""
+        al = self.e.get_active_workspace()
+        l = [w for w in reversed(self.e.get_windows_stacked()) if w.get_xid() not in konan and self.sigar(w) and not w.is_skip_tasklist() and (not al or w.is_on_workspace(al))]
+        if not kalan or not l:
+            return
+        b = d[kalan[0]]
+        p = self.oneri = Kucuk(_("Yanına ne gelsin?"), odak=True)
+
+        def kapat():
+            if self.oneri is p:
+                self.oneri = None
+            p.destroy()
+
+        def sec(w):
+            kapat()
+            xid = w.get_xid()
+            if w.is_minimized():
+                w.unminimize(GdkX11.x11_get_server_time(Gdk.get_default_root_window()))
+            self.yerlestir_tek(xid, a, b)
+            GLib.timeout_add(260, lambda: self.onerilen(a, d, kalan[1:], konan | {xid}) and False)
+        p.govde.add(yazi(_("Yanına ne gelsin?"), 11, 600, margin=4))
+        gen = b[2] * a.width
+        sutun = max(1, min(3, int((gen - 60) // 210)))
+        iz = Gtk.Grid(column_spacing=4, row_spacing=4)
+        for n, w in enumerate(l[:max(2, sutun * 2)]):
+            self.cek(w.get_xid())
+            k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            k.add(self.resim(w, (176, 110)))
+            s = Gtk.Box(spacing=6)
+            s.add(Gtk.Image.new_from_pixbuf(w.get_mini_icon()))
+            s.add(yazi(w.get_name(), 9.2, 500, max_width_chars=18))
+            k.add(s)
+            iz.attach(dugme(k, "secenek", lambda w=w: sec(w), w.get_name()), n % sutun, n // sutun, 1, 1)
+        p.govde.add(iz)
+        p.show_all()
+        en, boy = p.olcu()
+        yer = (int(a.x + b[0] * a.width + (gen - en) / 2), int(a.y + b[1] * a.height + (b[3] * a.height - boy) / 2))
+        p.move(*yer)
+        GLib.idle_add(lambda: p is self.oneri and p.move(*yer) and False)
+        self.odakla(p, kapat)
+        iz.get_child_at(0, 0).grab_focus()
+
+    def yerlestir_tek(self, xid, a, b):
+        def is_():
+            w = self.pencere(xid)
+            if w:
+                self.koy(w, a, b)
+                w.activate(GdkX11.x11_get_server_time(Gdk.get_default_root_window()))
+            return False
+        is_()
+        GLib.timeout_add(150, is_)
+
+
+def main():
+    signal.signal(signal.SIGUSR1, signal.SIG_IGN)
+    Wnck.set_client_type(Wnck.ClientType.PAGER)
+    with open(PID, "w", encoding="ascii") as f:
+        f.write(f"{os.getpid()}\n")
+    p = Pencereler()
+    GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, p.sor)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,522 @@
+#!/usr/bin/python3
+"""Giriş ekranı (LightDM). Saat, kullanıcı, parola ve kapatma düğmeleri.
+Kimse dışarıda kalmasın diye: daha ekran kurulurken bir terslik olursa aynı anda, sonradan çökerse bir sonraki denemede
+Ubuntu'nun giriş ekranı (lightdm-gtk-greeter) açılır ve yeni Yalın sürümü gelene kadar o kalır."""
+import os
+import sys
+
+ONBELLEK = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "yalin")
+ISARET, SON = os.path.join(ONBELLEK, "giris-basladi"), os.path.join(ONBELLEK, "giris-son")
+YEDEK = "lightdm-gtk-greeter"
+
+
+def oku(yol):
+    try:
+        with open(yol, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def yaz(yol, m):
+    try:
+        os.makedirs(ONBELLEK, exist_ok=True)
+        with open(yol, "w", encoding="utf-8") as f:
+            f.write(m)
+    except OSError:
+        pass
+
+
+def yedek():
+    os.execvp(YEDEK, [YEDEK])
+
+
+DENEME = "--dene" in sys.argv  # Geliştirirken: LightDM olmadan görünüm
+SURUM = oku("/usr/share/dagitim/surum")
+if not DENEME:
+    if SURUM and oku(ISARET) == SURUM:  # Geçen sefer açılışı tamamlanmadı
+        yedek()
+    yaz(ISARET, SURUM)
+
+try:
+    sys.path.insert(0, "/usr/share/dagitim")
+    sys.dont_write_bytecode = True
+    import math
+    import re
+    import signal
+    import subprocess
+    import time
+    from ceviri import DIL, _
+    from panel import Ikon, dugme, sinif, yazi
+
+    import cairo
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("LightDM", "1")
+    from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, LightDM
+    if not Gtk.init_check([])[0]:
+        raise RuntimeError("ekran yok")
+except Exception as h:
+    print("giris:", repr(h), file=sys.stderr)
+    if DENEME:
+        raise
+    yedek()
+
+DUVAR = "/usr/share/backgrounds/dagitim/kapadokya-koyu.jpg"
+CSS = """
+window { background-color: #101a1a; }
+.giris label { color: #ffffff; }
+.giris .soluk { color: rgba(255,255,255,.74); }
+.giris .hata { color: #ffd0c4; }
+.giris entry { background-image: none; background-color: rgba(255,255,255,.16); color: #ffffff; caret-color: #ffffff; border: 1px solid rgba(255,255,255,.24); border-radius: 23px; min-height: 44px; padding: 0 18px; box-shadow: none; font-size: 15px; }
+.giris entry:focus { border-color: rgba(255,255,255,.62); background-color: rgba(255,255,255,.21); }
+.giris entry:disabled { color: rgba(255,255,255,.6); }
+.giris entry image { color: rgba(255,255,255,.82); }
+.giris entry selection { background-color: rgba(255,255,255,.35); }
+.giris button { background-image: none; background-color: transparent; border: 1px solid transparent; box-shadow: none; text-shadow: none; color: #ffffff; padding: 0; min-height: 0; min-width: 0; border-radius: 23px; }
+.giris button.yuvar { background-color: rgba(255,255,255,.14); min-width: 46px; min-height: 46px; }
+.giris button.yuvar:hover, .giris button.yuvar:focus { background-color: rgba(255,255,255,.28); }
+.giris button.yazili { background-color: rgba(255,255,255,.14); min-height: 46px; padding: 0 18px; }
+.giris button.yazili:hover, .giris button.yazili:focus { background-color: rgba(255,255,255,.28); }
+.giris button.gir { background-color: #3d9a89; min-width: 46px; min-height: 46px; }
+.giris button.gir.genis { padding: 0 26px; }
+.giris button.gir:hover, .giris button.gir:focus { background-color: #4cb19e; }
+.giris button.kisi { border-radius: 16px; padding: 10px 16px 10px 10px; }
+.giris button.kisi:hover, .giris button.kisi:focus { background-color: rgba(255,255,255,.14); }
+.giris button.kisi.secili { background-color: rgba(255,255,255,.20); }
+.giris button.emin { background-color: #c5432f; }
+menu { background-color: #1b2a2a; color: #ffffff; border-radius: 10px; padding: 6px; }
+menuitem { padding: 7px 14px; }
+"""
+AYLAR = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
+GUNLER = "Pazartesi Salı Çarşamba Perşembe Cuma Cumartesi Pazar".split()
+
+
+def yuvarlak(yol, ad, b, o):
+    """Yuvarlak profil resmi. Resim yoksa adın baş harfi."""
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, b * o, b * o)
+    c = cairo.Context(s)
+    c.scale(o, o)
+    c.arc(b / 2, b / 2, b / 2, 0, 2 * math.pi)
+    c.clip()
+    p = None
+    try:
+        if yol and os.path.isfile(yol):
+            p = GdkPixbuf.Pixbuf.new_from_file(yol)
+    except GLib.Error:
+        pass
+    if p:
+        k = b / min(p.get_width(), p.get_height())
+        c.translate((b - p.get_width() * k) / 2, (b - p.get_height() * k) / 2)
+        c.scale(k, k)
+        Gdk.cairo_set_source_pixbuf(c, p, 0, 0)
+        c.paint()
+    else:
+        g = cairo.LinearGradient(0, 0, b * .4, b)
+        g.add_color_stop_rgb(0, .25, .72, .62)
+        g.add_color_stop_rgb(1, .07, .35, .38)
+        c.set_source(g)
+        c.paint()
+        c.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        c.set_font_size(b * .42)
+        h = (ad[:1] or "?").replace("i", "İ").upper()
+        e = c.text_extents(h)
+        c.set_source_rgb(1, 1, 1)
+        c.move_to(b / 2 - e.width / 2 - e.x_bearing, b / 2 - e.height / 2 - e.y_bearing)
+        c.show_text(h)
+    s.set_device_scale(o, o)
+    return Gtk.Image.new_from_surface(s)
+
+
+class Zemin(Gtk.Window):
+    """Bir ekranı kaplayan duvar kağıdı."""
+
+    def __init__(self, m):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL, decorated=False, app_paintable=True, title=_("Giriş"))
+        self.g, self.y = m.get_geometry(), None
+        self.move(self.g.x, self.g.y)
+        self.set_size_request(self.g.width, self.g.height)
+        self.resize(self.g.width, self.g.height)
+        self.get_style_context().add_class("giris")
+        self.connect("draw", self.ciz)
+
+    def ciz(self, _w, c):
+        W, H = self.g.width, self.g.height
+        if self.y is None:
+            self.y = self.get_window().create_similar_surface(cairo.CONTENT_COLOR, W, H)
+            b = cairo.Context(self.y)
+            try:
+                p = GdkPixbuf.Pixbuf.new_from_file(DUVAR)
+                o = max(W / p.get_width(), H / p.get_height())
+                p = p.scale_simple(max(W, int(p.get_width() * o)), max(H, int(p.get_height() * o)), GdkPixbuf.InterpType.BILINEAR)
+                Gdk.cairo_set_source_pixbuf(b, p, (W - p.get_width()) // 2, (H - p.get_height()) // 2)
+            except GLib.Error:
+                b.set_source_rgb(.07, .2, .18)
+            b.paint()
+            g = cairo.LinearGradient(0, 0, 0, H)
+            for d, a in ((0, .52), (.45, .34), (1, .66)):
+                g.add_color_stop_rgba(d, .03, .07, .08, a)
+            b.set_source(g)
+            b.paint()
+            g = cairo.RadialGradient(W / 2, H * .44, 0, W / 2, H * .44, H * .52)  # Yazıların arkası sakin olsun
+            g.add_color_stop_rgba(0, .03, .07, .08, .62)
+            g.add_color_stop_rgba(.55, .03, .07, .08, .40)
+            g.add_color_stop_rgba(1, .03, .07, .08, 0)
+            b.set_source(g)
+            b.paint()
+        c.set_source_surface(self.y, 0, 0)
+        c.paint()
+        return False
+
+
+class Giris(Zemin):
+    def __init__(self, m, dm):
+        super().__init__(m)
+        self.dm = dm
+        self.kat = max(1.0, min(2.2, self.g.height / 1000))
+        self.kisi, self.sorulan, self.bekleyen, self.soruldu, self.oturum, self.mesgul = None, False, None, False, None, False
+        self.emin = None
+        self.liste = [] if DENEME or dm.get_hide_users_hint() else list(LightDM.UserList.get_instance().get_users())
+        ust = Gtk.Overlay()
+        self.add(ust)
+        k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, margin_bottom=int(self.g.height * .05))
+        ust.add(Gtk.Box())
+        ust.add_overlay(k)
+        self.saat = yazi("", 58 * self.kat, 300, xalign=.5)
+        self.tarih = yazi("", 14 * self.kat, 500, xalign=.5, margin_bottom=int(44 * self.kat))
+        k.add(self.saat)
+        k.add(self.tarih)
+        self.yuz = Gtk.Box(halign=Gtk.Align.CENTER)
+        k.add(self.yuz)
+        self.ad = yazi("", 16 * self.kat, 600, xalign=.5, margin_top=14, margin_bottom=16)
+        k.add(self.ad)
+        self.soru = yazi("", 10.5, soluk=True, xalign=.5, margin_bottom=8, wrap=True, max_width_chars=44)
+        self.soru.set_no_show_all(True)
+        k.add(self.soru)
+        s = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
+        self.girdi = Gtk.Entry(visibility=False, width_request=270, input_purpose=Gtk.InputPurpose.PASSWORD)
+        self.girdi.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "view-reveal-symbolic")
+        self.girdi.connect("icon-press", lambda *_x: self.girdi.set_visibility(not self.girdi.get_visibility()))
+        self.girdi.connect("activate", self.gir)
+        self.girdi.connect("changed", lambda *_x: self.ipucu.set_visible(not self.girdi.get_text()))
+        o = Gtk.Overlay()
+        o.add(self.girdi)
+        self.ipucu = yazi("", 10.8, soluk=True, margin_start=20, halign=Gtk.Align.START, valign=Gtk.Align.CENTER)
+        o.add_overlay(self.ipucu)
+        o.set_overlay_pass_through(self.ipucu, True)
+        self.girdi_kutu = o
+        s.add(o)
+        self.gir_d = dugme(Ikon("ileri", 20), "gir", self.gir, _("Giriş yap"))
+        s.add(self.gir_d)
+        k.add(s)
+        self.mesaj = yazi(" ", 10.8, 500, xalign=.5, margin_top=14, wrap=True, max_width_chars=50, justify=Gtk.Justification.CENTER)
+        k.add(self.mesaj)
+
+        if len(self.liste) > 1:
+            l = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, halign=Gtk.Align.START, valign=Gtk.Align.END, margin=26)
+            self.kisiler = {}
+            for u in self.liste[:7]:
+                b = Gtk.Box(spacing=12)
+                b.add(yuvarlak(u.get_image(), u.get_display_name(), 38, self.get_scale_factor()))
+                b.add(yazi(u.get_display_name(), 11, 500, max_width_chars=22))
+                d = self.kisiler[u.get_name()] = dugme(b, "kisi", lambda u=u: self.sec(u), u.get_display_name())
+                l.add(d)
+            ust.add_overlay(l)
+        sag = Gtk.Box(spacing=10, halign=Gtk.Align.END, valign=Gtk.Align.END, margin=26)
+        self.klavye = yazi("", 10.5, 600)
+        self.klavye_d = dugme(self.klavye, "yazili", self.klavye_degis, _("Klavye düzeni"))
+        sag.add(self.klavye_d)
+        ot = [] if DENEME else LightDM.get_sessions()
+        if len(ot) > 1:
+            sag.add(dugme(Ikon("ayar", 20), "yuvar", lambda: self.oturum_sec(ot), _("Masaüstü seç")))
+        for ikon, ad, var, is_ in (("gece2", _("Uyku"), LightDM.get_can_suspend, LightDM.suspend), ("yeniden", _("Yeniden başlat"), LightDM.get_can_restart, LightDM.restart), ("guc", _("Kapat"), LightDM.get_can_shutdown, LightDM.shutdown)):
+            if DENEME or var():
+                d = dugme(Ikon(ikon, 20), "yuvar", lambda: None, ad)
+                d.connect("clicked", self.guc, is_, ad, ikon != "gece2")
+                sag.add(d)
+        ust.add_overlay(sag)
+        self.ust = ust
+        self.klavye_oku()
+        self.an()
+        GLib.timeout_add_seconds(1, self.an)
+        Gdk.Keymap.get_for_display(Gdk.Display.get_default()).connect("state-changed", lambda *_x: self.caps())
+        self.connect("key-press-event", self.tus)
+
+    # --- Saat, klavye, güç
+    def an(self):
+        t = time.localtime()
+        self.saat.set_text(time.strftime("%H:%M", t))
+        self.tarih.set_text(f"{t.tm_mday} {AYLAR[t.tm_mon - 1]} {GUNLER[t.tm_wday]}" if DIL == "tr" else time.strftime("%A, %d %B", t))
+        return True
+
+    def klavye_oku(self):
+        try:
+            s = subprocess.run(["setxkbmap", "-query"], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            s = ""
+        m, v = re.search(r"^layout:\s*(\S+)", s, re.M), re.search(r"^variant:\s*(\S+)", s, re.M)
+        l, v = (m[1] if m else "us").split(","), (v[1] if v else "").split(",")
+        self.duzen = [(a, v[i] if i < len(v) else "") for i, a in enumerate(l)]
+        for ek in (("tr", ""), ("us", "")):
+            if ek not in self.duzen:
+                self.duzen.append(ek)
+        self.klavye.set_text(self.duzen_adi(self.duzen[0]))
+
+    @staticmethod
+    def duzen_adi(d):
+        return d[0].upper() + (" F" if d[1] == "f" else " Q" if d[0] == "tr" and not d[1] else "")
+
+    def klavye_degis(self):
+        """Sıradaki düzen yalnız giriş ekranında geçerlidir."""
+        self.duzen = self.duzen[1:] + self.duzen[:1]
+        d = self.duzen[0]
+        try:
+            subprocess.run(["setxkbmap", "-layout", d[0], "-variant", d[1]], timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        self.klavye.set_text(self.duzen_adi(d))
+        self.girdi.grab_focus()
+
+    def caps(self):
+        acik = Gdk.Keymap.get_for_display(Gdk.Display.get_default()).get_caps_lock_state()
+        if acik and not self.mesaj.get_text().strip():
+            self.soyle(_("Büyük harf kilidi açık"))
+        elif not acik and self.mesaj.get_text() == _("Büyük harf kilidi açık"):
+            self.soyle("")
+
+    def guc(self, d, is_, ad, sor):
+        """Kapat ve yeniden başlat ikinci basışta çalışır."""
+        if sor and self.emin is not d:
+            if self.emin:
+                sinif(self.emin, "emin", False)
+            self.emin = d
+            sinif(d, "emin", True)
+            self.soyle(_("{0}: bir daha bas").format(ad))
+
+            def birak():
+                if self.emin is d:
+                    self.emin = None
+                    sinif(d, "emin", False)
+                    self.soyle("")
+                return False
+            GLib.timeout_add_seconds(5, birak)
+            return
+        if not DENEME:
+            try:
+                is_()
+            except GLib.Error as h:
+                self.soyle(h.message, True)
+
+    def oturum_sec(self, l):
+        m = Gtk.Menu()
+        m.attach_to_widget(self, None)
+        simdi = self.oturum_adi()
+        for s in l:
+            i = Gtk.CheckMenuItem(label=s.get_name(), draw_as_radio=True, active=s.get_key() == simdi)
+            i.connect("activate", lambda _w, s=s: setattr(self, "oturum", s.get_key()))
+            m.append(i)
+        m.show_all()
+        m.popup_at_pointer(None)
+
+    def oturum_adi(self):
+        return self.oturum or (self.kisi.get_session() if self.kisi else "") or self.dm.get_default_session_hint()
+
+    # --- Kimlik
+    def soyle(self, m, hata=False):
+        self.mesaj.set_text(m or " ")
+        sinif(self.mesaj, "hata", hata)
+
+    def sec(self, u):
+        """Kullanıcı seçildi. None: adını elle yazacak."""
+        self.kisi, self.bekleyen, self.soruldu, self.oturum = u, None, False, None
+        for c in self.yuz.get_children():
+            c.destroy()
+        ad = u.get_display_name() if u else ""
+        self.yuz.add(yuvarlak(u.get_image() if u else "", ad or "?", int(96 * self.kat), self.get_scale_factor()))
+        self.yuz.show_all()
+        self.ad.set_text(ad or _("Hoş geldin"))
+        for k, d in getattr(self, "kisiler", {}).items():
+            sinif(d, "secili", bool(u) and k == u.get_name())
+        self.soyle("")
+        self.caps()
+        if u:
+            self.parola_hali()
+            self.basla(u.get_name())
+        else:
+            self.sorulan = False
+            self.girdi.set_visibility(True)
+            self.hal(_("Kullanıcı adı"))
+
+    def hal(self, ipucu, soru=""):
+        self.girdi.set_text("")
+        self.girdi.set_sensitive(True)
+        self.girdi_kutu.show()
+        self.ipucu.set_text(ipucu)
+        self.ipucu.show()
+        self.soru.set_text(soru)
+        self.soru.set_visible(bool(soru))
+        self.mesgul = False
+        self.girdi.grab_focus()
+
+    def parola_hali(self):
+        self.girdi.set_visibility(False)
+        self.hal(_("Parola"))
+
+    def basla(self, ad):
+        self.sorulan = False
+        if DENEME:
+            return
+        try:
+            self.dm.authenticate(ad)
+        except GLib.Error as h:
+            self.soyle(h.message, True)
+
+    def gir(self, *_x):
+        if self.mesgul:
+            return
+        if DENEME:
+            self.soyle(_("Parola yanlış, yeniden dene."), True)
+            return self.parola_hali()
+        m = self.girdi.get_text()
+        if self.dm.get_is_authenticated():  # Parolasız kullanıcı
+            return self.ac()
+        if self.kisi is None and not self.dm.get_in_authentication():
+            if m.strip():
+                self.parola_hali()
+                self.ad.set_text(m.strip())
+                self.basla(m.strip())
+            return
+        self.mesgul = True
+        self.girdi.set_sensitive(False)
+        self.soyle(_("Giriliyor…"))
+        if self.sorulan:
+            self.sorulan = False
+            self.dm.respond(m)
+        else:
+            self.bekleyen = m  # Hizmet daha sormadı, sorunca verilir
+
+    def soruldu_(self, _dm, metin, tur):
+        metin = metin.strip()
+        ilk, self.soruldu = not self.soruldu, True
+        if self.bekleyen is not None:
+            m, self.bekleyen = self.bekleyen, None
+            self.dm.respond(m)
+            return
+        self.sorulan = True
+        if ilk and tur == LightDM.PromptType.SECRET:
+            if self.mesgul or not self.girdi.get_text():
+                self.mesgul = False
+                self.girdi.set_sensitive(True)
+                self.girdi.grab_focus()
+        else:  # Süresi dolan parola, ikinci adım gibi ek sorular
+            self.girdi.set_visibility(tur != LightDM.PromptType.SECRET)
+            self.hal(metin.rstrip(": "), metin if len(metin) > 28 else "")
+            self.soyle("")
+
+    def bitti(self, dm):
+        if dm.get_is_authenticated():
+            if self.soruldu:
+                return self.ac()
+            self.girdi_kutu.hide()  # Parolasız: seçilir seçilmez girmesin, düğmeye bassın
+            self.mesgul = False
+            self.soyle(_("Parola gerekmiyor"))
+            self.gir_d.grab_focus()
+            return
+        self.soyle(_("Parola yanlış, yeniden dene.") if self.kisi or self.soruldu else _("Böyle bir kullanıcı yok."), True)
+        self.soruldu = False
+        self.sarsil()
+        if self.kisi:
+            self.parola_hali()
+            self.basla(self.kisi.get_name())
+        else:
+            self.girdi.set_visibility(True)
+            self.hal(_("Kullanıcı adı"))
+
+    def sarsil(self):
+        l = [14, -12, 9, -6, 3, 0]
+
+        def bir():
+            x = l.pop(0)
+            self.girdi_kutu.set_margin_start(max(0, x) * 2)
+            self.girdi_kutu.set_margin_end(max(0, -x) * 2)
+            return bool(l)
+        GLib.timeout_add(45, bir)
+
+    def ac(self):
+        yaz(SON, self.dm.get_authentication_user() or "")
+        self.soyle(_("Giriliyor…"))
+        try:
+            self.dm.start_session_sync(self.oturum_adi())
+        except GLib.Error as h:
+            self.soyle(h.message, True)
+            if self.kisi:
+                self.parola_hali()
+                self.basla(self.kisi.get_name())
+
+    def tus(self, _w, o):
+        if o.keyval == Gdk.KEY_Escape:
+            self.girdi.set_text("")
+            if self.liste or self.kisi:
+                self.girdi.grab_focus()
+            elif not DENEME:
+                self.dm.cancel_authentication()
+                self.sec(None)
+            return True
+        return False
+
+
+def main():
+    s = Gtk.CssProvider()
+    s.load_from_data(CSS.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), s, Gtk.STYLE_PROVIDER_PRIORITY_USER + 10)
+    a = Gtk.Settings.get_default()
+    for k, v in (("gtk-theme-name", "Yalin-orman-koyu"), ("gtk-icon-theme-name", "Yalin"), ("gtk-font-name", "Inter 11"), ("gtk-cursor-theme-name", "Adwaita")):
+        a.set_property(k, v)
+    dm = LightDM.Greeter()
+    e = Gdk.Display.get_default()
+    ana = e.get_primary_monitor() or e.get_monitor(0)
+    if not DENEME:
+        dm.connect_to_daemon_sync()
+    p = Giris(ana, dm)
+    for i in range(e.get_n_monitors()):
+        m = e.get_monitor(i)
+        g = m.get_geometry()
+        if m is not ana and (g.x, g.y) != (p.g.x, p.g.y):  # Yansıtılan ekranda ikinci pencere açma
+            Zemin(m).show_all()
+    Gdk.get_default_root_window().set_cursor(Gdk.Cursor.new_from_name(e, "default"))
+    p.show_all()
+    p.present()
+    w = p.get_window()
+    w.focus(Gdk.CURRENT_TIME)
+    if DENEME:
+        class K:
+            get_image = staticmethod(lambda: "")
+            get_display_name = staticmethod(lambda: "Genç")
+            get_name = staticmethod(lambda: "genc")
+            get_session = staticmethod(lambda: "")
+        p.sec(K)
+    else:
+        dm.connect("show-prompt", p.soruldu_)
+        dm.connect("show-message", lambda _d, m, t: p.soyle(m.strip(), t == LightDM.MessageType.ERROR))
+        dm.connect("authentication-complete", p.bitti)
+        ad = dm.get_select_user_hint() or oku(SON)
+        p.sec(next((u for u in p.liste if u.get_name() == ad), p.liste[0] if p.liste else None))
+
+        def saglam():  # Ekran geldi ve çalışıyor: sonraki açılışta yine bu kullanılsın
+            try:
+                os.unlink(ISARET)
+            except OSError:
+                pass
+            return False
+        GLib.timeout_add(1500, saglam)
+        try:
+            subprocess.Popen(["xset", "s", "600", "600", "dpms", "600", "600", "600"])
+        except OSError:
+            pass
+    GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGTERM, Gtk.main_quit)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

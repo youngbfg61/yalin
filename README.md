@@ -127,6 +127,8 @@ VirtualBox'ta yeni makine: Ubuntu 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 | Tuş | Ne yapar |
 |---|---|
 | Win | Başlat menüsü |
+| Win+I | Ayarlar |
+| Win+Z | Pencere yerleşimleri |
 | Win + Y | Yalın AI'yı aç ve konuş |
 | Win + K | Ekranı kablosuz televizyona yansıt (Miracast) |
 | Win + P | HDMI ile bağlı ekran: aynısını göster ya da genişlet |

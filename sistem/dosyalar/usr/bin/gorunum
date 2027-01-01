@@ -23,7 +23,7 @@ KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
 YAZI = "Inter 10"
 ILK_DUVAR = "kapadokya"  # Kullanıcı seçene kadar gelen duvar kağıdı
-GORUNUM_SURUMU = "3.1"
+GORUNUM_SURUMU = "3.3"
 TARIH = "\u2002%d.%m.%Y\u2002"  # Boşluklar saati panelin kenarından ayırır
 UCBIRIM = (("color-background", "string", "#182225"), ("color-foreground", "string", "#e4eae8"), ("color-cursor", "string", "#7bd0ca"),
            ("color-palette", "string", "#263238;#e0665b;#5fb58a;#d9b25f;#5b9bd1;#b382c9;#4fb3ad;#d5dcda;#54666d;#f08a80;#82d1a9;#efcf85;#86bbe8;#cfa3e0;#7bd0ca;#ffffff"))
@@ -154,7 +154,7 @@ def yeni_gorunum():
         return
     if not onceki:
         yeni_yazi_ve_duvar()
-    else:  # 1.3 ve 1.4'ün ilk halinde duranlar
+    elif not onceki.startswith("3"):  # 1.3 ve 1.4'ün ilk halinde duranlar
         varsayilan_duvar("cinar")
         varsayilan_duvar("sedir")
         varsayilan_duvar("gol")
@@ -193,8 +193,22 @@ def yeni_gorunum():
     if kimlikler() == KLASIK and not onceki.startswith(("2", "3")):  # Panelini kendi düzenlemiş kullanıcının paneline dokunulmaz
         duzen_uygula("tek")
     # 3.1: Hızlı Ayarlar. Ses, pil, yansıtma ve saat düğmelerinin yerini alır. Eski menülü düzeni seçende gelmez
-    if duzen_oku() != "klasik":
+    if duzen_oku() != "klasik" and onceki != "3.1":
         hizli_sec(True)
+    # 3.3: yerleşim seçici (Win+Z), Win+ok ile yanaştırma, çubukta önizleme. Kullanıcının atadığı tuşa dokunulmaz
+    tuslar = kanal_oku("xfce4-keyboard-shortcuts")
+    for bolum, l in (("commands", (("<Super>z", "/usr/lib/dagitim/yerlesim"),)), ("xfwm4", (("<Super>Left", "tile_left_key"), ("<Super>Right", "tile_right_key"), ("<Super>Up", "maximize_window_key"), ("<Super>Down", "hide_window_key")))):
+        yer = "custom" if any(t.startswith(f"/{bolum}/custom/") for t in tuslar) else "default"
+        for tus, ne in l:
+            if f"/{bolum}/{yer}/{tus}" not in tuslar:
+                yaz("xfce4-keyboard-shortcuts", f"/{bolum}/{yer}/{tus}", "string", ne)
+    kilit = kanal_oku("xfce4-screensaver")
+    if kilit.get("/saver/mode", "0") == "0":  # Kilit ekranında siyah yerine saat ve duvar kağıdı
+        yaz("xfce4-screensaver", "/saver/mode", "int", 2)
+        komut("xfconf-query", "-c", "xfce4-screensaver", "-p", "/saver/themes/list", "-n", "-a", "-t", "string", "-s", "screensavers-yalin-kilit")
+    for t, v in kanal_oku("xfce4-panel").items():  # Önizlemenin üstüne yazı balonu binmesin
+        if v == "tasklist" and t.count("/") == 2:
+            yaz("xfce4-panel", f"{t}/show-tooltips", "bool", False)
     os.makedirs(AYAR, exist_ok=True)
     with open(isaret, "w", encoding="utf-8") as f:
         f.write(GORUNUM_SURUMU)

@@ -1,0 +1,106 @@
+#!/usr/bin/python3
+"""Kilit ekranının zemini: kullanıcının duvar kağıdı, saat ve tarih. xfce4-screensaver açar, çizilecek pencereyi
+XSCREENSAVER_WINDOW ile verir. Parola sormak bu programın işi değil: çökse de ekran kilitli kalır."""
+import os
+import signal
+import sys
+import time
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+from ceviri import DIL  # noqa: E402
+
+import cairo  # noqa: E402
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gdk, GdkPixbuf, GdkX11, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+
+AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+AYLAR = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
+GUNLER = "Pazartesi Salı Çarşamba Perşembe Cuma Cumartesi Pazar".split()
+
+
+def duvar():
+    try:
+        with open(os.path.join(AYAR, "dagitim-duvar"), encoding="utf-8") as f:
+            yol = f.read().split("\n")[0]
+        return GdkPixbuf.Pixbuf.new_from_file(yol)
+    except (OSError, GLib.Error):
+        try:
+            return GdkPixbuf.Pixbuf.new_from_file("/usr/share/backgrounds/dagitim/kapadokya-koyu.jpg")
+        except GLib.Error:
+            return None
+
+
+def main():
+    xid = int(os.environ.get("XSCREENSAVER_WINDOW", "0"), 0)
+    w = Gtk.Window(type=Gtk.WindowType.POPUP if xid else Gtk.WindowType.TOPLEVEL, app_paintable=True, title="Kilit")
+    W, H = 1280, 800
+    yuva = GdkX11.X11Window.foreign_new_for_display(Gdk.Display.get_default(), xid) if xid else None
+    if yuva:
+        W, H = yuva.get_width(), yuva.get_height()
+    w.set_default_size(W, H)
+    w.resize(W, H)
+    w.realize()
+    zemin = []
+
+    def hazirla():
+        y = w.get_window().create_similar_surface(cairo.CONTENT_COLOR, W, H)
+        c = cairo.Context(y)
+        p = duvar()
+        if p:
+            o = max(W / p.get_width(), H / p.get_height())
+            p = p.scale_simple(max(W, int(p.get_width() * o)), max(H, int(p.get_height() * o)), GdkPixbuf.InterpType.BILINEAR)
+            Gdk.cairo_set_source_pixbuf(c, p, (W - p.get_width()) // 2, (H - p.get_height()) // 2)
+        else:
+            c.set_source_rgb(.07, .2, .18)
+        c.paint()
+        g = cairo.LinearGradient(0, 0, 0, H)
+        for d, a in ((0, .58), (.5, .36), (1, .58)):
+            g.add_color_stop_rgba(d, .03, .07, .08, a)
+        c.set_source(g)
+        c.paint()
+        g = cairo.RadialGradient(W / 2, H * .2, 0, W / 2, H * .2, H * .42)
+        g.add_color_stop_rgba(0, .03, .07, .08, .46)
+        g.add_color_stop_rgba(1, .03, .07, .08, 0)
+        c.set_source(g)
+        c.paint()
+        zemin.append(y)
+
+    def ciz(_w, c):
+        if not zemin:
+            hazirla()
+        c.set_source_surface(zemin[0], 0, 0)
+        c.paint()
+        t = time.localtime()
+        y = H * .10
+        for m, b, k in ((time.strftime("%H:%M", t), H * .105, Pango.Weight.LIGHT), (f"{t.tm_mday} {AYLAR[t.tm_mon - 1]} {GUNLER[t.tm_wday]}" if DIL == "tr" else time.strftime("%A, %d %B", t), H * .026, Pango.Weight.MEDIUM)):
+            l = PangoCairo.create_layout(c)
+            f = Pango.FontDescription.from_string("Inter")
+            f.set_absolute_size(b * Pango.SCALE)
+            f.set_weight(k)
+            l.set_font_description(f)
+            l.set_text(m, -1)
+            g, h = l.get_pixel_size()
+            c.move_to((W - g) / 2, y)
+            c.set_source_rgb(1, 1, 1)
+            PangoCairo.show_layout(c, l)
+            y += h
+        return True
+    w.connect("draw", ciz)
+    if yuva:
+        w.get_window().reparent(yuva, 0, 0)
+        w.get_window().move_resize(0, 0, W, H)
+    w.show()
+    if yuva:
+        w.get_window().lower()  # Parola kutusu hep üstte
+    GLib.timeout_add_seconds(5, lambda: w.queue_draw() or True)
+    GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGTERM, Gtk.main_quit)
+    w.connect("destroy", Gtk.main_quit)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

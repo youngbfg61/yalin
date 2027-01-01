@@ -84,7 +84,7 @@ scale highlight, progressbar progress, levelbar block.filled {{ background-image
 scale value {{ color: {soluk}; }}
 link, *:link, button.link, button.link label {{ color: {baglanti}; }}
 notebook > header {{ background-color: {karistir(zemin, yazi, .06)}; border-color: {cizgi}; }}
-notebook > header tab:checked {{ box-shadow: inset 0 -3px {v}; }}
+notebook > header tab:checked, notebook > header.top > tabs > tab:checked {{ box-shadow: inset 0 -3px {v}; }}
 stackswitcher button:not(.titlebutton):not(.flat):checked, buttonbox.linked button.radio:not(.titlebutton):not(.flat):checked,
 stackswitcher button:not(.titlebutton):not(.flat):checked:backdrop {{ background-color: {v}; border-color: {v}; color: #ffffff; }}
 /* Seçili kart: dolu blok yerine hafif renk ve çerçeve */
@@ -122,7 +122,9 @@ XfdesktopIconView.view:active {{ background: alpha({v}, .7); }}
 #XfceNotifyWindow button:not(.titlebutton) {{ background-color: alpha(#ffffff, .14); border: none; color: #ffffff; }}
 
 #login_window, #panel_window {{ background-color: alpha({panel}, .94); color: #f2f4f3; border: none; }}
-#login_window {{ border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }}
+#login_window {{ border-radius: 22px; border: 1px solid rgba(255,255,255,.16); box-shadow: 0 8px 30px rgba(0,0,0,.35); }}
+#login_window entry {{ border-radius: 20px; min-height: 40px; padding: 0 14px; }}
+#login_window button:not(.titlebutton):not(.flat), #login_window button:not(.titlebutton):not(.flat):backdrop {{ border-radius: 20px; padding: 8px 18px; }}
 #login_window label, #panel_window label, #panel_window menuitem {{ color: #f2f4f3; }}
 #login_window entry {{ background-color: alpha(#ffffff, .12); color: #ffffff; border-color: alpha(#ffffff, .25); }}
 /* Kilit ekranı: koyu kutudaki düğmeler */

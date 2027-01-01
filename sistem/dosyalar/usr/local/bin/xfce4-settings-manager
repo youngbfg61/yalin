@@ -1,0 +1,4 @@
+#!/bin/sh
+# Xfce'nin ayar penceresi yerine Yalın'ın Ayarlar'ı açılır. Seçenek verilirse (örn. --help) ya da Ayarlar yoksa asıl program çalışır
+[ $# -eq 0 ] && [ -x /usr/bin/ayarlar ] && exec /usr/bin/ayarlar
+exec /usr/bin/xfce4-settings-manager "$@"

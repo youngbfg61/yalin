@@ -231,6 +231,7 @@ if __name__ == "__main__":
     HIZLI = os.path.join(os.path.dirname(DUZEN), "dagitim-hizli")
     COCUK["/usr/lib/dagitim/rihtim"] = [0, 0.0, 0]
     COCUK["/usr/lib/dagitim/hizli-ayarlar"] = [0, 0.0, 0]
+    COCUK["/usr/lib/dagitim/pencereler"] = [0, 0.0, 0]
 
     def topla(*_x):
         try:
@@ -247,7 +248,7 @@ if __name__ == "__main__":
 
     def bak():
         for y, c in COCUK.items():
-            gerek = y.endswith("baslat") or (os.path.exists(HIZLI) if y.endswith("hizli-ayarlar") else rihtim_gerek())
+            gerek = y.endswith(("baslat", "pencereler")) or (os.path.exists(HIZLI) if y.endswith("hizli-ayarlar") else rihtim_gerek())
             if not gerek:
                 c[2] = 0
             if c[0] and not gerek:

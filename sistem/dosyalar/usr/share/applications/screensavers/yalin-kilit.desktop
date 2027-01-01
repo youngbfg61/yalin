@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Clock and wallpaper
+Name[tr]=Saat ve duvar kağıdı
+Exec=/usr/lib/dagitim/kilit-resmi
+TryExec=/usr/lib/dagitim/kilit-resmi
+Categories=Screensaver;
+OnlyShowIn=XFCE;
+Hidden=true

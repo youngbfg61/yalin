@@ -65,6 +65,14 @@ SIMGE = {
     "yalin-disk": ("#9fb4c9", "#46607c", '<rect x="28" y="34" width="72" height="60" rx="11" fill="#fff"/><circle cx="64" cy="60" r="17" fill="#c9d6e3"/><circle cx="64" cy="60" r="6" fill="#4f6a87"/><rect x="38" y="82" width="52" height="5" rx="2.500" fill="#33c28b"/>'),
     "yalin-ara": ("#7ad7ff", "#4a63e6", cz("M78 78l18 18", 11) + '<circle cx="58" cy="58" r="24" fill="none" stroke="#fff" stroke-width="10"/>'),
     "yalin-windows": ("#7fb2ff", "#6a35d6", '<rect x="26" y="34" width="76" height="60" rx="10" fill="#fff"/><path d="M26 50v-6a10 10 0 0 1 10-10h56a10 10 0 0 1 10 10v6z" fill="#c9d4ff"/><circle cx="37" cy="42" r="3" fill="#6a35d6"/><circle cx="47" cy="42" r="3" fill="#6a35d6"/>' + cz("M52 62l-9 9 9 9M76 62l9 9-9 9", 6, "#6a4be0")),
+    "yalin-fare": ("#9be15d", "#1f9a6b", '<rect x="42" y="26" width="44" height="76" rx="22" fill="#fff"/>' + cz("M64 42v14", 7, "#23a070")),
+    "yalin-klavye": ("#8a96ff", "#3b3fae", '<rect x="24" y="40" width="80" height="50" rx="10" fill="#fff"/>' + "".join(f'<rect x="{33 + i * 13}" y="{49 + j * 12}" width="9" height="8" rx="2.500" fill="#5660d2"/>' for i in range(5) for j in range(2)) + '<rect x="46" y="74" width="36" height="8" rx="3" fill="#5660d2"/>'),
+    "yalin-zil": ("#ffb05c", "#e0457b", '<path d="M38 82V60a26 26 0 0 1 52 0v22l7 8H31z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>' + cz("M56 100a9 9 0 0 0 16 0", 7)),
+    "yalin-kilit": ("#6f8cff", "#2b2f9e", cz("M48 58V46a16 16 0 0 1 32 0v12", 8) + '<rect x="36" y="56" width="56" height="42" rx="11" fill="#fff"/>' + cz("M64 72v10", 8, "#3d48bd")),
+    "yalin-erisim": ("#5cc8ff", "#2554d8", '<circle cx="64" cy="36" r="9" fill="#fff"/>' + cz("M36 52c18 6 38 6 56 0M64 56v18M64 74l-13 26M64 74l13 26", 8)),
+    "yalin-kisi": ("#ffa36b", "#c2379c", '<circle cx="64" cy="50" r="17" fill="#fff"/><path d="M30 98c2-20 16-28 34-28s32 8 34 28z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>'),
+    "yalin-uygulama": ("#58e0c0", "#1a6fd0", "".join(f'<circle cx="{x}" cy="{y}" r="11" fill="#fff" fill-opacity="{o}"/>' for x, y, o in ((45, 45, 1), (83, 45, .85), (45, 83, .85), (83, 83, 1)))),
+    "yalin-arac": ("#b7a58f", "#6a5440", cz("M40 88l32-32", 13) + cz("M93 47a18 18 0 1 1-14-14l-9 9 1 12 12 1z", 7)),
 }
 # Uygulamaların istediği simge adı → bizimki
 ADLAR = {
@@ -75,7 +83,12 @@ ADLAR = {
     "yalin-ayarlar": "org.xfce.settings.manager preferences-system preferences-desktop systemsettings",
     "yalin-guncelleme": "system-software-update",
     "yalin-telefon": "phone",
-    "yalin-tasin": "system-users",
+    "yalin-kisi": "system-users",
+    "yalin-zil": "org.xfce.notification",
+    "yalin-kilit": "org.xfce.ScreenSaver",
+    "yalin-fare": "org.xfce.settings.mouse",
+    "yalin-klavye": "org.xfce.settings.keyboard",
+    "yalin-erisim": "org.xfce.settings.accessibility",
     "yalin-guc": "preferences-system-power org.xfce.powermanager xfce4-power-manager-settings",
     "yalin-dil": "preferences-desktop-locale",
     "yalin-hesap": "accessories-calculator galculator org.gnome.Calculator",

@@ -1,5 +1,4 @@
-Yeni Başlat menüsü: ekranı kapatmaz, çubuğun üstünde açılır. Sabitlediklerin, bütün uygulamalar, klasörlerin ve son dosyaların tek yerde. Uygulamaya sağ tıklayıp sabitle.
-Yeni bildirimler: temanın renginde kartlar, hangi uygulamadan geldiği ve tek tıkla düğmeler. Fareyi üstüne getirince kapanmaz.
-Bildirim merkezi uygulama uygulama toplanır. Ayar simgesinden istediğin uygulamayı susturabilirsin.
-Ses ve parlaklık tuşlarının yeni göstergesi.
-Düzeltme: "Yeni sürüm çıktı" gibi bildirimlerin düğmeleri artık görünüyor.
+Tek Ayarlar: Wi-Fi, ekran, ses, görünüm, güç, kullanıcılar, güncelleme ve ötekiler tek pencerede. Üstteki kutuya ne aradığını yaz. Kısayolu Win+I.
+Pencere yerleşimleri: pencereyi yukarı sürükle ya da Win+Z'ye bas, bölmeyi seç. Kalan bölme için öbür pencereleri önerir.
+Görev çubuğunda önizleme: düğmenin üstünde durunca pencerenin küçük resmi açılır, oradan geçebilir ya da kapatabilirsin.
+Yeni giriş ve kilit ekranı: saat, resmin ve klavye düzeni. Resmini Ayarlar > Kullanıcılar'dan seç.

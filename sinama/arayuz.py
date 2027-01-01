@@ -105,7 +105,7 @@ def hepsi():
         "pkexec": f'printf "{apt}\\n"; sleep 0.3; exit ${{SAHTE_KOD:-0}}',
         **{x: "exit 0" for x in ("xfce4-session-logout", "xfce4-keyboard-settings", "menulibre", "yalin-kur",
                                 "timeshift-launcher", "timeshift-gtk", "wineboot", "nmcli", "yazilim-merkezi", "nm-connection-editor", "system-config-printer",
-                                "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver", "systemctl", "xdotool", "gorunum", "xfce4-settings-manager", "udisksctl", "systemd-run", "firefox", "firefox-esr", "xdg-open", "akici", "pactl", "parec")},
+                                "thunar", "xfdesktop", "xfce4-panel", "timedatectl", "flatpak", "wine", "winetricks", "wineserver", "systemctl", "xdotool", "xflock4", "blueman-manager", "gufw", "timeshift", "baobab", "gnome-disks", "gorunum", "xfce4-settings-manager", "udisksctl", "systemd-run", "firefox", "firefox-esr", "xdg-open", "akici", "pactl", "parec")},
     }.items():
         with open(f"{t}/{ad}", "w", encoding="utf-8") as f:
             f.write(f"#!/bin/sh\necho \"$(basename \"$0\") $*\" >> {t}/cagrilar\n{govde}\n")
@@ -140,7 +140,7 @@ def hepsi():
     with open(exe, "wb") as f:
         f.write(b"MZ" + b"\0" * 200)
     B, L = "/usr/bin/", "/usr/lib/dagitim/"
-    isler = [(B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
+    isler = [*((B + "ayarlar", x) for x in ("ag", "ses", "bildirim", "kullanici", "kilit", "uygulama", "hakkinda", "gorunum")), (B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
              (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "exe-ac", exe, "+wine"), (B + "exe-ac", "+wine"), (B + "baslarken",),
              (B + "hakkinda",), (B + "donanim-kontrol",), (B + "yalin-ai",), (B + "yalin-ai", "--sor", "karanlık moda geç"), (B + "windowstan-tasin",), (B + "telefon-bagla",), (B + "yalin-gelistirici",), (B + "yalin-ai", "--sor", "sohbeti kur"), (B + "yazilim-merkezi", "--kurulu"), (B + "yazilim-merkezi",), (B + "yazilim-merkezi", "--uygulama=org.gimp.GIMP"), (B + "yazilim-merkezi", "--ara=timeshift")]
     def bir(dil, kod, i):

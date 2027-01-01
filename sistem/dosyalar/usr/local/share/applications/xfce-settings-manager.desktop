@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Name[tr]=Ayarlar
+Comment=All settings in one window
+Comment[tr]=Bütün ayarlar tek pencerede
+Exec=ayarlar
+Icon=org.xfce.settings.manager
+Keywords=settings;control;panel;ayar;denetim;seçenek;wifi;ses;ekran;
+Categories=Settings;
+StartupNotify=true
