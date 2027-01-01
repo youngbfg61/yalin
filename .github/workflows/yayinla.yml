@@ -1,6 +1,7 @@
 name: Yayınla
 # Elle çalıştırılır: web sitesi + güncelleme deposu. ayarlar.conf'taki sürüm ilk kez yayınlanıyorsa
-# Releases sayfasına notlarıyla eklenir. ISO gerekmez: kurulu sistemler Güncelleme Yöneticisi'nden alır.
+# Releases sayfasına notlarıyla eklenir. Hep main dalından çalışır (Pages yalnız main'e izin verir):
+# yeni sürüm ubuntu-26.04 dalından, Debian tabanlı 2.x'in deposu main dalından hazırlanır. ISO gerekmez: kurulu sistemler Güncelleme Yöneticisi'nden alır.
 on:
   workflow_dispatch:
     inputs:
@@ -26,27 +27,35 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
+        with: { ref: ubuntu-26.04 }
+      # Debian tabanlı 2.x kullanıcılarının deposu da her yayında yeniden konur: Pages her seferinde siteyi baştan yazar
+      - uses: actions/checkout@v5
+        with: { ref: main, path: debian2x }
       - name: Güncelleme deposunu hazırla ve sına
         env:
           ANAHTAR: ${{ secrets.DEPO_ANAHTARI }}
         run: |
           . ./ayarlar.conf
           cp -r site cikis
-          mkdir cikis/depo
+          mkdir cikis/ubuntu
           [ -n "$ANAHTAR" ] || { echo "::error::DEPO_ANAHTARI yok. Settings > Secrets and variables > Actions altında ekle."; exit 1; }
           sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin apt-utils grub-common fonts-dejavu-core >/dev/null
           printf '%s\n' "$ANAHTAR" | gpg --batch --import
-          bash sistem/paket-yap.sh cikis/depo
-          bash sistem/ses-paketi.sh cikis/depo
-          bash sistem/sohbet-paketi.sh cikis/depo
-          bash sistem/depo-yap.sh cikis/depo
-          gpgv --keyring "$PWD/sistem/anahtar/depo.gpg" cikis/depo/InRelease
-          docker run --rm -v "$PWD:/is:ro" -w /is debian:trixie bash sinama/depo-sina.sh cikis/depo sistem/anahtar/depo.gpg "$KOD-temel" "$SURUM"
+          bash sistem/paket-yap.sh cikis/ubuntu
+          bash sistem/ses-paketi.sh cikis/ubuntu
+          bash sistem/sohbet-paketi.sh cikis/ubuntu
+          bash sistem/depo-yap.sh cikis/ubuntu
+          (cd debian2x && . ./ayarlar.conf && [ "$TEMEL" = trixie ] && mkdir -p ../cikis/depo && bash sistem/paket-yap.sh ../cikis/depo && bash sistem/ses-paketi.sh ../cikis/depo && bash sistem/sohbet-paketi.sh ../cikis/depo && bash sistem/depo-yap.sh ../cikis/depo)
+          # İki depo birbirine karışmamış mı? Karışırsa 2.x kurulu bilgisayarlar bozulur
+          if grep -A3 "^Package: $KOD-temel$" cikis/depo/Packages | grep -q "^Version: 3"; then echo "::error::Ubuntu paketi Debian deposuna girmiş"; exit 1; fi
+          rm -rf debian2x
+          gpgv --keyring "$PWD/sistem/anahtar/depo.gpg" cikis/ubuntu/InRelease
+          docker run --rm -v "$PWD:/is:ro" -w /is ubuntu:26.04 bash sinama/depo-sina.sh cikis/ubuntu sistem/anahtar/depo.gpg "$KOD-temel" "$SURUM"
       - name: ISO'yu al
         if: inputs.iso
         run: |
           . ./ayarlar.conf
-          id=$(gh run list -w iso.yml -b main -s success -L 1 --json databaseId -q '.[0].databaseId')
+          id=$(gh run list -w iso.yml -b ubuntu-26.04 -s success -L 1 --json databaseId -q '.[0].databaseId')
           sudo mkdir -p /mnt/iso; sudo chown "$USER" /mnt/iso
           [ -z "$id" ] || gh run download "$id" -n iso -D /mnt/iso || true
           # Kutu yanlışlıkla işaretlendiyse yayın durmasın: bu sürümün ISO'su yoksa ISO'suz devam
@@ -81,8 +90,10 @@ jobs:
           . ./ayarlar.conf
           if gh release view "v$SURUM" >/dev/null 2>&1; then echo "v$SURUM zaten duyurulmuş"; exit 0; fi
           { cat sistem/dosyalar/usr/share/dagitim/yenilikler.txt | sed 's/^/- /'
-            printf '\n**Yalın kuruluysa** ISO indirmene gerek yok: Güncelleme Yöneticisi > Denetle > Güncellemeleri kur.\n'
+            printf '\n**Yalın 3.x kuruluysa** ISO indirmene gerek yok: Güncelleme Yöneticisi > Denetle > Güncellemeleri kur. **2.x sistemler** güncellemeyle geçemez, yeni ISO ile kurulum gerekir.\n'
             [ -d /mnt/iso ] || printf '\n**İlk kez kuracaksan** [%s ISO](https://github.com/%s/releases/tag/%s) dosyasını kur, Güncelleme Yöneticisi %s sürümüne yükseltir.\n' "$ISO_ETIKETI" "$GITHUB_REPOSITORY" "$ISO_ETIKETI" "$SURUM"
           } > /tmp/notlar.md
-          e=(cikis/depo/"$KOD-temel_${SURUM}_all.deb"); [ -d /mnt/iso ] && e=(/mnt/iso/*)
-          gh release create "v$SURUM" "${e[@]}" --target "$GITHUB_SHA" --latest --title "$AD $SURUM $SURUM_ADI" --notes-file /tmp/notlar.md
+          e=(cikis/ubuntu/"$KOD-temel_${SURUM}_all.deb"); [ -d /mnt/iso ] && e=(/mnt/iso/*)
+          # Etiket önceden konduysa onu kullan: GitHub, iş akışı dosyaları farklı bir daldan etiket açtırmayabilir
+          h=(--target "$(git rev-parse HEAD)"); git ls-remote --exit-code --tags origin "v$SURUM" >/dev/null && h=(--verify-tag)
+          gh release create "v$SURUM" "${e[@]}" "${h[@]}" --latest --title "$AD $SURUM $SURUM_ADI" --notes-file /tmp/notlar.md

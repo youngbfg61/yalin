@@ -1,5 +1,7 @@
 # Yalın
 
+> **Yalın 3.0 Meşe, Ubuntu 26.04 LTS üzerine kurulu.** Kodu [`ubuntu-26.04` dalında](https://github.com/youngbfg61/yalin/tree/ubuntu-26.04). Bu dal Debian 13 tabanlı 2.x sürümüdür ve kurulu 2.x sistemler için korunur.
+
 Debian 13 üzerine kurulu, sade masaüstü dağıtımı. JeOS mantığı: önerilen ek paketler kurulmaz, listede ne varsa o ve bağımlılıkları gelir.
 
 ## İndir
