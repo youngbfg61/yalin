@@ -732,13 +732,13 @@ def windows(taban):
     time.sleep(25)
     m.calistir("xdotool search --onlyvisible --name '^Deneme$' windowactivate --sync key Return; sleep 3", "genc")
     L64, L32 = "/usr/lib/x86_64-linux-gnu/wine/wine", "/usr/lib/i386-linux-gnu/wine/wine"
-    son = "; for i in $(seq 70); do xdotool search --onlyvisible --name '^Deneme$' >/dev/null && { echo ACILDI $i; break; }; sleep 1; done; grep -v fixme /tmp/v.log | tail -n 8; ps -eo pid,etimes,args | grep -iE 'wine|\\.exe' | grep -v grep | cut -c1-110 | head -12; xdotool search --onlyvisible --name '^Deneme$' windowactivate --sync key Return; sleep 2"
+    son = " for i in $(seq 70); do xdotool search --onlyvisible --name '^Deneme$' >/dev/null && { echo ACILDI $i; break; }; sleep 1; done; grep -v fixme /tmp/v.log | tail -n 8; ps -eo pid,etimes,args | grep -iE 'wine|\\.exe' | grep -v grep | cut -c1-110 | head -12; xdotool search --onlyvisible --name '^Deneme$' windowactivate --sync key Return; sleep 2"
     m.calistir("sysctl vm.mmap_min_addr kernel.apparmor_restrict_unprivileged_userns; zgrep -E 'IA32|MODIFY_LDT|X86_16BIT' /boot/config-$(uname -r); cat /usr/bin/wine-stable; dpkg -l | grep -i wine | awk '{print $2,$3}'")
     for ad, k in (("hemen ardindan ayni onek", "wine ~/deneme32.exe"), ("sunucu bitince ayni onek", "sleep 20; wine ~/deneme32.exe"), ("taze onek dogrudan 32", "WINEPREFIX=~/p1 wine ~/deneme32.exe"),
                   ("wine32 kendi oneki", "wine32 ~/deneme32.exe"), ("i386 yukleyici ayni onek", f"WINELOADER={L32} {L32} ~/deneme32.exe"), ("WINELOADER=L64", f"WINELOADER={L64} {L64} ~/deneme32.exe"),
                   ("64 tekrar", "wine ~/deneme64.exe"), ("wineboot sonra", "WINEPREFIX=~/p2 wineboot -i; WINEPREFIX=~/p2 wine ~/deneme32.exe")):
         r = m.calistir(f"({k}) >/tmp/v.log 2>&1 &" + son, "genc", 140)
-        print("##", ad, "ACILDI" in r[1], flush=True)
+        print("##", ad, "\nACILDI" in "\n" + r[1], flush=True)
         m.resim("v-" + ad.split()[0] + k[-6:-4])
     m.kapat()
 
