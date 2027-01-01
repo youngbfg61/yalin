@@ -55,7 +55,7 @@ jobs:
         if: inputs.iso
         run: |
           . ./ayarlar.conf
-          id=$(gh run list -w iso.yml -b ubuntu-26.04 -s success -L 1 --json databaseId -q '.[0].databaseId')
+          id=$(python3 sinama/iso-sec.py)
           sudo mkdir -p /mnt/iso; sudo chown "$USER" /mnt/iso
           [ -z "$id" ] || gh run download "$id" -n iso -D /mnt/iso || true
           # Kutu yanlışlıkla işaretlendiyse yayın durmasın: bu sürümün ISO'su yoksa ISO'suz devam
