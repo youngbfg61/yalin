@@ -978,6 +978,8 @@ class Hizli(Gtk.Window):
             self.ugras = ""
             self.mesaj = s if s else "" if s == "" else _("Bağlanamadı. Biraz sonra yeniden dene.")
             self.parola_ag = a["ad"] if s and parola else None
+            if s != "" and not self.acik:  # Panel bu arada kapandı
+                ac("notify-send", "-a", _("Hızlı Ayarlar"), "-i", "network-wireless", a["ad"], self.mesaj)
             if self.sayfa == "ag":
                 self.liste_doldur()
             self.tazele("ag")

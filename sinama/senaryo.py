@@ -696,6 +696,7 @@ printf 'interface=wlan1\\ndriver=nl80211\\nssid=YalinDeneme\\nhw_mode=g\\nchanne
 ip netns exec modem ip addr add 192.168.77.1/24 dev wlan1; systemd-run --unit=modem ip netns exec modem hostapd /tmp/h.conf
 sleep 3; systemd-run --unit=dhcp ip netns exec modem dnsmasq -k -p0 --interface=wlan1 --dhcp-range=192.168.77.10,192.168.77.50,1h; sleep 12; nmcli dev wifi rescan; sleep 6; nmcli dev wifi list""", sure=120)
     m.calistir("notify-send -a 'Yazılım Merkezi' -i system-software-install 'GIMP kuruldu' 'Açmaya hazır'; sleep 7", "genc")
+    m.calistir("cat ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml | grep -A14 plugin-7", "genc")
     m.resim("h5-cubuk", True)
     gor = "xdotool search --onlyvisible --class yalin-hizli"
     m.tikla(1200, 778)
@@ -740,7 +741,8 @@ sleep 3; systemd-run --unit=dhcp ip netns exec modem dnsmasq -k -p0 --interface=
     m.resim("h12-geri-donus")
     kontrol("Panel açılamazsa eski simgeler geri geliyor", "40" not in kim and "10" in kim)
     m.calistir("gorunum --hizli ac; sleep 6", "genc")
-    m.resim("h13-yeniden")
+    m.resim("h13-yeniden", True)
+    kontrol("Yeniden açılınca çalışıyor", not m.calistir("kill -0 $(cat /run/user/1000/yalin-cubuk/pid) && grep -q cubuk.png /run/user/1000/yalin-cubuk/durum")[0])
     kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
     m.calistir("free -m; for p in $(pgrep -u genc -f dagitim/hazir); do echo $(cat /proc/$p/comm) $(awk '/^Pss:/{print $2}' /proc/$p/smaps_rollup); done")
     m.kapat()

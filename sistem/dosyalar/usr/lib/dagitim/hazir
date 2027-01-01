@@ -248,6 +248,8 @@ if __name__ == "__main__":
     def bak():
         for y, c in COCUK.items():
             gerek = y.endswith("baslat") or (os.path.exists(HIZLI) if y.endswith("hizli-ayarlar") else rihtim_gerek())
+            if not gerek:
+                c[2] = 0
             if c[0] and not gerek:
                 os.kill(c[0], signal.SIGTERM)
             elif not c[0] and gerek and c[2] < 4:  # Çöktüyse yeniden aç, üst üste çöküyorsa bırak

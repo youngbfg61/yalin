@@ -13,7 +13,7 @@ DUVAR = "/usr/share/backgrounds/dagitim"
 sys.path.insert(0, VERI)
 sys.dont_write_bytecode = True
 import hizli  # noqa: E402
-if not {"--duzen", "--hizli", "--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
+if not {"--duzen", "--hizli", "--tuslar", "--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
     hizli.dene()
 from renkler import AILELER, EK_DUVAR  # noqa: E402
 from ceviri import _  # noqa: E402
@@ -272,26 +272,37 @@ def hizli_sec(acik, yenile=True):
         os.unlink(HIZLI)
     if yeni != eski:
         komut("xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids", "-n", "-a", *(x for i in yeni for x in ("-t", "int", "-s", str(i))))
-    # Ağ simgesi panelde tekrar durmasın; parola soran arka plan hizmeti çalışmayı sürdürür
-    komut("gsettings", "set", "org.gnome.nm-applet", "show-applet", "false" if acik else "true")
-    if acik:
-        komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-7/hidden-items", "-n", "-a", "-t", "string", "-s", "blueman", "-t", "string", "-s", "blueman-applet")
-    else:
-        komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-7/hidden-items", "-r")
-    # Ses tuşlarını ses eklentisi dinliyordu, o gidince kısayollar devralır. Kullanıcının kendi atadığına dokunulmaz
-    tuslar = kanal_oku("xfce4-keyboard-shortcuts")
-    yer = "custom" if any(t.startswith("/commands/custom/") for t in tuslar) else "default"
-    for tus, ne in (*((a, f"/usr/lib/dagitim/hizli-ayarlar-cubuk ses {b}") for a, b in SES_TUSLARI), ("<Super>a", "/usr/lib/dagitim/hizli-ayarlar-cubuk ac")):
-        oz = f"/commands/{yer}/{tus}"
-        if acik and oz not in tuslar:
-            yaz("xfce4-keyboard-shortcuts", oz, "string", ne)
-        elif not acik and tuslar.get(oz) == ne:
-            komut("xfconf-query", "-c", "xfce4-keyboard-shortcuts", "-p", oz, "-r")
-            KANALLAR.pop("xfce4-keyboard-shortcuts", None)
+    # Ağ ve Bluetooth simgesi panelde tekrar durmasın: tepsinin okuna alınır, parola soran arka plan hizmeti çalışmayı sürdürür
+    for oz, adlar in (("hidden-items", ("nm-applet", "blueman", "blueman-applet")), ("hidden-legacy-items", ("networkmanager applet", "nm-applet", "blueman-applet", "blueman-tray"))):
+        if acik:
+            komut("xfconf-query", "-c", "xfce4-panel", "-p", f"/plugins/plugin-7/{oz}", "-n", "-a", *(x for a in adlar for x in ("-t", "string", "-s", a)))
+        else:
+            komut("xfconf-query", "-c", "xfce4-panel", "-p", f"/plugins/plugin-7/{oz}", "-r")
+    for a in ("connected", "disconnected"):  # Bağlantı durumu panelde yazıyor, her seferinde bildirim birikmesin
+        komut("gsettings", "set", "org.gnome.nm-applet", f"disable-{a}-notifications", "true" if acik else "false")
+    if not acik:
+        tuslari_sec(False)
     yaz("xfce4-notifyd", "/notification-log", "bool", acik)
     yaz("xfce4-notifyd", "/log-level", "string", "always" if acik else "not-fully-shown")  # Gelen bildirimler listede kalsın
     if yenile:
         subprocess.Popen(["xfce4-panel", "-r"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if acik:  # Eski ses eklentisi tuşları bırakmadan kısayol tutmaz: panel yenilendikten sonra ata
+        subprocess.Popen(["sh", "-c", "sleep 5; exec gorunum --tuslar"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def tuslari_sec(acik):
+    """Ses tuşlarını ses eklentisi dinliyordu, o gidince kısayollar devralır. Kullanıcının kendi atadığına dokunulmaz."""
+    tuslar = dict(kanal_oku("xfce4-keyboard-shortcuts"))
+    yer = "custom" if any(t.startswith("/commands/custom/") for t in tuslar) else "default"
+    for tus, ne in (*((a, f"/usr/lib/dagitim/hizli-ayarlar-cubuk ses {b}") for a, b in SES_TUSLARI), ("<Super>a", "/usr/lib/dagitim/hizli-ayarlar-cubuk ac")):
+        oz = f"/commands/{yer}/{tus}"
+        if tuslar.get(oz, ne) != ne:
+            continue
+        if oz in tuslar:
+            komut("xfconf-query", "-c", "xfce4-keyboard-shortcuts", "-p", oz, "-r")
+            KANALLAR.pop("xfce4-keyboard-shortcuts", None)
+        if acik:
+            yaz("xfce4-keyboard-shortcuts", oz, "string", ne)
 
 
 def tarayici_simgesi():
@@ -859,6 +870,9 @@ if __name__ == "__main__":
         duzen_uygula(sys.argv[sys.argv.index("--duzen") + 1])
     elif "--hizli" in sys.argv:  # ac ya da kapat
         hizli_sec(sys.argv[-1] == "ac")
+    elif "--tuslar" in sys.argv:
+        if os.path.exists(HIZLI):
+            tuslari_sec(True)
     elif "--oturum" in sys.argv:
         # Girişte çalışır: yeni takılan ekranlara da duvar kağıdını verir
         yeni_gorunum()

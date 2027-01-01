@@ -14,7 +14,8 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 
 ## İçindekiler
 
-- **Masaüstü:** Xfce üzerinde Windows tarzı alt çubuk ve kendi Başlat ekranı (istersen rıhtım ya da klasik menü), kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), 20 özgün duvar kağıdı
+- **Masaüstü:** Xfce üzerinde Windows tarzı alt çubuk ve kendi Başlat ekranı (istersen rıhtım ya da klasik menü), kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), Kapadokya dahil 22 özgün duvar kağıdı
+- **Hızlı Ayarlar:** ağ, Bluetooth, ses, parlaklık, güç modu, koyu mod, gece ışığı, bildirimler ve takvim tek panelde (Win+A). Görünüm > İnce ayar'dan kapatılabilir, açılamazsa eski simgeler kendiliğinden döner
 - **Uygulamalar:** Yalın Tarayıcı (Firefox motoru, dikey sekmeler, kendi yeni sekme sayfası), LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Ubuntu ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz
 - **Yalın AI:** Türkçe yaz ya da Win+Y'ye basıp söyle. Uygulama açar, ayar değiştirir, ses, internet ve yavaşlık sorununa bakar, hatırlatır, nasıl yapılacağını anlatır. Komutları kurallarla tanır. İstersen “sohbeti kur” dersin: 3 GB'lık Gemma 4 E2B modeli iner ve soru yanıtlar, metin yazar. Model bilgisayarın içinde llama.cpp ile çalışır, yazdıkların dışarı çıkmaz, 4-5 GB bellek kullanır, yanlış söyleyebilir. “Çalışma modu deyince Writer'ı aç” gibi yeni komutlar öğrenir, öğrendikleri `~/.local/share/yalin-ai/hafiza.json` dosyasında kalır. Yol tarifi ve web araması tarayıcıda açılır
