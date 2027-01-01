@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Yazılım Merkezi: Ubuntu ve Flathub uygulamaları tek yerde. Ara, kur, aç, kaldır, güncelle.
+"""Yazılım Merkezi: Ubuntu, Flathub ve (istenirse) Snap uygulamaları tek yerde. Ara, kur, aç, kaldır, güncelle.
 Kullanım: yazilim-merkezi [--uygulama KİMLİK | --ara METİN | --guncellemeler | --kurulu | DOSYA.flatpakref | appstream://KİMLİK]"""
 import colorsys
 import hashlib
@@ -21,6 +21,7 @@ sys.dont_write_bytecode = True
 import hizli  # noqa: E402
 hizli.dene()
 import katalog  # noqa: E402
+import snaplar  # noqa: E402
 from ceviri import _  # noqa: E402
 
 import cairo  # noqa: E402
@@ -71,6 +72,25 @@ def hazir(k):
     a, ad, oz = HAZIR[k]
     return {"kimlik": k, "ad": ad, "ozet": oz, "kategori": ",", "aciklama": oz, "gelistirici": "", "lisans": "", "site": "", "dogrulanmis": 0, "resimler": "[]", "simge": "",
             "deb": "", "flat": f"app/{a}/x86_64/stable", "flat_surum": "", "tarih": 0, "sad": katalog.sade(ad), "ara": "", "simge_url": ""}
+
+
+def snap_adi(u):
+    return u["snap"] if "snap" in u.keys() else ""
+
+
+def snap_kaydi(s):
+    """snapd'nin verdiği bilgi, listedeki uygulamalarla aynı alanlarla."""
+    ad, y = s.get("title") or s["name"], s.get("publisher") or {}
+    m = s.get("media") or []
+    return {"kimlik": "snap:" + s["name"], "ad": ad, "ozet": s.get("summary", ""), "kategori": ",", "aciklama": s.get("description", ""), "gelistirici": y.get("display-name", ""),
+            "lisans": s.get("license") or "", "site": s.get("website") or "", "dogrulanmis": int(y.get("validation") in ("verified", "starred")),
+            "resimler": json.dumps([x["url"] for x in m if x.get("type") == "screenshot"][:6]), "simge": "", "deb": "", "flat": "", "flat_surum": "", "tarih": 0, "sad": katalog.sade(ad), "ara": "",
+            "simge_url": next((x["url"] for x in m if x.get("type") == "icon"), ""), "snap": s["name"], "snap_surum": s.get("version", ""), "snap_boy": s.get("download-size", 0),
+            "snap_serbest": s.get("confinement") == "classic"}
+
+
+def kurulu_hepsi(flat):
+    return deb_kurulular(), flat.kurulular(), snaplar.kurulular()
 
 
 ONCELIK = {k: i for i, k in enumerate(x for _b, l in VITRIN for x in l)}
@@ -411,7 +431,7 @@ class Merkez(Gtk.ApplicationWindow):
         sag.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), sag, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.kat, self.flat = Katalog(), Flat()
-        self.debler, self.flatler, self.simgeler = {}, {}, {}
+        self.debler, self.flatler, self.snapler, self.simgeler, self.arama_no = {}, {}, {}, {}, 0
         self.indirici, self.ones = ThreadPoolExecutor(6), 0
         self.bilgi_al = Sonuncu()
         self.kuyruk, self.bekleyen, self.suren, self.iptal = queue.Queue(), {}, None, None
@@ -523,7 +543,7 @@ class Merkez(Gtk.ApplicationWindow):
         self.kesfet_doldur()
         self.git("kesfet")
         self.listeyi_tazele()
-        arkada(lambda: (deb_kurulular(), self.flat.kurulular()), self.kurulu_geldi)
+        arkada(lambda: kurulu_hepsi(self.flat), self.kurulu_geldi)
         GLib.timeout_add_seconds(4, self.dosyaya_bak)
 
     def uret(self):
@@ -592,7 +612,7 @@ class Merkez(Gtk.ApplicationWindow):
 
     def kurulu_geldi(self, s, _hata):
         if s:
-            self.debler, self.flatler = s
+            self.debler, self.flatler, self.snapler = s
         self.flat.boylar, self.flat.sorgu = {}, None  # Kurulu ortamlar değişmiş olabilir, inecek boyut yeniden hesaplansın
         ad = self.yigin.get_visible_child_name()
         if ad == "kurulu":
@@ -625,6 +645,11 @@ class Merkez(Gtk.ApplicationWindow):
             self.git(tur)
         elif tur == "ref":
             self.ref_sor(deger)
+        elif tur == "snap":
+            if not snaplar.acik():
+                self.snap_ac_sor(lambda: self.istek("snap", deger))
+                return
+            arkada(lambda: snaplar.bul(deger), lambda s, _h: self.ayrinti(snap_kaydi(s)) if s else self.arama.set_text(deger))
 
     # --- Gezinme
     def git(self, ad):
@@ -648,7 +673,7 @@ class Merkez(Gtk.ApplicationWindow):
         say = lambda s: self.kat.sor(s) if self.kat.b else []
         for m, o, kl, so in ((_("Yazılım Merkezi"), 1.6, True, False), ("__AD__ __SURUM__ __SURUM_ADI__", 1.0, False, True), (_("Yapan: {0}").format("__YAPAN__"), 1.2, True, False),
                              (_("{0} uygulama hazır").format(len(say("1"))), 1.0, False, True),
-                             (_("Uygulamalar Ubuntu ve Flathub depolarından gelir. Her uygulamanın hakkı kendi geliştiricisinindir."), .95, False, True)):
+                             (_("Uygulamalar Ubuntu, Flathub ve açtıysan Snap mağazasından gelir. Her uygulamanın hakkı kendi geliştiricisinindir."), .95, False, True)):
             e = yazi(m, o, kl, so, justify=Gtk.Justification.CENTER, max_width_chars=44, wrap=True)
             e.set_xalign(.5)
             k.add(e)
@@ -862,7 +887,50 @@ class Merkez(Gtk.ApplicationWindow):
             if l:
                 k.add(yazi(ad, 1.25, True, margin_top=8))
                 self.parca(k, lambda l=l: self.izgara(l))
+        k.add(yazi(_("Sistem"), 1.25, True, margin_top=8))
+        if snaplar.acik():
+            d = Gtk.Label(label="✓ " + _("Açık"))
+            m = _("Snap mağazası aramalarda ayrı bir bölümde çıkar.")
+        else:
+            d = Gtk.Button(label=_("Aç"))
+            d.get_accessible().set_name(_("Snap desteğini aç"))
+            d.connect("clicked", lambda *_x: self.snap_ac_sor())
+            m = _("Kapalı. Açınca Snap mağazasındaki uygulamaları da arayıp kurabilirsin.")
+        k.add(self.satir(_("Snap paketleri"), m, Gtk.Image.new_from_icon_name("package-x-generic", Gtk.IconSize.DND), d))
+        d = Gtk.Button(label=_("Aç"))
+        d.get_accessible().set_name(_("Ekran kartı ve sürücüler"))
+        d.connect("clicked", lambda *_x: subprocess.Popen(["guc-ekran"], start_new_session=True))
+        k.add(self.satir(_("Ekran kartı ve sürücüler"), _("NVIDIA sürücüsü, Thunderbolt ve USB4 harici ekran kartı."), Gtk.Image.new_from_icon_name("video-display", Gtk.IconSize.DND), d))
         k.show_all()
+
+    # --- Snap
+    def snap_ac_sor(self, sonra=None):
+        def evet():
+            self.snap_sonra = sonra
+            self.ekle("ac", "snapd", "snapd", _("Snap desteği"))
+        if ("snapd", "snapd") not in self.bekleyen:
+            self.sor(_("Snap desteği açılsın mı?"), _("Canonical'ın Snap altyapısı kurulur, yaklaşık 150 MB yer kaplar. Snap uygulamaları kendiliğinden güncellenir."), _("Aç"), evet)
+
+    def snap_ara(self, metin, no):
+        """Arama sonucunun altına Snap mağazasından gelenleri ekler."""
+        k = self.sayfa["liste"]
+        if not snaplar.acik():
+            d = Gtk.Button(label=_("Snap desteğini aç"))
+            d.connect("clicked", lambda *_x: self.snap_ac_sor(lambda: self.arama.emit("changed")))
+            k.add(self.satir(_("Snap mağazasında da ara"), _("Şu an kapalı."), Gtk.Image.new_from_icon_name("package-x-generic", Gtk.IconSize.DND), d))
+            k.show_all()
+            return
+
+        def geldi(l, hata):
+            if no != self.arama_no or self.arama.get_text().strip() != metin:
+                return
+            k.add(yazi(_("Snap mağazası"), 1.25, True, margin_top=10))
+            if l:
+                self.parca(k, lambda: self.izgara([snap_kaydi(s) for s in l[:24]]))
+            else:
+                k.add(yazi(_("Snap mağazasına ulaşılamadı.") if hata else _("Burada uygulama bulunamadı."), soluk=True))
+            k.show_all()
+        arkada(lambda: snaplar.ara(metin), geldi)
 
     @staticmethod
     def parca(k, yap):
@@ -905,9 +973,11 @@ class Merkez(Gtk.ApplicationWindow):
             self.arama_z = 0
             m = e.get_text().strip()
             if len(m) >= 2:
+                self.arama_no += 1
                 l = self.kat.ara(m)
                 self.liste(_("“{0}” için {1} sonuç").format(m, len(l)), l,
                            _("Bulunamadı. Başka bir sözcük dene. İndirdiğin bir .deb dosyası varsa çift tıklayarak kurabilirsin."))
+                self.snap_ara(m, self.arama_no)
             elif not m and self.yigin.get_visible_child_name() == "liste":
                 self.basa_don()
             return False
@@ -953,10 +1023,10 @@ class Merkez(Gtk.ApplicationWindow):
         k.add(roz)
 
         # Kaynak: iki depoda da varsa kullanıcı seçer, öneri küçük olan Ubuntu paketi
-        self.kaynaklar = [x for x in ("deb", "flat") if u[x]]
+        self.kaynaklar = [x for x in ("deb", "flat") if u[x]] + (["snap"] if snap_adi(u) else [])
         self.kaynak = Gtk.ComboBoxText()
         for x in self.kaynaklar:
-            self.kaynak.append(x, "Ubuntu" if x == "deb" else "Flathub")
+            self.kaynak.append(x, {"deb": "Ubuntu", "flat": "Flathub", "snap": "Snap"}[x])
         kur = self.kurulu_kaynak(u)
         self.kaynak.set_active_id(kur or self.kaynaklar[0])
         self.kaynak.connect("changed", lambda *_x: self.dugmeleri_yaz())
@@ -1008,6 +1078,8 @@ class Merkez(Gtk.ApplicationWindow):
         return u["flat"].split("/")[1] if u["flat"] else ""
 
     def kurulu_kaynak(self, u):
+        if snap_adi(u):
+            return "snap" if snap_adi(u) in self.snapler else ""
         if u["flat"] and self.flat_adi(u) in self.flatler:
             return "flat"
         return "deb" if u["deb"] and u["deb"] in self.debler else ""
@@ -1016,8 +1088,8 @@ class Merkez(Gtk.ApplicationWindow):
         u = self.acik
         self.bosalt(self.sag)
         kay = self.kaynak.get_active_id()
-        kurulu = (kay == "flat" and self.flat_adi(u) in self.flatler) or (kay == "deb" and u["deb"] in self.debler)
-        anahtar = (kay, self.flat_adi(u) if kay == "flat" else u["deb"])
+        kurulu = (kay == "flat" and self.flat_adi(u) in self.flatler) or (kay == "deb" and u["deb"] in self.debler) or (kay == "snap" and snap_adi(u) in self.snapler)
+        anahtar = (kay, self.flat_adi(u) if kay == "flat" else snap_adi(u) if kay == "snap" else u["deb"])
         if anahtar in self.bekleyen:
             self.sag.add(Gtk.Label(label=self.bekleyen[anahtar]))
         elif kurulu:
@@ -1041,6 +1113,8 @@ class Merkez(Gtk.ApplicationWindow):
             if kay == "deb":
                 v, b, _e = deb_bilgi(u["deb"])
                 return v, b
+            if kay == "snap":
+                return u["snap_surum"], boyut(u["snap_boy"])
             return u["flat_surum"], boyut(self.flat.inecek(ref))
 
         def yazdir(s, hata):
@@ -1049,7 +1123,7 @@ class Merkez(Gtk.ApplicationWindow):
             v, b = s or (u["flat_surum"] if kay == "flat" else "", "")
             self.kaynak_yazi.set_text("  ·  ".join(filter(None, (
                 _("Sürüm {0}").format(v) if v else "", _("{0} indirilecek").format(b) if b and not kurulu else "",
-                (_("Sistemle uyumlu, az yer kaplar") if kay == "deb" else _("En yeni sürüm, ilk kurulumda ortak dosyalar da iner")) if len(self.kaynaklar) > 1 else ""))))
+                (_("Sistemle uyumlu, az yer kaplar") if kay == "deb" else _("En yeni sürüm, ilk kurulumda ortak dosyalar da iner")) if len(self.kaynaklar) > 1 else "", _("Sistemin tamamına erişir") if kay == "snap" and u["snap_serbest"] else ""))))
         self.kaynak_yazi.set_text("")
         self.bilgi_al(bak, yazdir)
 
@@ -1060,6 +1134,10 @@ class Merkez(Gtk.ApplicationWindow):
 
     def calistir(self, u, kay):
         try:
+            if kay == "snap":
+                if not snaplar.calistir(snap_adi(u)):
+                    raise OSError(snap_adi(u))
+                return
             if kay == "flat":
                 subprocess.Popen(["flatpak", "run", self.flat_adi(u)], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
@@ -1091,7 +1169,7 @@ class Merkez(Gtk.ApplicationWindow):
         d.show()
 
     def kaldir_sor(self, ad, kay, hedef):
-        if kay == "flat":
+        if kay in ("flat", "snap"):
             self.sor(_("{0} kaldırılsın mı?").format(ad), _("Uygulamanın kendi ayarları ve dosyaları bilgisayarında kalır."), _("Kaldır"),
                      lambda: self.ekle("kaldir", kay, hedef, ad))
             return
@@ -1132,6 +1210,7 @@ class Merkez(Gtk.ApplicationWindow):
             if ("flat", h) not in gorulen:
                 satirlar.append(({"kimlik": h.lower(), "ad": r.get_appdata_name() or h, "ozet": r.get_appdata_summary() or "", "simge": "", "deb": "",
                                   "flat": f"app/{h}/x86_64/{r.get_branch()}"}, "flat", h))
+        satirlar += [(snap_kaydi(s), "snap", h) for h, s in self.snapler.items()]
         satirlar.sort(key=lambda x: (x[1] == "deb", katalog.sade(x[0]["ad"])))
         k.add(yazi(_("{0} uygulama kurulu").format(len(satirlar)), 1.3, True))
         for u, kay, h in satirlar:
@@ -1152,6 +1231,8 @@ class Merkez(Gtk.ApplicationWindow):
         g.connect("clicked", lambda *_x: subprocess.Popen(["guncelleme-yoneticisi"], start_new_session=True))
         k.add(self.satir(_("Sistem ve Ubuntu uygulamaları"), _("Güncelleme Yöneticisi'nden güncellenir."),
                          Gtk.Image.new_from_icon_name("system-software-update", Gtk.IconSize.DND), g))
+        if self.snapler:
+            k.add(self.satir(_("Snap uygulamaları"), _("Günde birkaç kez kendiliğinden güncellenir."), Gtk.Image.new_from_icon_name("package-x-generic", Gtk.IconSize.DND)))
         bas = Gtk.Box(spacing=12, margin_top=8)
         e = yazi(_("Flathub uygulamaları"), 1.25, True)
         bas.pack_start(e, True, True, 0)
@@ -1249,20 +1330,26 @@ class Merkez(Gtk.ApplicationWindow):
     def isci(self):
         while True:
             ne, kay, hedef, ad, ek = self.kuyruk.get()
-            iptal = Gio.Cancellable() if kay == "flat" else None
-            fiil = {"kur": _("{0} kuruluyor"), "ref": _("{0} kuruluyor"), "kaldir": _("{0} kaldırılıyor"), "guncelle": _("{0} güncelleniyor")}[ne].format(ad)
+            iptal = Gio.Cancellable() if kay in ("flat", "snap") else None
+            fiil = {"kur": _("{0} kuruluyor"), "ac": _("{0} kuruluyor"), "ref": _("{0} kuruluyor"), "kaldir": _("{0} kaldırılıyor"), "guncelle": _("{0} güncelleniyor")}[ne].format(ad)
             GLib.idle_add(self.is_basladi, (kay, hedef), fiil, iptal)
             hata = ""
             try:
                 if kay == "deb":
                     hata = self.deb_isle(ne, hedef)
+                elif kay == "snapd":
+                    hata = self.deb_isle("snap", "ac")
+                elif kay == "snap":
+                    snaplar.isle({"kur": "install", "kaldir": "remove"}[ne], hedef, self.ilerle, iptal.is_cancelled)
                 else:
                     self.flat_isle(ne, hedef, ek, iptal)
             except GLib.Error as h:
                 hata = "iptal" if h.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED) or (iptal and iptal.is_cancelled()) else h.message
+            except snaplar.SnapHata as h:
+                hata = "iptal" if h.tur == "iptal" else str(h) or _("Kurulum tamamlanamadı")
             except Exception as h:
                 hata = str(h) or type(h).__name__
-            yeni = (deb_kurulular(), self.flat.kurulular())
+            yeni = kurulu_hepsi(self.flat)
             GLib.idle_add(self.is_bitti, (kay, hedef), ne, ad, hata, yeni)
 
     def ilerle(self, oran, metin=""):
@@ -1314,9 +1401,14 @@ class Merkez(Gtk.ApplicationWindow):
     def is_bitti(self, anahtar, ne, ad, hata, yeni):
         self.suren = self.iptal = None
         self.bekleyen.pop(anahtar, None)
-        self.debler, self.flatler = yeni
+        self.debler, self.flatler, self.snapler = yeni
         self.bant.set_visible(not self.kuyruk.empty())
         self.durum_yenile()
+        if anahtar[0] == "snapd":
+            self.kesfet_doldur()
+            s, self.snap_sonra = getattr(self, "snap_sonra", None), None
+            if s and not hata:
+                s()
         if hata and hata != "iptal":
             if self.gizli:
                 self.present()
@@ -1346,6 +1438,8 @@ def hedef_coz(arg):
         return ("guncel",)
     if a[0] == "--kurulu":
         return ("kurulu",)
+    if a[0].startswith("--snap="):
+        return ("snap", a[0][7:])
     if a[0].startswith(("--uygulama", "--ara", "--details", "--search")):
         k, _e, v = a[0].partition("=")
         v = v or (a[1] if len(a) > 1 else "")

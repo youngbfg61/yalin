@@ -1,0 +1,6 @@
+# Snap uygulamaları menüde görünsün. Snap desteği sonradan açılınca oturumu kapatmak gerekmesin diye hep eklenir.
+case ":${XDG_DATA_DIRS:-}:" in
+    *:/var/lib/snapd/desktop:*) ;;
+    *) export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/snapd/desktop" ;;
+esac
+case ":$PATH:" in *:/snap/bin:*) ;; *) export PATH="$PATH:/snap/bin" ;; esac

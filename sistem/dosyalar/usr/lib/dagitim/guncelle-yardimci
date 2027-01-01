@@ -127,6 +127,17 @@ case "${1:-}" in
         tazele
         exec apt-get -y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 --no-remove --no-install-recommends \
             install wine wine64 wine32:i386 fonts-wine libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386 ;;
+    snap)
+        # Snap desteği Yalın'da kapalı gelir, kullanıcı isterse açılır. Tarayıcı gibi paketler yine Snap'e dönmez
+        [ "${2:-}" = ac ] || exit 2
+        [ -d /cdrom/casper ] && { echo "USB oturumunda kurulmaz" >&2; exit 2; }
+        T=/etc/apt/preferences.d/yalin-snapsiz
+        if [ -e $T ]; then sed -i -e '/^Package: snapd$/,/^$/d' -e '/^# Snap istersen/d' -e "s/^# Yalın'da Snap yok\. /# /" $T; fi
+        tazele
+        # shellcheck disable=SC2086
+        apt-get $A --no-remove install snapd
+        systemctl enable --now snapd.socket snapd.service
+        timeout 180 snap wait system seed.loaded || true ;;
     gelistirici)
         # Yalın Geliştirici. Sunucular sistem servisi olarak kurulmaz, kullanıcı kendi hesabında çalıştırır
         A="-y -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 --no-remove -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
@@ -173,6 +184,34 @@ S
                 apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 -o APT::Update::Error-Mode=any update
                 # shellcheck disable=SC2086
                 exec apt-get $A install code dotnet-sdk-10.0 ;;
+            dotnet)
+                apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 update || true
+                # shellcheck disable=SC2086
+                exec apt-get $A install dotnet-sdk-10.0 ;;
+            docker)
+                apt-get -o DPkg::Lock::Timeout=120 -o APT::Status-Fd=1 update || true
+                # Açılan kapılar yalnız bu bilgisayardan görülsün: Docker güvenlik duvarını atlayıp ağa açar
+                mkdir -p /etc/docker
+                [ -e /etc/docker/daemon.json ] || cat > /etc/docker/daemon.json <<'S'
+{
+  "ip": "127.0.0.1",
+  "default-network-opts": { "bridge": { "com.docker.network.bridge.host_binding_ipv4": "127.0.0.1" } },
+  "log-driver": "local"
+}
+S
+                # shellcheck disable=SC2086
+                apt-get $A install docker.io docker-compose-v2 docker-buildx acl
+                if [ -n "${PKEXEC_UID:-}" ]; then usermod -aG docker "$(id -nu "$PKEXEC_UID")"; fi
+                # Bilgisayar açılınca değil, ilk kullanıldığında başlasın
+                systemctl disable docker.service
+                systemctl enable docker.socket
+                "$0" gelistirici docker-ac ;;
+            docker-ac)
+                systemctl start docker.socket docker.service
+                # Grup üyeliği yeni oturumda geçer, o zamana kadar bu kullanıcıya izin ver
+                if [ -n "${PKEXEC_UID:-}" ]; then setfacl -m "u:$PKEXEC_UID:rw" /run/docker.sock; fi ;;
+            docker-kapat)
+                systemctl stop docker.socket docker.service ;;
             *) exit 2 ;;
         esac ;;
     dil)
@@ -221,5 +260,5 @@ S
         "$0" klavye "${3:-us}"
         "$0" dil "${2:-}"
         systemctl restart lightdm.service ;;
-    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wifi|wine|deb DOSYA|kur PAKET|kaldir PAKET|flathub-oto ac/kapat|donanim|telefon|gelistirici web/sql/microsoft" >&2; exit 2 ;;
+    *) echo "Kullanım: $0 denetle|yukle [anlik]|nvidia|wifi|wine|deb DOSYA|kur PAKET|kaldir PAKET|flathub-oto ac/kapat|donanim|telefon|snap ac|gelistirici web/sql/microsoft/dotnet/docker/docker-ac/docker-kapat" >&2; exit 2 ;;
 esac

@@ -303,3 +303,91 @@ def sql_bekle(sure=120):
             return False
         time.sleep(3)
     return False
+
+
+# --- Docker. SQL Server'ın podman'ından ayrıdır, ikisi birlikte durur
+DOCKER_SOKET = "/run/docker.sock"
+
+
+def docker_durum():
+    """(durum, çalışan kap sayısı). durum: "yok", "kapali", "hazir" (ilk kullanımda başlar), "acik" """
+    if not os.path.exists("/usr/bin/dockerd"):
+        return "yok", 0
+    s = subprocess.run(["systemctl", "is-active", "docker.service", "docker.socket"], capture_output=True, text=True).stdout.split()
+    if s[:1] != ["active"]:  # Kapalıyken soket sorulmaz, sormak servisi başlatır
+        return ("hazir" if s[1:2] == ["active"] else "kapali"), 0
+    r = subprocess.run(["docker", "ps", "-q"], capture_output=True, text=True, timeout=20)
+    return "acik", len(r.stdout.split())
+
+
+def docker_izni():
+    return os.access(DOCKER_SOKET, os.R_OK | os.W_OK)
+
+
+# --- Başka yerden proje ve veritabanı al (XAMPP'ın htdocs'u, Laragon'un www'si)
+def proje_al(kaynak):
+    """Klasörü Projeler'e kopyalar. htdocs ya da www seçildiyse içindeki her klasör ayrı proje olur. Alınanların adları döner."""
+    os.makedirs(PROJE, exist_ok=True)
+    kaynak = os.path.realpath(kaynak)
+    if os.path.commonpath([kaynak, os.path.realpath(PROJE)]) in (kaynak, os.path.realpath(PROJE)):
+        raise OSError("Bu klasör zaten Projeler'in içinde")
+    hepsi = [kaynak]
+    if os.path.basename(kaynak).lower() in ("htdocs", "www"):
+        hepsi = [x.path for x in os.scandir(kaynak) if x.is_dir(follow_symlinks=False) and x.name.lower() not in ("dashboard", "webalizer", "xampp", "img", "forbidden") and not x.name.startswith(".")]
+    alinan = []
+    for k in sorted(hepsi):
+        ad = ad_yap(os.path.basename(k)) or "proje"
+        y, i = os.path.join(PROJE, ad), 2
+        while os.path.exists(y):
+            y, i = os.path.join(PROJE, f"{ad}-{i}"), i + 1
+        gecici = tempfile.mkdtemp(dir=PROJE, prefix=".aliniyor-")
+        try:
+            shutil.copytree(k, gecici + "/p", symlinks=True, ignore_dangling_symlinks=True)
+            os.replace(gecici + "/p", y)
+        finally:
+            shutil.rmtree(gecici, ignore_errors=True)
+        alinan.append(os.path.basename(y))
+    if not alinan:
+        raise OSError("Bu klasörde proje bulunamadı")
+    return alinan
+
+
+def vt_al(dosya):
+    """phpMyAdmin ya da mysqldump yedeğini dosyanın adıyla yeni bir veritabanına yükler."""
+    ad = ad_yap(os.path.splitext(os.path.basename(dosya))[0]) or "yedek"
+    v = ad.replace("-", "_")
+    if sorgu(f"SHOW DATABASES LIKE '{v}'").strip():
+        raise OSError(f"{v} adında bir veritabanı zaten var")
+    vt_yap(ad)
+    with open(dosya, "rb") as f:
+        r = subprocess.run(["mariadb", "--no-defaults", "-h127.0.0.1", "-P3306", "-u" + KULLANICI, "--default-character-set=utf8mb4", v], stdin=f, capture_output=True, text=True, errors="replace",
+                           env={**os.environ, "MYSQL_PWD": parola()}, timeout=1800)
+    if r.returncode:
+        sorgu(f"DROP DATABASE `{v}`")
+        raise OSError(r.stderr.strip()[-300:])
+    return v
+
+
+# --- Geliştirme uygulamaları
+def dotnet_surum():
+    y = sorted(glob.glob("/usr/lib/dotnet/sdk/*"), key=lambda y: [int(x) if x.isdigit() else 0 for x in re.split(r"[.-]", os.path.basename(y))])
+    return os.path.basename(y[-1]) if y else ""
+
+
+def flat_var(ad):
+    return os.path.exists(f"/var/lib/flatpak/app/{ad}/current")
+
+
+def snap_var(ad):
+    return os.path.exists(f"/snap/{ad}/current")
+
+
+def flat_kur(ad, yaz):
+    """Flathub'dan kurar. Hata metni ya da boş döner."""
+    p = subprocess.Popen(["flatpak", "install", "--system", "-y", "--noninteractive", "flathub", ad], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    son = []
+    for x in p.stdout:
+        if x.strip():
+            son = (son + [x.strip()])[-4:]
+            yaz(x.strip()[:80])
+    return "\n".join(son) if p.wait() else ""

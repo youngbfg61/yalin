@@ -19,6 +19,7 @@ SYS = os.environ.get("DAGITIM_SYS", "/sys")
 AYAR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dagitim-guc")
 UYG = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "applications")
 ISARET = "X-Dagitim-GucluKart=true"
+KARTLA = "/usr/lib/dagitim/kartla"  # Harici kart takılıysa onunla, değilse içteki ikinci kartla açar
 MODLAR = (("power-saver", _("Güç tasarrufu"), _("Pil daha uzun gider, ağır işler yavaşlar.")),
           ("balanced", _("Dengeli"), _("Günlük kullanım için.")),
           ("performance", _("Performans"), _("Oyun ve ağır işler için. Pil çabuk biter, fan daha çok çalışır.")))
@@ -67,6 +68,25 @@ def pil():
     return None
 
 
+def harici_mi(y):
+    """Dıştan takılan kartı çekirdek işaretler; kart, kutudaki köprünün altında durduğu için üstlerine de bakılır."""
+    y = os.path.realpath(y)
+    while "/pci" in y:
+        if oku(f"{y}/removable") == "removable":
+            return True
+        y = os.path.dirname(y)
+    return False
+
+
+def kutular():
+    """Takılı Thunderbolt/USB4 aygıtları: [(ad, izinli)]. None: bilgisayarda böyle bir kapı yok."""
+    d = f"{SYS}/bus/thunderbolt/devices"
+    if not glob.glob(f"{d}/domain*"):
+        return None
+    return [(" ".join(filter(None, (oku(f"{y}/vendor_name"), oku(f"{y}/device_name")))) or _("Thunderbolt aygıtı"), oku(f"{y}/authorized") not in ("", "0"))
+            for y in sorted(glob.glob(f"{d}/*-*")) if not re.search(r"/\d+-0$|[:.]", y.rpartition("devices")[2]) and os.path.exists(f"{y}/authorized")]
+
+
 def kartlar():
     sonuc = []
     for p in sorted(glob.glob(f"{SYS}/bus/pci/devices/*")):
@@ -77,7 +97,7 @@ def kartlar():
         ad = re.sub(r" \(rev \w+\)$", "", ad)
         surucu = os.path.basename(os.path.realpath(f"{p}/driver")) if os.path.exists(f"{p}/driver") else ""
         sonuc.append({"uretici": URETICI.get(oku(f"{p}/vendor"), ""), "ad": ad, "surucu": surucu,
-                      "ana": oku(f"{p}/boot_vga") == "1", "harici": oku(f"{p}/removable") == "removable"})
+                      "ana": oku(f"{p}/boot_vga") == "1", "harici": harici_mi(p)})
     return sonuc
 
 
@@ -105,7 +125,7 @@ def guclu_ac(uyg, acik):
             os.remove(hedef)
         return
     metin = oku(uyg.get_filename())
-    metin = re.sub(r"^Exec=(?!switcherooctl)", "Exec=switcherooctl launch ", metin, flags=re.M)
+    metin = re.sub(r"^Exec=(?:switcherooctl launch )?", f"Exec={KARTLA} ", metin, flags=re.M)
     metin = re.sub(r"^DBusActivatable=.*\n?", "", metin, flags=re.M)
     metin = metin.replace("[Desktop Entry]", "[Desktop Entry]\n" + ISARET, 1)
     os.makedirs(UYG, exist_ok=True)
@@ -113,11 +133,56 @@ def guclu_ac(uyg, acik):
         f.write(metin + "\n")
 
 
+def eski_kayitlar():
+    """3.1.1 öncesi açılan anahtarlar harici kartı tanımıyordu."""
+    for y in glob.glob(f"{UYG}/*.desktop"):
+        m = oku(y)
+        if ISARET in m and "Exec=switcherooctl launch " in m:
+            with open(y, "w", encoding="utf-8") as f:
+                f.write(m.replace("Exec=switcherooctl launch ", f"Exec={KARTLA} ") + "\n")
+
+
+def bildir(baslik, metin):
+    """Basılınca Güç ve Ekran Kartı açılır."""
+    def is_():
+        s = subprocess.run(["notify-send", "-a", _("Güç ve Ekran Kartı"), "-i", "video-display", "-t", "20000", "-A", "default=" + _("Aç"), baslik, metin], capture_output=True, text=True).stdout
+        if "default" in s:
+            subprocess.Popen(["guc-ekran"], start_new_session=True)
+    threading.Thread(target=is_, daemon=True).start()
+
+
+def harici_izle(GLib):
+    """Thunderbolt/USB4 kapısı olan bilgisayarda: kutu takılınca izin iste, kart görününce haber ver."""
+    def durum():
+        return {a for a, izin in kutular() or [] if not izin}, {k["ad"]: k for k in kartlar() if k["harici"]}
+    son = [(set(), {})]  # Oturum açıldığında zaten bekleyen varsa o da söylensin
+
+    def bak():
+        y = durum()
+        for a in y[0] - son[0][0]:
+            bildir(_("{0} takıldı").format(a), _("Çalışması için izin vermen gerekiyor."))
+        for a, k in y[1].items():
+            if a not in son[0][1]:
+                bildir(_("Harici ekran kartı hazır") if k["surucu"] else _("Harici ekran kartı takıldı"),
+                       a if k["surucu"] not in ("", "nouveau") else _("Tam hız için sürücüsünü kur."))
+        son[0] = y
+        return True
+    bak()
+    GLib.timeout_add_seconds(5, bak)
+
+
 def izle():
-    """Oturumda arkada çalışır: fiş çekilince tasarruf, takılınca önceki mod."""
-    if not pil():
+    """Oturumda arkada çalışır: fiş çekilince tasarruf, takılınca önceki mod. Harici ekran kartını da bekler."""
+    eski_kayitlar()
+    kapi = os.path.isdir(f"{SYS}/bus/thunderbolt")
+    if not pil() and not kapi:
         return
     from gi.repository import Gio, GLib
+    if kapi:
+        harici_izle(GLib)
+    if not pil():
+        GLib.MainLoop().run()
+        return
     vekil = Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SYSTEM, 0, None, "org.freedesktop.UPower",
                                            "/org/freedesktop/UPower", "org.freedesktop.UPower", None)
     onceki = {"mod": "balanced", "pilde": False}
@@ -157,10 +222,27 @@ def arayuz():
             kaydir.add(self.kutu)
             self.add(kaydir)
             self.connect("delete-event", lambda *_x: self.mesgul)
+            self.ciz()
+            GLib.timeout_add_seconds(3, self.bak)
+
+        def durum(self):
+            return [(k["ad"], k["surucu"], k["harici"]) for k in kartlar()], kutular()
+
+        def ciz(self):
+            self.son = self.durum()
+            for c in self.kutu.get_children():
+                c.destroy()
             self.guc()
             self.ekran()
+            self.harici()
             self.baglanti()
             self.show_all()
+
+        def bak(self):
+            """Kart ya da kutu takılınca, izin verilince sayfa kendini yeniler."""
+            if not self.mesgul and not getattr(self, "kuruldu", False) and self.durum() != self.son:
+                self.ciz()
+            return True
 
         def baslik(self, yazi):
             e = Gtk.Label(xalign=0, margin_top=8)
@@ -223,10 +305,28 @@ def arayuz():
                 tur = _("Harici kart") if k["harici"] else _("Görüntüyü veren kart") if k["ana"] or len(liste) == 1 else _("İkinci kart")
                 self.satir(k["ad"], _("{0}, sürücü: {1}").format(tur, k['surucu'] or _('yok')))
             nv = [k for k in liste if k["uretici"] == "NVIDIA"]
-            if nv and nv[0]["surucu"] != "nvidia":
+            if any(k["surucu"] != "nvidia" for k in nv):
                 self.nvidia()
             if len(liste) > 1:
                 self.guclu()
+
+        def harici(self):
+            self.baslik(_("Harici ekran kartı"))
+            k, kutu = [x for x in kartlar() if x["harici"]], kutular()
+            if k:
+                for x in k:
+                    eksik = x["surucu"] in ("", "nouveau") and x["uretici"] == "NVIDIA"
+                    self.satir(x["ad"], _("Bağlı. Tam hız için yukarıdan NVIDIA sürücüsünü kur, sonra yeniden başlat.") if eksik else _("Bağlı ama sürücüsü yüklenmedi. Kart takılıyken yeniden başlat.") if not x["surucu"]
+                               else _("Bağlı ve hazır. Aşağıda açtığın uygulamalar bu kartla çalışır."))
+                self.not_(_("Kartı çıkarmadan önce oturumu kapat, yoksa açık programlar kapanabilir."))
+            elif kutu is None:
+                self.not_(_("Bu bilgisayarda Thunderbolt ya da USB4 kapısı görünmüyor. OCuLink ile takılan kart yukarıda ikinci kart olarak çıkar, bilgisayar kapalıyken takılır."))
+            elif any(not izin for _a, izin in kutu):
+                self.not_(_("Takılan aygıt izin bekliyor. Aşağıdan izin ver."))
+            elif kutu:
+                self.not_(_("Kutu bağlı ama içinde ekran kartı görünmüyor. Kutunun fişini ve kartın oturduğunu kontrol et, sonra yeniden başlat."))
+            else:
+                self.not_(_("Bağlı değil. Kutuyu Thunderbolt ya da USB4 kapısına tak, burada kendiliğinden çıkar."))
 
         def nvidia(self):
             d = Gtk.Button(label=_("NVIDIA sürücüsünü kur"))
@@ -248,7 +348,7 @@ def arayuz():
                     t.insert(t.get_end_iter(), x + "\n")
 
             def bitti(kod):
-                self.mesgul = False
+                self.mesgul, self.kuruldu = False, True  # Sonuç yazısı silinmesin
                 self.nd.set_text({0: _("Sürücü kuruldu. Bilgisayarı yeniden başlat."),
                                   3: _("Bu kart için Ubuntu deposunda uygun sürücü yok. Şimdiki sürücüyle devam edebilirsin."),
                                   6: _("NVIDIA'nın kendi sürücüsü daha hızlıdır ama Güvenli Önyükleme (Secure Boot) açıkken çalışmaz. "
@@ -322,8 +422,6 @@ def arayuz():
                     d.connect("clicked", izin, uuid)
                 self.satir(ad, _("Çalışıyor") if durum == "authorized" else _("Takılı değil, izinli") if izinli
                            else _("Güvenliğin için onay bekliyor") if d else _("Takılı değil"), d)
-            self.not_(_("Harici ekran kartı izin verdikten sonra yukarıdaki listede görünür. "
-                      "Görünmezse kart takılıyken yeniden başlat."))
 
     uyg = Gtk.Application(application_id="org.dagitim.GucEkran", flags=Gio.ApplicationFlags.FLAGS_NONE)
     uyg.connect("activate", lambda u: (u.get_active_window() or Pencere(u)).present())

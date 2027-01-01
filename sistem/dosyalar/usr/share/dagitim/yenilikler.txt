@@ -1,5 +1,4 @@
-Hızlı Ayarlar: sağ alttaki ağ, ses, pil ve saat tek düğme oldu. Wi-Fi, Bluetooth, ses, parlaklık, güç modu, koyu mod ve gece ışığı aynı panelde. Kısayolu Win+A.
-Bildirim merkezi ve takvim: kaçırdığın bildirimler panelde durur, takvim hemen altında.
-Wi-Fi ağını panelden seçip parolanı oraya yazarsın. "Wi-Fi'yi düzelt" düğmesi listenin altında.
-Yazılım Merkezi: ana sayfa artık liste inmeden de dolu açılır, liste inince kendini yeniler.
-Yeni arka plan: Kapadokya'da gün doğumu, 3D. Koyu modda gecesi gelir. Kendi seçtiğin arka plan değişmez.
+Yalın Geliştirici: Docker, Compose ve Whaler tek düğmeyle kurulur. Açtığın kapılar yalnız bu bilgisayardan görünür.
+Yalın Geliştirici: Notepad++, Postman ve .NET 10 SDK eklendi. XAMPP ya da Laragon'daki projelerini ve .sql yedeğini içeri alabilirsin.
+Snap desteği: Yazılım Merkezi'nden istersen aç, Snap mağazası aramalarda ayrı bölümde çıksın. Kapalı gelir.
+Harici ekran kartı: Thunderbolt ve USB4 kartı takınca haber verir, izin ister. Seçtiğin uygulamalar kart takılıyken onunla açılır.

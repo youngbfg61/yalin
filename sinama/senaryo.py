@@ -748,6 +748,120 @@ sleep 3; systemd-run --unit=dhcp ip netns exec modem dnsmasq -k -p0 --interface=
     m.kapat()
 
 
+def arac(taban):
+    """3.1.1: yayındaki 3.1'den güncelle. Snap desteği, Docker ve Whaler, Notepad++, Postman, .NET, dışarıdan proje alma, harici ekran kartı."""
+    m = Makine(taban, 6144)
+    m.hazir_bekle()
+    m.calistir("curl -sSL -o /var/tmp/eski.deb https://github.com/youngbfg61/yalin/releases/download/v3.1/yalin-temel_3.1_all.deb; apt-get -qq -o DPkg::Lock::Timeout=300 update; "
+               "DEBIAN_FRONTEND=noninteractive apt-get install -y /var/tmp/eski.deb gir1.2-atspi-2.0 xdotool 2>&1 | tail -2; df -h /", sure=900)
+    kontrol("Yayındaki 3.1 kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == "3.1")
+    m.calistir(GECICI + "/usr/lib/dagitim/guncelle-yardimci denetle | tail -2; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -6", sure=1500)
+    kontrol("3.1'den yeni sürüme geçti", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
+    kontrol("Snap kendiliğinden gelmedi", m.calistir("command -v snap")[0] != 0)
+    m.calistir("cat > /usr/local/share/eris.py <<'S'\n" + ERIS + "S\nprintf '#!/bin/sh\\npython3 /usr/local/share/eris.py \"$@\"\\n' > /usr/local/bin/bas; chmod +x /usr/local/bin/bas")
+    # Parola pencereleri başka senaryoda sınanıyor, burada sorulmasın
+    m.calistir("mkdir -p /etc/polkit-1/rules.d; printf 'polkit.addRule(function(a, s) { if (s.user == \"genc\") return polkit.Result.YES; });\\n' > /etc/polkit-1/rules.d/00-deneme.rules")
+    m.kapat()
+
+    m = Makine(taban, 6144)
+    giris(m, 80)
+    m.calistir("gsettings set org.gnome.desktop.interface toolkit-accessibility true; xset s off -dpms; xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false", "genc")
+    m.bas("alt+f4")
+    bekle = lambda kosul, sure: m.calistir(f"for i in $(seq {sure // 5}); do {kosul} && break; sleep 5; done; {kosul}", sure=sure + 30)[0] == 0  # noqa: E731
+
+    # --- Snap desteği Yazılım Merkezi'nden
+    m.calistir("(yazilim-merkezi --ara=notepad >/tmp/ym.log 2>&1 &); sleep 20", "genc")
+    m.resim("a1-snap-kapali", True)
+    m.calistir("bas 'Snap desteğini aç'; sleep 2; bas Aç", "genc", 60)
+    kontrol("Snap desteği düğmeyle açıldı", bekle("snap list >/dev/null 2>&1 && [ -z \"$(pgrep -f '[g]uncelle-yardimci snap')\" ]", 600))
+    time.sleep(15)
+    m.resim("a2-snap-acik", True)
+    m.calistir("cat /etc/apt/preferences.d/yalin-snapsiz; snap version")
+    kontrol("Firefox ve Chromium yine Snap'e dönmüyor", "(none)" in oku(m, "LC_ALL=C apt-cache policy firefox | grep Candidate") and "(none)" in oku(m, "LC_ALL=C apt-cache policy chromium-browser | grep Candidate"))
+    m.calistir("pkill -f '[b]in/yazilim-merkezi'; (yazilim-merkezi --snap=hello-world >/tmp/ym.log 2>&1 &); sleep 15", "genc")
+    m.resim("a3-snap-ayrinti")
+    m.calistir("bas Kur", "genc", 60)
+    kontrol("Snap uygulaması Yazılım Merkezi'nden kuruldu", bekle("[ -e /snap/hello-world/current ]", 400))
+    time.sleep(5)
+    m.calistir("bas Kaldır; sleep 2; bas Kaldır", "genc", 60)
+    kontrol("Snap uygulaması kaldırıldı", bekle("[ ! -e /snap/hello-world ]", 120))
+    m.calistir("cat /tmp/ym.log; pkill -f '[b]in/yazilim-merkezi'")
+
+    # --- Yalın Geliştirici
+    m.calistir("(yalin-gelistirici >/tmp/yg.log 2>&1 &); sleep 6", "genc")
+    m.resim("a4-gelistirici", True)
+    m.calistir("bas 'Docker kur'; sleep 2", "genc", 60)
+    m.resim("a5-docker-sor")
+    m.calistir("bas Kur", "genc", 60)
+    kontrol("Docker ve Whaler kuruldu", bekle("[ -e /var/lib/flatpak/app/com.github.sdv43.whaler/current ]", 1200))
+    time.sleep(12)
+    m.resim("a6-docker", True)
+    m.calistir("cat /tmp/yg.log; docker version; docker compose version; getfacl -p /run/docker.sock; id genc; systemctl is-enabled docker.service docker.socket")
+    kontrol("Docker oturumu kapatmadan çalışıyor", "Hello from Docker" in oku(m, "docker run --rm hello-world", "genc"))
+    m.calistir("mkdir -p ~/Projeler/vitrin && cd ~/Projeler/vitrin && printf 'services:\\n  web:\\n    image: nginx:alpine\\n    ports: [\"8099:80\"]\\n' > compose.yaml && docker compose up -d 2>&1 | tail -3; docker run -d --name tek -p 8098:80 nginx:alpine; sleep 6", "genc", 300)
+    kontrol("Compose sitesi açılıyor", "nginx" in oku(m, "curl -s http://localhost:8099/", "genc"))
+    dinleyen = oku(m, "ss -ltnH | awk '{print $4}' | grep -E ':809[89]$' | sort | tr '\\n' ' '")
+    kontrol(f"Kapılar ağa açılmıyor ({dinleyen})", bool(dinleyen) and all(x.startswith("127.0.0.1:") for x in dinleyen.split()))
+    m.calistir("(flatpak run com.github.sdv43.whaler >/tmp/wh.log 2>&1 &); sleep 25; tail -5 /tmp/wh.log", "genc", 60)
+    m.resim("a7-whaler", True)
+    kontrol("Whaler açıldı", not m.calistir("xdotool search --onlyvisible --class whaler", "genc")[0])
+    m.calistir("flatpak kill com.github.sdv43.whaler; sleep 2; bas Durdur; sleep 20; systemctl is-active docker.service docker.socket", "genc", 60)
+    kontrol("Docker düğmeyle durdu", oku(m, "systemctl is-active docker.service") != "active")
+    m.calistir("bas Başlat; sleep 15", "genc", 60)
+    kontrol("Docker düğmeyle açıldı", "nginx" in oku(m, "docker ps -a", "genc"))
+
+    m.calistir("bas '.NET 10 SDK kur'", "genc", 60)
+    kontrol(".NET 10 SDK kuruldu", bekle("dotnet --list-sdks 2>/dev/null | grep -q '^10' && ! pgrep -f '[g]uncelle-yardimci' >/dev/null", 900))
+    kontrol(".NET programı derlenip çalışıyor", "Hello, World!" in oku(m, "export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1; mkdir -p /tmp/dn && cd /tmp/dn && dotnet new console --force >/dev/null && dotnet run", "genc"))
+    time.sleep(6)
+    m.calistir("bas 'Postman kur'", "genc", 60)
+    kontrol("Postman kuruldu", bekle("[ -e /var/lib/flatpak/app/com.getpostman.Postman/current ]", 900))
+    m.calistir("(flatpak run com.getpostman.Postman >/tmp/pm.log 2>&1 &); sleep 40", "genc", 90)
+    m.resim("a8-postman", True)
+    kontrol("Postman açıldı", not m.calistir("xdotool search --onlyvisible --class postman", "genc")[0])
+    m.calistir("flatpak kill com.getpostman.Postman; sleep 5; bas 'Notepad++ kur'", "genc", 90)
+    kontrol("Notepad++ kuruldu", bekle("[ -e /snap/notepad-plus-plus/current ]", 1500))
+    m.calistir("snap list; snap connections notepad-plus-plus; df -h /; ls /var/lib/snapd/desktop/applications")
+    m.calistir("(snap run notepad-plus-plus >/tmp/np.log 2>&1 &); for i in $(seq 60); do xdotool search --onlyvisible --name 'Notepad++' >/dev/null && break; sleep 5; done; sleep 8; tail -15 /tmp/np.log", "genc", 400)
+    m.resim("a9-notepad", True)
+    kontrol("Notepad++ açıldı", not m.calistir("xdotool search --onlyvisible --name 'Notepad\\+\\+'", "genc")[0])
+    m.calistir("pkill -f '[n]otepad'; sleep 3; cat /tmp/yg.log", "genc")
+    m.resim("a10-gelistirici-son", True)
+    kontrol("Snap uygulaması menü klasöründe", "notepad" in oku(m, "ls /var/lib/snapd/desktop/applications") and "/var/lib/snapd/desktop" in oku(m, "tr '\\0' '\\n' < /proc/$(pgrep -u genc -x xfce4-panel | head -1)/environ | grep XDG_DATA_DIRS"))
+
+    # --- XAMPP'tan alma
+    m.calistir("/usr/lib/dagitim/guncelle-yardimci gelistirici web 2>&1 | grep -v status | tail -2", sure=900)
+    m.calistir("mkdir -p /tmp/xampp/htdocs/dashboard '/tmp/xampp/htdocs/Eski Dükkan'; echo '<?php $b=new mysqli(\"127.0.0.1\",getenv(\"K\"),getenv(\"P\")); echo \"eski site\";' > '/tmp/xampp/htdocs/Eski Dükkan/index.php'; "
+               "printf 'CREATE TABLE urun (ad varchar(50));\\nINSERT INTO urun VALUES (\"çay\");\\n' > /tmp/dukkan.sql; sed -i 's/.*/<?php echo \"eski site\";/' '/tmp/xampp/htdocs/Eski Dükkan/index.php'", "genc")
+    al = oku(m, "python3 -c 'import sys; sys.path.insert(0,\"/usr/share/dagitim\"); import gelistirici as g; print(g.proje_al(\"/tmp/xampp/htdocs\"), repr(g.web_ac()), g.vt_al(\"/tmp/dukkan.sql\"), g.sorgu(\"select ad from dukkan.urun\").strip())'", "genc")
+    kontrol(f"XAMPP projesi ve veritabanı alındı ({al})", "['eski-dukkan'] '' dukkan çay" in al)
+    kontrol("Alınan site açılıyor", "eski site" in oku(m, "sleep 2; curl -s http://eski-dukkan.localhost:8080/", "genc"))
+
+    # --- Harici ekran kartı: sahte donanımla
+    m.calistir(r"""S=/tmp/sys; P=$S/devices/pci0000:00; mkdir -p $S/bus/pci/devices $S/bus/thunderbolt/devices/domain0 $S/bus/thunderbolt/devices/0-1 $P/0000:00:02.0 $P/0000:00:07.0/0000:03:00.0/0000:04:00.0 $S/bus/pci/drivers/i915 $S/bus/pci/drivers/amdgpu
+K=$P/0000:00:07.0/0000:03:00.0/0000:04:00.0; echo 0x030000 > $P/0000:00:02.0/class; echo 0x8086 > $P/0000:00:02.0/vendor; echo 1 > $P/0000:00:02.0/boot_vga; echo 0x030000 > $K/class; echo 0x1002 > $K/vendor; echo 0 > $K/boot_vga
+echo removable > $P/0000:00:07.0/0000:03:00.0/removable; ln -s $S/bus/pci/drivers/i915 $P/0000:00:02.0/driver; ln -s $S/bus/pci/drivers/amdgpu $K/driver; ln -s $P/0000:00:02.0 $S/bus/pci/devices/0000:00:02.0
+echo Razer > $S/bus/thunderbolt/devices/0-1/vendor_name; echo 'Core X' > $S/bus/thunderbolt/devices/0-1/device_name; echo 0 > $S/bus/thunderbolt/devices/0-1/authorized; chown -R genc $S""")
+    m.calistir("pkill -f '[y]alin-gelistirici'; (DAGITIM_SYS=/tmp/sys guc-ekran --izle >/tmp/iz.log 2>&1 &); (DAGITIM_SYS=/tmp/sys guc-ekran >/tmp/gk.log 2>&1 &); sleep 7", "genc")
+    m.resim("a11-harici-izin", True)
+    m.calistir("echo 1 > /tmp/sys/bus/thunderbolt/devices/0-1/authorized; ln -s /tmp/sys/devices/pci0000:00/0000:00:07.0/0000:03:00.0/0000:04:00.0 /tmp/sys/bus/pci/devices/0000:04:00.0; sleep 9; cat /tmp/iz.log /tmp/gk.log", "genc")
+    m.resim("a12-harici-hazir", True)
+    kontrol("Harici AMD kart seçiliyor", oku(m, "DAGITIM_SYS=/tmp/sys /usr/lib/dagitim/kartla --goster", "genc") == "DRI_PRIME=pci-0000_04_00_0")
+    m.calistir("cd /tmp/sys/devices/pci0000:00/0000:00:07.0/0000:03:00.0/0000:04:00.0; echo 0x10de > vendor; rm driver; mkdir -p /tmp/sys/bus/pci/drivers/nvidia; ln -s /tmp/sys/bus/pci/drivers/nvidia driver", "genc")
+    kontrol("Harici NVIDIA kart seçiliyor", "__NV_PRIME_RENDER_OFFLOAD=1" in oku(m, "DAGITIM_SYS=/tmp/sys /usr/lib/dagitim/kartla --goster", "genc"))
+    kontrol("Harici kart yokken uygulama yine açılıyor", oku(m, "/usr/lib/dagitim/kartla echo tamam", "genc").endswith("tamam"))
+    m.calistir("pkill -f '[g]uc-ekran'")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.kapat()
+    m = Makine(taban, 4096)
+    giris(m, 90)
+    m.calistir("systemd-analyze | head -1; free -m | head -2; cat /var/log/Xorg.0.log | grep -E '\\(EE\\)|yalin' | head", "")
+    m.resim("a13-yeniden", True)
+    kontrol("Docker açılışta bekliyor, çalışmıyor", oku(m, "systemctl is-active docker.service") != "active" and oku(m, "systemctl is-active docker.socket") == "active")
+    kontrol("Açılıştan sonra hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.kapat()
+
+
 def temel(taban):
     """Altyapı: Ubuntu Minimal + genel çekirdek, Snap yok, depolar karışmamış, ağ, ses, Bluetooth, grafik, sürücüler."""
     m = Makine(taban, 4096)

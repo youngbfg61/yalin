@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Yalın Geliştirici: PHP, veritabanı ve SQL Server tek pencerede. Başlat'a bas, yaz, sitende gör."""
+"""Yalın Geliştirici: PHP, veritabanı, SQL Server, Docker ve geliştirme araçları tek pencerede. Başlat'a bas, yaz, sitende gör."""
 import os
 import subprocess
 import sys
@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 import hizli  # noqa: E402
 hizli.dene()
 import gelistirici as g  # noqa: E402
+import snaplar  # noqa: E402
 from ceviri import _  # noqa: E402
 
 import gi  # noqa: E402
@@ -25,6 +26,7 @@ CSS = b"""
 .nokta.acik { background-color: #2fae7c; }
 .nokta.bekle { background-color: #e0a13a; }
 .hata { color: #d1453b; }
+.surec { padding: 10px 18px; border-top: 1px solid alpha(@theme_fg_color, .1); }
 """
 
 
@@ -70,31 +72,44 @@ class Pencere(Gtk.Window):
         kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=18)
         kay.add(self.dis)
-        self.add(kay)
+        self.cerceve = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.cerceve.pack_start(kay, True, True, 0)
+        self.surec = Gtk.Box(spacing=10, no_show_all=True)  # Süren iş altta görünür, hangi karttan başladığı fark etmez
+        self.surec.get_style_context().add_class("surec")
+        self.surec_yazi, self.ilerleme = yazi(""), yazi("", soluk=True, ellipsize=Pango.EllipsizeMode.END)
+        for w in (Gtk.Spinner(active=True), self.surec_yazi, self.ilerleme):
+            self.surec.add(w)
+            w.show()
+        self.cerceve.pack_end(self.surec, False, False, 0)
+        self.add(self.cerceve)
         self.mesgul, self.web, self.sql, self.onceki = "", False, "yok", None
-        self.web_kart, self.sql_kart, self.arac_kart = kart(), kart(), kart()
-        for k in (self.web_kart, self.sql_kart, self.arac_kart):
+        self.docker = ("yok", 0)
+        self.web_kart, self.docker_kart, self.sql_kart, self.arac_kart = kart(), kart(), kart(), kart()
+        for k in (self.web_kart, self.docker_kart, self.sql_kart, self.arac_kart):
             self.dis.add(k)
-        self.araclari_ciz()
-        self.web_ciz()
-        self.sql_ciz()
+        self.hepsini_ciz()
         self.show_all()
         self.bak()
         GLib.timeout_add_seconds(3, self.bak)
+
+    def hepsini_ciz(self):
+        self.web_ciz()
+        self.docker_ciz()
+        self.sql_ciz()
+        self.araclari_ciz()
 
     # --- Durum
     def bak(self):
         """Durumu arkada sorar, değiştiyse çizer."""
         def is_():
-            y = (g.web_kurulu(), g.web_calisiyor() if g.web_kurulu() else False, g.sql_durum(), [p[0] for p in g.projeler()])
+            y = (g.web_kurulu(), g.web_calisiyor() if g.web_kurulu() else False, g.sql_durum(), [p[0] for p in g.projeler()], g.docker_durum(), [v() for _a, _b, v, _k, _c in self.araclar()])
             GLib.idle_add(bitti, y)
 
         def bitti(y):
             if y != self.onceki and not self.mesgul:
                 yeni_proje = self.onceki and y[3] != self.onceki[3]
-                self.onceki, self.web, self.sql = y, y[1], y[2]
-                self.web_ciz()
-                self.sql_ciz()
+                self.onceki, self.web, self.sql, self.docker = y, y[1], y[2], y[4]
+                self.hepsini_ciz()
                 if yeni_proje:
                     threading.Thread(target=g.web_yenile, daemon=True).start()
             return False
@@ -107,8 +122,10 @@ class Pencere(Gtk.Window):
         if self.mesgul:
             return
         self.mesgul = mesaj
-        self.web_ciz()
-        self.sql_ciz()
+        self.surec_yazi.set_text(mesaj)
+        self.ilerleme.set_text("")
+        self.surec.show()
+        self.hepsini_ciz()
 
         def ilerle(m):
             GLib.idle_add(lambda: self.ilerleme.set_text(m) and False)
@@ -122,6 +139,7 @@ class Pencere(Gtk.Window):
 
         def bitti(h):
             self.mesgul, self.onceki = "", None
+            self.surec.hide()
             self.bak()
             if h:
                 d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.OK, text=_("Olmadı"), secondary_text=h)
@@ -132,10 +150,10 @@ class Pencere(Gtk.Window):
             return False
         threading.Thread(target=calis, daemon=True).start()
 
-    def kur(self, ne):
+    def kur(self, ne, komut=None):
         """Paketleri yönetici izniyle kurar, ilerlemeyi yüzde olarak yazar."""
         def is_(yaz):
-            p = subprocess.Popen(["pkexec", YARDIMCI, "gelistirici", ne], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+            p = subprocess.Popen(komut or ["pkexec", YARDIMCI, "gelistirici", ne], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
             hata = []
             t = threading.Thread(target=lambda: hata.extend(p.stderr), daemon=True)
             t.start()
@@ -173,16 +191,6 @@ class Pencere(Gtk.Window):
         k.add(s)
         return s
 
-    def bekle_ciz(self, k):
-        s = Gtk.Box(spacing=10)
-        d = Gtk.Spinner()
-        d.start()
-        s.add(d)
-        s.add(yazi(self.mesgul))
-        self.ilerleme = yazi("", soluk=True, ellipsize=Pango.EllipsizeMode.END)
-        s.add(self.ilerleme)
-        k.add(s)
-
     def web_ciz(self):
         k = self.web_kart
         if not g.web_kurulu():
@@ -199,6 +207,7 @@ class Pencere(Gtk.Window):
                 b = dugme("phpMyAdmin", lambda: ac("xdg-open", f"http://localhost:{g.WEB}/phpmyadmin/"))
                 b.set_sensitive(self.web)
                 a.add(b)
+                a.add(dugme(_("Dışarıdan al"), self.disaridan))
                 a.add(dugme(_("Veritabanı bilgileri"), lambda: self.bilgi(_("Veritabanı bilgileri"), (
                     (_("Sunucu"), "127.0.0.1"), (_("Kapı"), "3306"), (_("Kullanıcı"), g.KULLANICI), (_("Parola"), g.parola())))))
                 k.add(a)
@@ -218,8 +227,6 @@ class Pencere(Gtk.Window):
                 o = Gtk.CheckButton(label=_("Oturum açılınca kendiliğinden başlasın"), active=os.path.exists(os.path.join(os.environ.get("XDG_CONFIG_HOME") or g.EV + "/.config", "systemd/user/default.target.wants", g.SERVIS[1])))
                 o.connect("toggled", lambda d: threading.Thread(target=g.servis, args=("enable" if d.get_active() else "disable", *g.SERVIS), daemon=True).start())
                 k.add(o)
-        if self.mesgul:
-            self.bekle_ciz(k)
         k.show_all()
 
     def sql_ciz(self):
@@ -239,25 +246,70 @@ class Pencere(Gtk.Window):
                 k.add(a)
         k.show_all()
 
+    def docker_ciz(self):
+        k, (d, n) = self.docker_kart, self.docker
+        s = self.bas(k, "Docker", {"yok": _("Docker, Compose ve Buildx. Kapları Whaler ile pencereden yönetirsin. Yaklaşık 250 MB iner."), "kapali": _("Kapalı"),
+                                   "hazir": _("Hazır, ilk kullanışta başlar"), "acik": _("Çalışıyor") + "  ·  " + _("{0} kap açık").format(n)}[d], None if d == "yok" else d == "acik")
+        if not self.mesgul:
+            if d == "yok":
+                b = dugme(_("Kur"), self.docker_sor, True)
+                b.get_accessible().set_name(_("Docker kur"))
+                s.pack_end(b, False, False, 0)
+            else:
+                ac_ = d != "acik"
+                s.pack_end(dugme(_("Başlat") if ac_ else _("Durdur"), lambda: self.arkada(_("Docker başlatılıyor…") if ac_ else _("Docker durduruluyor…"), self.kur("docker-ac" if ac_ else "docker-kapat")), ac_, width_request=110), False, False, 0)
+                a = Gtk.Box(spacing=8)
+                if g.flat_var("com.github.sdv43.whaler"):
+                    b = dugme(_("Whaler'ı aç"), lambda: ac("flatpak", "run", "com.github.sdv43.whaler"))
+                    b.set_sensitive(d != "kapali")
+                else:
+                    b = dugme(_("Whaler'ı kur"), lambda: self.arkada(_("Whaler kuruluyor…"), lambda y: g.flat_kur("com.github.sdv43.whaler", y)))
+                a.add(b)
+                a.add(dugme(_("Uçbirim"), lambda: ac("xfce4-terminal", "--working-directory", g.PROJE if os.path.isdir(g.PROJE) else g.EV)))
+                a.add(dugme(_("Docker Hub"), lambda: ac("xdg-open", "https://hub.docker.com/search?badges=official")))
+                k.add(a)
+        k.show_all()
+
+    def araclar(self):
+        """(ad, açıklama, kurulu mu, kuran iş, açan komut). Kuran iş None ise araç Yazılım Merkezi'nde gösterilir."""
+        flat = lambda ad: (lambda: g.flat_var(ad), lambda y: g.flat_kur(ad, y), ("flatpak", "run", ad))  # noqa: E731
+        return (
+            ("Visual Studio Code + .NET 10", _("C#, PHP, web ve SQL Server eklentileriyle. Microsoft'un kendi deposundan kurulur."), lambda: os.path.exists("/usr/bin/code"), self.vscode_kur, ("code",)),
+            (".NET 10 SDK", _("C# ve ASP.NET: dotnet new, build, run. VS Code istemeyenler için tek başına."), lambda: bool(g.dotnet_surum()), self.kur("dotnet"), None),
+            ("Notepad++", _("Windows'taki Notepad++'ın kendisi, Snap'ten Wine ile gelir. Snap desteği kapalıysa önce o açılır."), lambda: g.snap_var("notepad-plus-plus"), lambda y: self.snap_kur("notepad-plus-plus", y), ("snap", "run", "notepad-plus-plus")),
+            ("Postman", _("API isteklerini dene, kaydet, paylaş."), *flat("com.getpostman.Postman")),
+            ("DBeaver", _("Management Studio'nun yerine: SQL Server, MySQL ve diğerlerinde tablo gez, sorgu yaz."), *flat("io.dbeaver.DBeaverCommunity")),
+            ("JetBrains Rider", _("Visual Studio'ya en yakını: C#, ASP.NET, tasarım ve hata ayıklama. Ticari olmayan kullanım ücretsiz."), *flat("com.jetbrains.Rider")),
+            (_("Sanal Windows"), _("Asıl Visual Studio şartsa: Windows'u pencere içinde çalıştırır. En az 16 GB bellek ve kendi Windows lisansın gerekir."), *flat("org.gnome.Boxes")),
+        )
+
     def araclari_ciz(self):
         k = self.arac_kart
-        self.bas(k, _("Kod yazma araçları"), _("Visual Studio ve SQL Server Management Studio'nun Linux sürümü yok, Wine ile de çalışmazlar. Burada yerlerini tutanlar var."))
-        magaza = lambda x: lambda: ac("yazilim-merkezi", "--uygulama=" + x)  # noqa: E731
-        for ad, alt, m, is_ in (
-                ("Visual Studio Code + .NET 10", _("C#, PHP, web ve SQL Server eklentileriyle. Microsoft'un kendi deposundan kurulur."), _("Kur"), self.vscode),
-                ("JetBrains Rider", _("Visual Studio'ya en yakını: C#, ASP.NET, tasarım ve hata ayıklama. Ticari olmayan kullanım ücretsiz."), _("Göster"), magaza("com.jetbrains.Rider")),
-                ("DBeaver", _("Management Studio'nun yerine: SQL Server, MySQL ve diğerlerinde tablo gez, sorgu yaz."), _("Göster"), magaza("io.dbeaver.DBeaverCommunity")),
-                (_("Sanal Windows"), _("Asıl Visual Studio şartsa: Windows'u pencere içinde çalıştırır. En az 16 GB bellek ve kendi Windows lisansın gerekir."), _("Göster"), magaza("org.gnome.Boxes"))):
+        yazili = getattr(self, "ara", None) and self.ara.get_text()
+        self.bas(k, _("Geliştirme araçları"), _("Visual Studio ve SQL Server Management Studio'nun Linux sürümü yok, Wine ile de çalışmazlar. Burada yerlerini tutanlar var."))
+        for ad, alt, var, kuran, acan in self.araclar():
             r = Gtk.Box(spacing=10)
             r.get_style_context().add_class("proje")
             y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             y.add(yazi(ad, kalin=True))
             y.add(yazi(alt, .92, soluk=True))
             r.pack_start(y, True, True, 0)
-            if is_ == self.vscode and os.path.exists("/usr/bin/code"):
-                m = _("Aç")
-            r.pack_end(dugme(m, is_), False, False, 0)
+            if var():
+                b = dugme(_("Aç"), lambda acan=acan: ac(*acan)) if acan else yazi("✓ " + g.dotnet_surum(), soluk=True)
+            else:
+                b = dugme(_("Kur"), lambda ad=ad, kuran=kuran: self.arkada(_("{0} kuruluyor…").format(ad), kuran, self.vscode_eklenti if ad.startswith("Visual") else None))
+                b.get_accessible().set_name(_("{0} kur").format(ad))
+                b.set_sensitive(not self.mesgul)
+            r.pack_end(b, False, False, 0)
             k.add(r)
+        s = Gtk.Box(spacing=8, margin_top=4)
+        self.ara = Gtk.SearchEntry(placeholder_text=_("Başka araç ara: Ubuntu, Flathub ve Snap"), text=yazili or "")
+        bul = lambda: self.ara.get_text().strip() and ac("yazilim-merkezi", "--ara=" + self.ara.get_text().strip())  # noqa: E731
+        self.ara.connect("activate", lambda *_x: bul())
+        s.pack_start(self.ara, True, True, 0)
+        s.add(dugme(_("Ara"), bul))
+        k.add(s)
+        k.show_all()
 
     # --- İşler
     def baslat(self):
@@ -269,21 +321,79 @@ class Pencere(Gtk.Window):
     def kod(self, yol):
         ac("code", yol) if os.path.exists("/usr/bin/code") else ac("thunar", yol)
 
-    def vscode(self):
-        if os.path.exists("/usr/bin/code"):
-            ac("code")
-            return
-        def eklenti():
-            for e in ("ms-dotnettools.csharp", "ms-mssql.mssql", "bmewburn.vscode-intelephense-client", "MS-CEINTL.vscode-language-pack-tr"):
-                subprocess.run(["code", "--install-extension", e], capture_output=True, timeout=180)
+    def vscode_kur(self, yaz):
+        return self.kur("microsoft")(yaz)
 
-        def bitti():
-            for c in self.arac_kart.get_children():
-                c.destroy()
-            self.araclari_ciz()
-            self.arac_kart.show_all()
-            threading.Thread(target=eklenti, daemon=True).start()
-        self.arkada(_("VS Code ve .NET kuruluyor…"), self.kur("microsoft"), bitti)
+    def vscode_eklenti(self):
+        def is_():
+            for e in ("ms-dotnettools.csharp", "ms-mssql.mssql", "ms-azuretools.vscode-docker", "bmewburn.vscode-intelephense-client", "MS-CEINTL.vscode-language-pack-tr"):
+                subprocess.run(["code", "--install-extension", e], capture_output=True, timeout=180)
+        threading.Thread(target=is_, daemon=True).start()
+
+    def snap_kur(self, ad, yaz):
+        """Snap desteği kapalıysa önce onu açar."""
+        if not snaplar.acik():
+            h = self.kur(None, snaplar.ac_komutu())(yaz)
+            if h:
+                return h
+        try:
+            snaplar.isle("install", ad, lambda o: yaz(f"%{o * 100:.0f}"))
+        except snaplar.SnapHata as h:
+            return _("İzin verilmedi, kurulmadı.") if h.tur == "iptal" else str(h) or _("Kurulamadı.")
+        return ""
+
+    def docker_sor(self):
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE, text=_("Docker kurulsun mu?"),
+                              secondary_text=_("Docker ve Whaler kurulur. Docker kullanan hesap yönetici kadar yetkili olur, tanımadığın kapları çalıştırma.\n\nAçtığın kapılar yalnız bu bilgisayardan görünür, ağa açılmaz."))
+        d.add_button(_("Vazgeç"), Gtk.ResponseType.CANCEL)
+        d.add_button(_("Kur"), Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+
+        def is_(yaz):
+            return self.kur("docker")(yaz) or g.flat_kur("com.github.sdv43.whaler", yaz)
+
+        def yanit(d, r):
+            d.destroy()
+            if r == Gtk.ResponseType.OK:
+                self.arkada(_("Docker kuruluyor…"), is_)
+        d.connect("response", yanit)
+        d.show_all()
+
+    def disaridan(self):
+        """XAMPP'ın htdocs'u, Laragon'un www'si, tek bir proje klasörü ya da .sql yedeği."""
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE, text=_("Ne alalım?"),
+                              secondary_text=_("XAMPP'ta xampp/htdocs, Laragon'da laragon/www klasörünü seçersen içindeki bütün projeler gelir. Asılları yerinde kalır.\n\nVeritabanını eski bilgisayarda phpMyAdmin'den .sql olarak dışa aktar, sonra buradan seç."))
+        d.add_button(_("Vazgeç"), Gtk.ResponseType.CANCEL)
+        d.add_button(_("Veritabanı (.sql)"), 2)
+        d.add_button(_("Proje klasörü"), 1).get_style_context().add_class("suggested-action")
+
+        def sec(d, r):
+            d.destroy()
+            if r not in (1, 2):
+                return
+            f = Gtk.FileChooserNative.new(_("Proje klasörünü seç") if r == 1 else _("Yedek dosyasını seç"), self, Gtk.FileChooserAction.SELECT_FOLDER if r == 1 else Gtk.FileChooserAction.OPEN, _("Seç"), _("Vazgeç"))
+            if r == 2:
+                u = Gtk.FileFilter()
+                u.set_name("SQL")
+                u.add_pattern("*.sql")
+                f.add_filter(u)
+            y = f.get_filename() if f.run() == Gtk.ResponseType.ACCEPT else None
+            f.destroy()
+            if not y:
+                return
+
+            def is_(_y):
+                if r == 1:
+                    g.proje_al(y)
+                    return ""
+                if not g.web_calisiyor():
+                    h = g.web_ac()
+                    if h:
+                        return h
+                g.vt_al(y)
+                return ""
+            self.arkada(_("Alınıyor…"), is_)
+        d.connect("response", sec)
+        d.show_all()
 
     def sql_sor(self):
         with open("/proc/meminfo", encoding="ascii") as f:

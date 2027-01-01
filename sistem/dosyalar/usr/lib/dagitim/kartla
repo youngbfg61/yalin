@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+"""Uygulamayı güçlü ekran kartıyla açar: harici kart takılıysa onunla, değilse içteki ikinci kartla.
+Kullanım: kartla KOMUT [...]   kartla --goster (seçilecek kartın ortam değişkenleri)"""
+import glob
+import os
+import shutil
+import sys
+
+SYS = os.environ.get("DAGITIM_SYS", "/sys")
+
+
+def oku(y):
+    try:
+        with open(y, encoding="ascii", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def harici_mi(y):
+    """Çekirdek dıştan takılanları işaretler. Kart, kutunun içindeki köprünün altında durduğu için üstlerine de bakılır."""
+    y = os.path.realpath(y)
+    while "/pci" in y:
+        if oku(y + "/removable") == "removable":
+            return True
+        y = os.path.dirname(y)
+    return False
+
+
+def ortam():
+    kart = [y for y in sorted(glob.glob(SYS + "/bus/pci/devices/*")) if oku(y + "/class").startswith("0x03") and os.path.exists(y + "/driver")]
+    dis = [y for y in kart if harici_mi(y)]
+    if not dis:
+        return None
+    y = dis[0]
+    if oku(y + "/vendor") == "0x10de":
+        if os.path.basename(os.path.realpath(y + "/driver")) != "nvidia":
+            return {"DRI_PRIME": "pci-" + os.path.basename(y).replace(":", "_").replace(".", "_")}
+        o = {"__NV_PRIME_RENDER_OFFLOAD": "1", "__GLX_VENDOR_LIBRARY_NAME": "nvidia", "__VK_LAYER_NV_optimus": "NVIDIA_only"}
+        nv = [x for x in kart if oku(x + "/vendor") == "0x10de"]
+        if len(nv) > 1:
+            o["__NV_PRIME_RENDER_OFFLOAD_PROVIDER"] = f"NVIDIA-G{nv.index(y)}"
+        return o
+    return {"DRI_PRIME": "pci-" + os.path.basename(y).replace(":", "_").replace(".", "_")}
+
+
+def main():
+    o = ortam()
+    if sys.argv[1:] == ["--goster"]:
+        print(" ".join(f"{a}={d}" for a, d in (o or {}).items()) or "harici kart yok")
+        return
+    if len(sys.argv) < 2:
+        sys.exit("Kullanım: kartla KOMUT")
+    k = sys.argv[1:]
+    if o:
+        os.environ.update(o)
+    elif shutil.which("switcherooctl"):
+        k = ["switcherooctl", "launch", *k]
+    try:
+        os.execvp(k[0], k)
+    except OSError as h:
+        sys.exit(str(h))
+
+
+if __name__ == "__main__":
+    main()
