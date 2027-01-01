@@ -18,7 +18,7 @@ Alt katman Ubuntu'nun kendi ayarlarıyla çalışır, üst katman Yalın'dır. �
 | NVIDIA | Debian `non-free`, Secure Boot kapalıyken | `ubuntu-drivers` seçer, Canonical imzalı hazır modül |
 | Tarayıcı motoru | Debian `firefox-esr` | Mozilla'nın APT deposundan `firefox-esr` (Ubuntu paketi Snap kurar) |
 | .NET | Microsoft deposu | Ubuntu deposu |
-| Snap | yok | yok, `snapd` ayrıca engelli (`/etc/apt/preferences.d/yalin-snapsiz`) |
+| Snap | yok | yok, `snapd` ayrıca engelli (`/etc/apt/preferences.d/yalin-snapsiz`). 3.1.1'den beri kullanıcı Yazılım Merkezi'nden açabilir |
 | Güncelleme deposu | `/yalin/depo` | `/yalin/ubuntu` |
 
 Debian ve Ubuntu depoları hiçbir yerde birlikte kullanılmaz. `yalin-temel` 3.x paketi Ubuntu 26.04 dışında kurulmayı reddeder.

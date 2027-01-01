@@ -236,6 +236,8 @@ def arayuz():
             self.ekran()
             self.harici()
             self.baglanti()
+            if len(self.son[0]) > 1:
+                self.guclu()
             self.show_all()
 
         def bak(self):
@@ -307,8 +309,6 @@ def arayuz():
             nv = [k for k in liste if k["uretici"] == "NVIDIA"]
             if any(k["surucu"] != "nvidia" for k in nv):
                 self.nvidia()
-            if len(liste) > 1:
-                self.guclu()
 
         def harici(self):
             self.baslik(_("Harici ekran kartı"))
