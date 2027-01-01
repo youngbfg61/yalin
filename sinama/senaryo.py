@@ -726,15 +726,27 @@ def windows(taban):
     kontrol("Bizim depo yokken de denetleniyor", r[0] == 0)
     r = m.calistir("/usr/lib/dagitim/guncelle-yardimci wine >/tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -4; exit $k", sure=1500)
     kontrol("Wine kuruldu", r[0] == 0 and not m.calistir("wine --version", "genc", 120)[0])
-    m.calistir("cd; curl -sSfO http://10.0.2.2:8000/deneme64.exe; curl -sSfO http://10.0.2.2:8000/deneme32.exe; (xdg-open deneme64.exe >/dev/null 2>&1 &); sleep 8", "genc")
-    m.resim("x1-sor")
-    m.bas("tab", "tab", "ret")
+    # Kullanıcı gibi: dosyaya çift tıklama (xdg-open) ve uçbirimden elle yazma. Aracın arkadan doğrudan başlattığı Wine pencere açmıyor
+    m.calistir("cd; curl -sSfO http://10.0.2.2:8000/deneme64.exe; curl -sSfO http://10.0.2.2:8000/deneme32.exe", "genc")
+    acik = "for i in $(seq 120); do xdotool search --onlyvisible --name '^Deneme$' && exit 0; sleep 1; done; cat ~/.cache/exe-ac.log | tail -n 8; exit 1"
     for b in ("64", "32"):
-        if b == "32":
-            m.calistir("(cd; wine deneme32.exe >/tmp/w32.log 2>&1 &) ; true", "genc")
-        kontrol(f"{b} bit program açıldı", not m.calistir("for i in $(seq 120); do xdotool search --onlyvisible --name '^Deneme$' && exit 0; sleep 1; done; tail -n 5 ~/.cache/exe-ac.log /tmp/w32.log; exit 1", "genc", 150)[0])
+        m.calistir(f"cd; (xdg-open deneme{b}.exe >/dev/null 2>&1 &); sleep 8", "genc")
+        m.resim(f"x1-sor{b}")
+        m.bas("tab", "tab", "ret")
+        kontrol(f"{b} bit program çift tıklamayla açıldı", not m.calistir(acik, "genc", 150)[0])
+        time.sleep(2)
         m.resim(f"x2-program{b}")
-        m.calistir("xdotool search --onlyvisible --name '^Deneme$' windowactivate --sync key Return; sleep 4", "genc")
+        m.bas("ret")
+        time.sleep(8)
+    m.bas("ctrl+alt+t")
+    time.sleep(5)
+    for b in ("64", "32"):
+        m.yaz(f"wine deneme{b}.exe\n")
+        kontrol(f"{b} bit program uçbirimden açıldı", not m.calistir(acik, "genc", 150)[0])
+        time.sleep(2)
+        m.resim(f"x3-ucbirim{b}")
+        m.bas("ret")
+        time.sleep(8)
     m.kapat()
 
 
