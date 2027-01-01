@@ -94,6 +94,8 @@ jobs:
             [ -d /mnt/iso ] || printf '\n**İlk kez kuracaksan** [%s ISO](https://github.com/%s/releases/tag/%s) dosyasını kur, Güncelleme Yöneticisi %s sürümüne yükseltir.\n' "$ISO_ETIKETI" "$GITHUB_REPOSITORY" "$ISO_ETIKETI" "$SURUM"
           } > /tmp/notlar.md
           e=(cikis/ubuntu/"$KOD-temel_${SURUM}_all.deb"); [ -d /mnt/iso ] && e=(/mnt/iso/*)
-          # Etiket önceden konduysa onu kullan: GitHub, iş akışı dosyaları farklı bir daldan etiket açtırmayabilir
-          h=(--target "$(git rev-parse HEAD)"); git ls-remote --exit-code --tags origin "v$SURUM" >/dev/null && h=(--verify-tag)
-          gh release create "v$SURUM" "${e[@]}" "${h[@]}" --latest --title "$AD $SURUM $SURUM_ADI" --notes-file /tmp/notlar.md
+          k=$(git rev-parse HEAD)
+          printf '\nKaynak kodu: [%s](https://github.com/%s/tree/%s)\n' "${k:0:7}" "$GITHUB_REPOSITORY" "$k" >> /tmp/notlar.md
+          # GitHub, iş akışı dosyaları farklı bir daldan etiket açtırmayabilir: o zaman etiket main'de açılır, kaynak bağı notlardadır
+          yap() { gh release create "v$SURUM" "${e[@]}" "$@" --latest --title "$AD $SURUM $SURUM_ADI" --notes-file /tmp/notlar.md; }
+          yap --target "$k" || { echo "::warning::Etiket main dalında açılıyor"; yap --target main; }
