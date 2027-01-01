@@ -50,6 +50,29 @@ VITRIN = (
     (_("Üretim ve iş"), ("org.gimp.gimp", "com.obsproject.studio", "org.kde.kdenlive", "org.inkscape.inkscape", "org.blender.blender",
                          "org.audacityteam.audacity", "org.kde.krita", "com.visualstudio.code", "org.onlyoffice.desktopeditors")),
 )
+# Ana sayfadakilerin kısa tanıtımı. Liste henüz inmemişken de ana sayfa bunlarla dolu gelir, Flathub'dan kurulurlar
+HAZIR = {x[0].split("/")[0].lower(): x for x in (
+    ("com.google.Chrome", "Google Chrome", _("Google'ın internet tarayıcısı")), ("com.spotify.Client", "Spotify", _("Müzik ve podcast dinle")),
+    ("com.discordapp.Discord", "Discord", _("Arkadaşlarınla sesli ve yazılı sohbet")), ("org.telegram.desktop", "Telegram", _("Hızlı mesajlaşma")),
+    ("us.zoom.Zoom", "Zoom", _("Görüntülü toplantı")), ("org.videolan.VLC", "VLC", _("Her türlü video ve müziği oynatır")),
+    ("com.rtosta.zapzap", "ZapZap", _("WhatsApp masaüstünde")), ("org.mozilla.Thunderbird", "Thunderbird", _("E-posta, takvim ve kişiler")),
+    ("org.qbittorrent.qBittorrent", "qBittorrent", _("Torrent indirici")), ("com.valvesoftware.Steam", "Steam", _("Oyun mağazası ve kütüphanesi")),
+    ("com.heroicgameslauncher.hgl", "Heroic", _("Epic, GOG ve Amazon oyunları")), ("net.lutris.Lutris", "Lutris", _("Bütün oyunların tek yerde")),
+    ("org.prismlauncher.PrismLauncher", "Prism Launcher", _("Minecraft başlatıcısı")), ("net.supertuxkart.SuperTuxKart", "SuperTuxKart", _("Eğlenceli kart yarışı")),
+    ("com.play0ad.zeroad", "0 A.D.", _("Tarihi strateji oyunu")), ("org.gimp.GIMP", "GIMP", _("Fotoğraf ve resim düzenleyici")),
+    ("com.obsproject.Studio", "OBS Studio", _("Ekran kaydı ve canlı yayın")), ("org.kde.kdenlive", "Kdenlive", _("Video düzenleyici")),
+    ("org.inkscape.Inkscape", "Inkscape", _("Vektör çizim")), ("org.blender.Blender", "Blender", _("3D modelleme ve animasyon")),
+    ("org.audacityteam.Audacity", "Audacity", _("Ses kaydı ve düzenleme")), ("org.kde.krita", "Krita", _("Dijital çizim ve boyama")),
+    ("com.visualstudio.code", "VS Code", _("Kod düzenleyici")), ("org.onlyoffice.desktopeditors", "ONLYOFFICE", _("Word, Excel ve PowerPoint dosyaları")))}
+
+
+def hazir(k):
+    """Listede henüz olmayan ana sayfa uygulaması, listedekiyle aynı alanlarla."""
+    a, ad, oz = HAZIR[k]
+    return {"kimlik": k, "ad": ad, "ozet": oz, "kategori": ",", "aciklama": oz, "gelistirici": "", "lisans": "", "site": "", "dogrulanmis": 0, "resimler": "[]", "simge": "",
+            "deb": "", "flat": f"app/{a}/x86_64/stable", "flat_surum": "", "tarih": 0, "sad": katalog.sade(ad), "ara": "", "simge_url": ""}
+
+
 ONCELIK = {k: i for i, k in enumerate(x for _b, l in VITRIN for x in l)}
 SAYFA = 48
 CSS = b"""
@@ -137,6 +160,24 @@ class Katalog:
             self.b.close()
         self.b = sqlite3.connect(f"file:{katalog.DOSYA}?mode=ro", uri=True)
         self.b.row_factory = sqlite3.Row
+        self.damga = self.dosya()
+
+    @staticmethod
+    def dosya():
+        try:
+            s = os.stat(katalog.DOSYA)
+            return s.st_ino, s.st_mtime_ns
+        except OSError:
+            return None
+
+    def yenilendi(self):
+        """Başka bir süreç (oturum açılışındaki hazırlık) listeyi biz açtıktan sonra yenilemiş mi?"""
+        return self.dosya() not in (None, self.damga if self.b else None)
+
+    def sayi(self):
+        """(Ubuntu uygulaması, Flathub uygulaması)"""
+        s = self.b.execute("select sum(deb!=''), sum(flat!='') from uyg").fetchone() if self.b else (0, 0)
+        return s[0] or 0, s[1] or 0
 
     def sor(self, kosul, *deger):
         return self.b.execute(f"select * from uyg where {kosul}", deger).fetchall() if self.b else []
@@ -211,14 +252,14 @@ class Flat:
             return []
         return [r for r in self.kurulum().list_installed_refs_for_update(None)]
 
-    def liste_tazele(self):
-        """Flathub listesi yoksa ya da bir günden eskiyse indirir."""
+    def liste_tazele(self, zorla=False):
+        """Flathub listesi yoksa ya da bir günden eskiyse indirir. zorla: elde hiç uygulama yok, damgaya bakma."""
         if not self.F:
             return False
         z = f"{katalog.FLATHUB}/appstream.xml.gz"
         damga = os.path.join(katalog.KLASOR, "flathub-denendi")
         try:
-            if os.path.exists(z) and time.time() - os.stat(damga).st_mtime < 86400:
+            if not zorla and os.path.exists(z) and time.time() - os.stat(damga).st_mtime < 86400:
                 return False
         except OSError:
             pass
@@ -469,79 +510,85 @@ class Merkez(Gtk.ApplicationWindow):
 
     # --- Açılış: eldeki listeyle hemen aç, tazesini arkada hazırla
     def baslat(self):
-        self.hedef, self.taze, self.flat_yok = None, False, False
-        if katalog.guncel(DIL) or os.path.exists(katalog.DOSYA):
-            try:
+        """Ana sayfa liste hiç yokken de dolu gelir (HAZIR), liste indikçe yerini gerçeği alır."""
+        self.hedef, self.taze, self.durum_yazi, self.sayilar = None, False, "", (0, 0)
+        try:
+            if os.path.exists(katalog.DOSYA):
                 self.kat.ac()
-                if self.kat.sor("1 limit 1"):
-                    self.goster_ilk()
-            except sqlite3.Error:
-                self.kat.b = None
-        if not self.kat.b or not self.yigin.get_visible_child_name() or self.yigin.get_visible_child_name() == "bekle":
-            self.don.start()
-            self.yigin.set_visible_child_name("bekle")
-        arkada(self.uret, self.uretildi)
+        except sqlite3.Error:
+            self.kat.b = None
+        self.sayilar = self.kat.sayi()
+        if not self.sayilar[1]:
+            self.durum_yazi = "iniyor"
+        self.kesfet_doldur()
+        self.git("kesfet")
+        self.listeyi_tazele()
         arkada(lambda: (deb_kurulular(), self.flat.kurulular()), self.kurulu_geldi)
+        GLib.timeout_add_seconds(4, self.dosyaya_bak)
 
     def uret(self):
-        """Yeni liste varsa kataloğu ayrı süreçte yeniler. True: değişti."""
-        if os.environ.get("DAGITIM_KATALOG"):
-            return False
-        if katalog.guncel(DIL):
-            return False
+        """Kaynaklar değiştiyse kataloğu ayrı süreçte yeniler."""
+        if os.environ.get("DAGITIM_KATALOG") or katalog.guncel(DIL):
+            return
         r = subprocess.run([sys.executable, "/usr/share/dagitim/katalog.py", DIL], capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(r.stderr[-400:])
-        return True
 
-    def uretildi(self, degisti, hata, son=False):
-        if degisti or not self.kat.b:
+    def listeyi_tazele(self):
+        self.taze = False
+
+        def ilk():
+            self.uret()
+
+        def sonra(_s, _h):
+            self.yenile()
+            deb, flat = self.sayilar
+
+            def indir_():
+                hata = None
+                if not deb and os.path.exists(YARDIMCI) and not os.environ.get("DAGITIM_KATALOG"):  # Yeni kurulan sistemde Ubuntu listesi de inmemiştir
+                    subprocess.run(["pkexec", YARDIMCI, "denetle"], stdin=subprocess.DEVNULL, capture_output=True)
+                    self.uret()
+                try:
+                    self.flat.liste_tazele(not flat)
+                except GLib.Error as h:
+                    hata = h
+                self.uret()
+                if hata:
+                    raise hata
+            arkada(indir_, bitti)
+
+        def bitti(_s, hata):
+            self.taze = True
+            self.durum_yazi = "" if self.sayilar[1] or self.kat.yenilendi() and not hata else "yok" if self.flat.F else ""
+            self.yenile(True)
+            if self.hedef:
+                h, self.hedef = self.hedef, None
+                self.istek(*h)
+        arkada(ilk, sonra)
+
+    def yenile(self, zorla=False):
+        """Katalog dosyası yenilendiyse açar, ana sayfa yeni gelenlerle çizilir."""
+        degisti = False
+        if self.kat.yenilendi():
             try:
                 self.kat.ac()
-                if self.yigin.get_visible_child_name() == "bekle" or not self.kat.sor("1 limit 1") or self.ilk_flat():
-                    self.goster_ilk()
+                degisti = True
             except sqlite3.Error:
-                pass
-        if not son:
-            def tazele():
-                try:
-                    taze = time.time() - os.path.getmtime(katalog.FLATHUB + "/appstream.xml.gz") < 43200 or time.time() - os.path.getmtime(katalog.KLASOR + "/bakildi") < 21600
-                except OSError:
-                    taze = False
-                if taze and self.kat.b and self.kat.sor("flat!='' limit 1"):
-                    return False
-                s = self.flat.liste_tazele()
-                os.makedirs(katalog.KLASOR, exist_ok=True)
-                with open(katalog.KLASOR + "/bakildi", "w", encoding="ascii"):
-                    pass
-                return self.uret() if s else False
-            arkada(tazele, lambda d, h: self.uretildi(d, h, True))
-            return
-        self.taze = True
-        if hata and self.kat.b and self.flat.F and not self.kat.sor("flat!='' limit 1"):
-            self.flat_yok = True
+                self.kat.b = None
+        once, self.sayilar = self.sayilar, self.kat.sayi()
+        if self.sayilar[1]:
+            self.durum_yazi = ""
+        if zorla or bool(once[1]) != bool(self.sayilar[1]) or not once[1] and degisti:
             self.kesfet_doldur()
-        if self.hedef and self.kat.b:
-            self.goster_ilk()
-        elif self.yigin.get_visible_child_name() == "bekle":
-            self.don.stop()
-            self.bekle_yazi.set_text(_("Uygulama listesi alınamadı. İnternet bağlantını kontrol edip yeniden aç."))
-
-    def ilk_flat(self):
-        """Flathub ilk kez geldi mi? Sadece o zaman Keşfet yeniden çizilir."""
-        if self.yigin.get_visible_child_name() != "kesfet" or self.ones or not self.kat.sor("flat!='' limit 1"):
-            return False
-        return True
-
-    def goster_ilk(self):
-        self.ones = bool(self.kat.sor("flat!='' limit 1"))
-        self.don.stop()
-        self.kesfet_doldur()
-        if self.hedef:
+        if degisti and self.hedef:
             h, self.hedef = self.hedef, None
             self.istek(*h)
-        elif self.yigin.get_visible_child_name() == "bekle":
-            self.git("kesfet")
+
+    def dosyaya_bak(self):
+        if self.kat.yenilendi():
+            self.yenile()
+        return not (self.sayilar[0] and self.sayilar[1] and self.taze)
 
     def kurulu_geldi(self, s, _hata):
         if s:
@@ -555,11 +602,8 @@ class Merkez(Gtk.ApplicationWindow):
 
     def istek(self, tur, deger=""):
         """Komut satırından gelen hedef."""
-        if not self.kat.b:
-            self.hedef = (tur, deger)
-            return
         if tur == "uygulama":
-            u = self.kat.bir(deger)
+            u = self.kat.bir(deger) or (hazir(katalog.kimlik(deger)) if katalog.kimlik(deger) in HAZIR else None)
             if u:
                 self.ayrinti(u)
             elif not self.taze:  # Flathub listesi inince yeniden bakılır
@@ -573,6 +617,9 @@ class Merkez(Gtk.ApplicationWindow):
                 self.git("kesfet")
                 self.arama.set_text(deger.split(".")[-1])
         elif tur == "ara":
+            if not any(self.sayilar) and not self.taze:
+                self.hedef = (tur, deger)
+                return
             self.arama.set_text(deger)
         elif tur in ("guncel", "kurulu"):
             self.git(tur)
@@ -581,8 +628,6 @@ class Merkez(Gtk.ApplicationWindow):
 
     # --- Gezinme
     def git(self, ad):
-        if not self.kat.b and ad == "kesfet":
-            return
         self.geri.set_visible(ad == "ayrinti" or ad == "liste" and bool(self.arama.get_text()))
         if ad in self.sekme:
             self.gecmis = ad
@@ -777,7 +822,7 @@ class Merkez(Gtk.ApplicationWindow):
         a = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, min_children_per_line=3, homogeneous=True,
                         column_spacing=12, row_spacing=12, valign=Gtk.Align.START)
         for u in liste:
-            a.add(self.kart(u))
+            self.parca(a, lambda u=u: self.kart(u))
         return a
 
     @staticmethod
@@ -788,24 +833,51 @@ class Merkez(Gtk.ApplicationWindow):
     def kesfet_doldur(self):
         k = self.sayfa["kesfet"]
         self.bosalt(k)
-        one = [(u, m) for u, m in ((self.kat.bir(x), m) for x, m in ONE) if u]
+
+        def bul(x):
+            u = self.kat.bir(x)
+            return {**dict(u), "ozet": HAZIR[x][2]} if u and x in HAZIR and DIL[:2] == "tr" else u or (hazir(x) if self.flat.F and x in HAZIR else None)
+        one = [(u, m) for u, m in ((bul(x), m) for x, m in ONE) if u]
         if one:  # Her gün başka bir uygulama öne çıkar
-            k.add(self.afis(*one[int(time.time() // 86400) % len(one)]))
-        if self.flat_yok:
-            k.add(yazi(_("Flathub listesi alınamadı, şimdilik yalnız Ubuntu uygulamaları görünüyor. İnternet gelince yeniden aç."), wrap=True, soluk=True))
+            self.parca(k, lambda: self.afis(*one[int(time.time() // 86400) % len(one)]))
+        if self.durum_yazi == "iniyor":
+            s = Gtk.Box(spacing=12)
+            s.pack_start(Gtk.Spinner(active=True), False, False, 0)
+            s.pack_start(yazi(_("Uygulama listesi indiriliyor. İlk açılışta birkaç dakika sürebilir, aşağıdakileri hemen kurabilirsin."), soluk=True, wrap=True), True, True, 0)
+            k.add(s)
+        elif self.durum_yazi == "yok":
+            s = Gtk.Box(spacing=12)
+            s.pack_start(yazi(_("Bütün uygulamaların listesi alınamadı. İnternet bağlantını kontrol et."), soluk=True, wrap=True), True, True, 0)
+            d = Gtk.Button(label=_("Yeniden dene"), valign=Gtk.Align.CENTER)
+
+            def yeniden(*_x):
+                self.durum_yazi = "iniyor"
+                self.kesfet_doldur()
+                self.listeyi_tazele()
+            d.connect("clicked", yeniden)
+            s.pack_start(d, False, False, 0)
+            k.add(s)
         for ad, kodlar in VITRIN:
-            l = [u for u in (self.kat.bir(x) for x in kodlar) if u]
+            l = [u for u in (bul(x) for x in kodlar) if u]
             if l:
                 k.add(yazi(ad, 1.25, True, margin_top=8))
-                k.add(self.izgara(l))
+                self.parca(k, lambda l=l: self.izgara(l))
         k.show_all()
+
+    @staticmethod
+    def parca(k, yap):
+        """Bir parça çizilemezse sayfanın geri kalanı yine gelsin."""
+        try:
+            k.add(yap())
+        except Exception as h:
+            print("yazilim-merkezi:", h, file=sys.stderr)
 
     def liste(self, baslik, uygulamalar, bos=""):
         k = self.sayfa["liste"]
         self.bosalt(k)
         k.add(yazi(baslik, 1.3, True))
         if not uygulamalar:
-            k.add(yazi(bos, wrap=True, soluk=True))
+            k.add(yazi(bos or (_("Liste henüz iniyor, birazdan yeniden bak.") if not self.taze else _("Burada uygulama bulunamadı.")), wrap=True, soluk=True))
         a = self.izgara(uygulamalar[:SAYFA])
         k.add(a)
         kalan = uygulamalar[SAYFA:]

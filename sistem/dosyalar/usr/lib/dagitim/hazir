@@ -228,7 +228,9 @@ if __name__ == "__main__":
                 return f.read().strip() == "rihtim"
         except OSError:
             return False
+    HIZLI = os.path.join(os.path.dirname(DUZEN), "dagitim-hizli")
     COCUK["/usr/lib/dagitim/rihtim"] = [0, 0.0, 0]
+    COCUK["/usr/lib/dagitim/hizli-ayarlar"] = [0, 0.0, 0]
 
     def topla(*_x):
         try:
@@ -245,13 +247,15 @@ if __name__ == "__main__":
 
     def bak():
         for y, c in COCUK.items():
-            gerek = y.endswith("baslat") or rihtim_gerek()
+            gerek = y.endswith("baslat") or (os.path.exists(HIZLI) if y.endswith("hizli-ayarlar") else rihtim_gerek())
             if c[0] and not gerek:
                 os.kill(c[0], signal.SIGTERM)
             elif not c[0] and gerek and c[2] < 4:  # Çöktüyse yeniden aç, üst üste çöküyorsa bırak
                 c[2] = c[2] + 1 if time.time() - c[1] < 60 else 0
                 c[1] = time.time()
                 c[0] = cocuk(lambda y=y: calistir(y, []))
+                if c[2] >= 4 and y.endswith("hizli-ayarlar"):  # Açılamıyor: kullanıcı saatsiz ve sessiz kalmasın, eski simgeler dönsün
+                    subprocess.Popen(["gorunum", "--hizli", "kapat"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     bak()
     cocuk(onbellek)
     dinleyen.settimeout(2)

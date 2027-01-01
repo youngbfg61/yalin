@@ -1,5 +1,5 @@
-Yeni temel: Yalın artık Ubuntu 26.04 LTS üzerine kurulu. Çekirdek, donanım yazılımları ve ağ ayarları Ubuntu'nunkiler.
-Uygulamalar aynı: Yazılım Merkezi, Yalın AI, Yalın Tarayıcı, Yalın Geliştirici, Windows uygulamaları ve masaüstü olduğu gibi duruyor.
-NVIDIA sürücüsü artık Ubuntu'nun imzalı hazır modülüyle kurulur, Secure Boot'u kapatmak çoğu kartta gerekmez.
-Snap yok: uygulamalar Ubuntu deposundan ve Flathub'dan gelir.
-Yalın 2.x güncellemeyle 3.0'a geçmez, yeni ISO ile kurulum gerekir. 2.x güvenlik güncellemelerini Debian'dan almayı sürdürür.
+Hızlı Ayarlar: sağ alttaki ağ, ses, pil ve saat tek düğme oldu. Wi-Fi, Bluetooth, ses, parlaklık, güç modu, koyu mod ve gece ışığı aynı panelde. Kısayolu Win+A.
+Bildirim merkezi ve takvim: kaçırdığın bildirimler panelde durur, takvim hemen altında.
+Wi-Fi ağını panelden seçip parolanı oraya yazarsın. "Wi-Fi'yi düzelt" düğmesi listenin altında.
+Yazılım Merkezi: ana sayfa artık liste inmeden de dolu açılır, liste inince kendini yeniler.
+Yeni arka plan: Kapadokya'da gün doğumu, 3D. Koyu modda gecesi gelir. Kendi seçtiğin arka plan değişmez.

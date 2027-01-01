@@ -13,7 +13,7 @@ DUVAR = "/usr/share/backgrounds/dagitim"
 sys.path.insert(0, VERI)
 sys.dont_write_bytecode = True
 import hizli  # noqa: E402
-if not {"--duzen", "--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
+if not {"--duzen", "--hizli", "--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
     hizli.dene()
 from renkler import AILELER, EK_DUVAR  # noqa: E402
 from ceviri import _  # noqa: E402
@@ -22,8 +22,8 @@ AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "backgrounds")
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
 YAZI = "Inter 10"
-ILK_DUVAR = "gol"  # Kullanıcı seçene kadar gelen duvar kağıdı
-GORUNUM_SURUMU = "2.0"
+ILK_DUVAR = "kapadokya"  # Kullanıcı seçene kadar gelen duvar kağıdı
+GORUNUM_SURUMU = "3.1"
 TARIH = "\u2002%d.%m.%Y\u2002"  # Boşluklar saati panelin kenarından ayırır
 UCBIRIM = (("color-background", "string", "#182225"), ("color-foreground", "string", "#e4eae8"), ("color-cursor", "string", "#7bd0ca"),
            ("color-palette", "string", "#263238;#e0665b;#5fb58a;#d9b25f;#5b9bd1;#b382c9;#4fb3ad;#d5dcda;#54666d;#f08a80;#82d1a9;#efcf85;#86bbe8;#cfa3e0;#7bd0ca;#ffffff"))
@@ -157,6 +157,7 @@ def yeni_gorunum():
     else:  # 1.3 ve 1.4'ün ilk halinde duranlar
         varsayilan_duvar("cinar")
         varsayilan_duvar("sedir")
+        varsayilan_duvar("gol")
     # 1.5: yüksek panel, tarihli saat, ortada açılan pencereler. Sadece eski varsayılan duruyorsa
     if kanal_oku("xfce4-panel").get("/panels/panel-1/size") == "40" and duzen_oku() == "klasik":
         ayarla("xfce4-panel", "/panels/panel-1/size", 44)
@@ -189,8 +190,11 @@ def yeni_gorunum():
         ayarla("xfce4-desktop", f"/desktop-icons/file-icons/{a}", v)
     yaz("xfwm4", "/general/show_dock_shadow", "bool", False)  # Rıhtım kendi gölgesini çizer
     tarayici_simgesi()
-    if kimlikler() == KLASIK:  # Panelini kendi düzenlemiş kullanıcının paneline dokunulmaz
+    if kimlikler() == KLASIK and not onceki.startswith(("2", "3")):  # Panelini kendi düzenlemiş kullanıcının paneline dokunulmaz
         duzen_uygula("tek")
+    # 3.1: Hızlı Ayarlar. Ses, pil, yansıtma ve saat düğmelerinin yerini alır. Eski menülü düzeni seçende gelmez
+    if duzen_oku() != "klasik":
+        hizli_sec(True)
     os.makedirs(AYAR, exist_ok=True)
     with open(isaret, "w", encoding="utf-8") as f:
         f.write(GORUNUM_SURUMU)
@@ -221,6 +225,9 @@ KLASIK = [1, 2, 3, 4, 5, 6, 12, 7, 11, 8, 9, 10]  # Panel eklentileri: menü, k�
 TEK = [31, *KLASIK[1:]]  # Altta tek çubuk: eski menünün yerinde yeni Başlat
 UST = [31, 6, 12, 7, 11, 8, 9, 10]
 DUZEN = os.path.join(AYAR, "dagitim-duzen")
+HIZLI = os.path.join(AYAR, "dagitim-hizli")  # Varsa Hızlı Ayarlar açık (dagitim/hazir buna bakar)
+HIZLI_YER = ((12, "launcher"), (8, "pulseaudio"), (9, "power-manager-plugin"), (10, "clock"))  # Yerini aldığı eklentiler
+SES_TUSLARI = (("XF86AudioRaiseVolume", "+5"), ("XF86AudioLowerVolume", "-5"), ("XF86AudioMute", "sus"), ("XF86AudioMicMute", "mikrofon"))
 
 
 def kimlikler():
@@ -234,6 +241,57 @@ def duzen_oku():
             return f.read().strip()
     except OSError:
         return "klasik"
+
+
+def hizli_kimlik(kim, acik):
+    """Panel eklentilerinin listesine Hızlı Ayarlar'ı koyar ya da çıkarır, kullanıcının eklediklerine dokunmaz."""
+    if not acik:
+        return [y for x in kim for y in ([a for a, _t in HIZLI_YER if a not in kim] if x == 40 else [x])]
+    if 40 in kim:
+        return kim
+    tur = {int(m[1]): m[2] for m in re.finditer(r"^/plugins/plugin-(\d+)\s+(\S+)$", komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins", "-l", "-v").stdout, re.M)}
+    yerine = [a for a, t in HIZLI_YER if a in kim and tur.get(a) == t]
+    if 10 not in yerine:
+        return kim
+    return [40 if x == 10 else x for x in kim if x == 10 or x not in yerine]
+
+
+def hizli_sec(acik, yenile=True):
+    """Hızlı Ayarlar düğmesini açar ya da eski simgelere döner."""
+    acik = bool(acik and os.path.exists("/usr/share/xfce4/panel/plugins/genmon.desktop"))
+    eski = kimlikler()
+    yeni = hizli_kimlik(eski, acik)
+    acik = acik and 40 in yeni
+    if acik:
+        for oz, tur, v in (("", "string", "genmon"), ("/command", "string", "/usr/lib/dagitim/hizli-ayarlar-cubuk"), ("/use-label", "bool", False), ("/text", "string", ""),
+                           ("/update-period", "int", 30000), ("/enable-single-row", "bool", False)):
+            yaz("xfce4-panel", "/plugins/plugin-40" + oz, tur, v)
+        os.makedirs(AYAR, exist_ok=True)
+        open(HIZLI, "w", encoding="ascii").close()
+    elif os.path.exists(HIZLI):
+        os.unlink(HIZLI)
+    if yeni != eski:
+        komut("xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids", "-n", "-a", *(x for i in yeni for x in ("-t", "int", "-s", str(i))))
+    # Ağ simgesi panelde tekrar durmasın; parola soran arka plan hizmeti çalışmayı sürdürür
+    komut("gsettings", "set", "org.gnome.nm-applet", "show-applet", "false" if acik else "true")
+    if acik:
+        komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-7/hidden-items", "-n", "-a", "-t", "string", "-s", "blueman", "-t", "string", "-s", "blueman-applet")
+    else:
+        komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-7/hidden-items", "-r")
+    # Ses tuşlarını ses eklentisi dinliyordu, o gidince kısayollar devralır. Kullanıcının kendi atadığına dokunulmaz
+    tuslar = kanal_oku("xfce4-keyboard-shortcuts")
+    yer = "custom" if any(t.startswith("/commands/custom/") for t in tuslar) else "default"
+    for tus, ne in (*((a, f"/usr/lib/dagitim/hizli-ayarlar-cubuk ses {b}") for a, b in SES_TUSLARI), ("<Super>a", "/usr/lib/dagitim/hizli-ayarlar-cubuk ac")):
+        oz = f"/commands/{yer}/{tus}"
+        if acik and oz not in tuslar:
+            yaz("xfce4-keyboard-shortcuts", oz, "string", ne)
+        elif not acik and tuslar.get(oz) == ne:
+            komut("xfconf-query", "-c", "xfce4-keyboard-shortcuts", "-p", oz, "-r")
+            KANALLAR.pop("xfce4-keyboard-shortcuts", None)
+    yaz("xfce4-notifyd", "/notification-log", "bool", acik)
+    yaz("xfce4-notifyd", "/log-level", "string", "always" if acik else "not-fully-shown")  # Gelen bildirimler listede kalsın
+    if yenile:
+        subprocess.Popen(["xfce4-panel", "-r"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def tarayici_simgesi():
@@ -253,7 +311,7 @@ def tarayici_simgesi():
 
 def duzen_uygula(ad):
     """rihtim: üstte ince çubuk, altta büyüyen rıhtım. tek: altta tek çubuk ve yeni Başlat. klasik: altta tek panel ve eski menü."""
-    rih = ad == "rihtim"
+    rih, onceki = ad == "rihtim", duzen_oku()
     yaz("xfce4-panel", "/plugins/plugin-31", "string", "launcher")
     komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins/plugin-31/items", "-n", "-a", "-t", "string", "-s", "baslat.desktop")
     kim = [x for i in {"rihtim": UST, "tek": TEK}.get(ad, KLASIK) for x in ("-t", "int", "-s", str(i))]
@@ -268,6 +326,8 @@ def duzen_uygula(ad):
         yaz("xfce4-panel", f"{saat}/digital-date-format", "string", TARIH)
         yaz("xfce4-panel", f"{saat}/digital-date-font", "string", "Inter 8")
     os.makedirs(AYAR, exist_ok=True)
+    if ad == "klasik" or onceki == "klasik" or os.path.exists(HIZLI):  # Kullanıcı kapattıysa öbür düzenlerde de kapalı kalır
+        hizli_sec(ad != "klasik", False)
     with open(DUZEN, "w", encoding="utf-8") as f:
         f.write(ad)
     subprocess.Popen(["xfce4-panel", "-r"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -649,6 +709,10 @@ def arayuz():
 
             baslik(_("Masaüstü düzeni"))
             secim(_("Düzen"), [("tek", _("Altta tek çubuk, yeni Başlat")), ("rihtim", _("Rıhtım (altta) ve üst çubuk")), ("klasik", _("Altta tek çubuk, eski menü"))], duzen_oku(), lambda v: (duzen_uygula(v), GLib.timeout_add(400, lambda: self.ince_doldur() and False)))
+            if duzen_oku() != "klasik":
+                hz = Gtk.Switch(active=os.path.exists(HIZLI))
+                hz.connect("notify::active", lambda *_x: hizli_sec(hz.get_active()))
+                satir(_("Hızlı Ayarlar (ağ, ses, pil ve saat tek düğmede)"), hz)
             if duzen_oku() == "rihtim":
                 try:
                     with open(os.path.join(AYAR, "dagitim-rihtim.json"), encoding="utf-8") as f:
@@ -793,6 +857,8 @@ if __name__ == "__main__":
             duvar_uygula(duvar_yolu(f"{ad}{'-koyu' if koyu else ''}"), bicim)
     elif "--duzen" in sys.argv:  # tek, rihtim ya da klasik
         duzen_uygula(sys.argv[sys.argv.index("--duzen") + 1])
+    elif "--hizli" in sys.argv:  # ac ya da kapat
+        hizli_sec(sys.argv[-1] == "ac")
     elif "--oturum" in sys.argv:
         # Girişte çalışır: yeni takılan ekranlara da duvar kağıdını verir
         yeni_gorunum()

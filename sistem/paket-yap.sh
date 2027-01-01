@@ -22,8 +22,8 @@ for f in "$T"/*.svg; do
     rsvg-convert -w 336 "$f" -o "$G/onizleme/$ad.png"
 done
 rm -rf "$T"
-# Göl: Blender ile modellenmiş 3D manzara (kaynağı gorsel/duvar/gol.py), hazır resim olarak durur
-for ad in gol gol-koyu; do install -m644 "$K/gorsel/duvar/$ad.jpg" "$B/$ad.jpg"; install -m644 "$K/gorsel/duvar/kucuk-$ad.png" "$G/onizleme/$ad.png"; done
+# Kapadokya ve Göl: Blender ile modellenmiş 3D manzaralar (kaynakları gorsel/duvar/*.py), hazır resim olarak durur
+for ad in kapadokya kapadokya-koyu gol gol-koyu; do install -m644 "$K/gorsel/duvar/$ad.jpg" "$B/$ad.jpg"; install -m644 "$K/gorsel/duvar/kucuk-$ad.png" "$G/onizleme/$ad.png"; done
 cp "$S/tema/renkler.py" "$G/"
 cp "$K/gorsel/logo.svg" "$G/"
 if [ -n "$DEPO_URL" ]; then
@@ -41,7 +41,7 @@ Package: $KOD-temel
 Version: $SURUM
 Architecture: all
 Maintainer: $AD <$KOD@localhost>
-Depends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, pkexec, apt, libnotify-bin, unattended-upgrades, plymouth, plymouth-themes, x11-xserver-utils, xfconf, fonts-inter, fonts-jetbrains-mono, fonts-dejavu-core, flatpak, appstream, gir1.2-appstream-1.0, gir1.2-flatpak-1.0, webp-pixbuf-loader, pciutils, mesa-utils, pulseaudio-utils, qrencode, xdotool, x11-utils, gir1.2-wnck-3.0, picom, xcape, elementary-xfce-icon-theme
+Depends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, pkexec, apt, libnotify-bin, unattended-upgrades, plymouth, plymouth-themes, x11-xserver-utils, xfconf, fonts-inter, fonts-jetbrains-mono, fonts-dejavu-core, flatpak, appstream, gir1.2-appstream-1.0, gir1.2-flatpak-1.0, webp-pixbuf-loader, pciutils, mesa-utils, pulseaudio-utils, qrencode, xdotool, x11-utils, gir1.2-wnck-3.0, picom, xcape, xfce4-genmon-plugin, elementary-xfce-icon-theme
 Recommends: timeshift, xdg-desktop-portal-gtk
 Section: misc
 Priority: optional

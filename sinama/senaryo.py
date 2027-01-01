@@ -38,7 +38,7 @@ def olc(taban):
     # Site için bütün temaların resimleri
     for kod in ("orman", "deniz", "kiremit", "erik", "cinar", "komur"):
         for ek in ("", "-koyu"):
-            duvar, uz = ("gol", "jpg") if kod == "orman" else (kod, "png")
+            duvar, uz = ("kapadokya", "jpg") if kod == "orman" else (kod, "png")
             m.calistir(f"pkill -f '[b]in/gorunum'; xfconf-query -c xsettings -p /Net/ThemeName -s Yalin-{kod}{ek}; xfconf-query -c xfwm4 -p /general/theme -s Yalin-{kod}{ek}; "
                        f"printf '/usr/share/backgrounds/dagitim/{duvar}{ek}.{uz}\\n5\\n' > ~/.config/dagitim-duvar; gorunum --oturum; (gorunum >/dev/null 2>&1 &); sleep 5", "genc")
             m.resim(f"site-{kod}{ek}", True)
@@ -531,7 +531,7 @@ def guncelle(taban):
     kontrol("Sürüm adı görünüyor", f"{surum} {adi}" in oku(m, ". /etc/os-release; echo $PRETTY_NAME"))
     kontrol("Yazı tipi yeni", oku(m, "xfconf-query -c xsettings -p /Gtk/FontName", "genc") == "Inter 10")
     kontrol("Uçbirim yazı tipi yeni", "JetBrains" in oku(m, "fc-match monospace"))
-    kontrol("Duvar kağıdı yeni", "gol.jpg" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
+    kontrol("Duvar kağıdı yeni", "kapadokya.jpg" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
     kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
     kontrol("Kişisel dosya duruyor", oku(m, "cat /home/genc/dosyam.txt") == "benim")
     kontrol("Mevcut ayar dosyaları sorunsuz", oku(m, "find /etc -name '*.dpkg-dist' -o -name '*.dpkg-new' | grep -v dagitim.sources") == "")
@@ -648,6 +648,101 @@ sleep 3; systemd-run --unit=dhcp ip netns exec modem dnsmasq -k -p0 --interface=
     r = m.calistir("DENEME_BROADCOM=kur /usr/lib/dagitim/guncelle-yardimci wifi > /tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -8; dkms status; exit $k", sure=1500)
     kontrol("Broadcom sürücüsü derlendi", r[0] == 0 and "installed" in oku(m, "dkms status"))
     kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.kapat()
+
+
+def hizli(taban):
+    """3.1: güncellemeyle gelen Hızlı Ayarlar gerçek ağ, ses ve bildirimlerle; listesi hiç inmemiş sistemde Yazılım Merkezi."""
+    m = Makine(taban, 4096)
+    giris(m, 60)
+    m.bas("alt+f4")
+    eski = oku(m, "xfconf-query -c xfce4-panel -p /panels/panel-1/plugin-ids | grep -E '^[0-9]+$' | tr '\\n' ' '", "genc")
+    m.calistir("cat > /usr/local/share/eris.py <<'S'\n" + ERIS + "S\nprintf '#!/bin/sh\\npython3 /usr/local/share/eris.py \"$@\"\\n' > /usr/local/bin/bas; chmod +x /usr/local/bin/bas")
+    m.calistir("gsettings set org.gnome.desktop.interface toolkit-accessibility true", "genc")
+    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; curl -s -o /usr/share/keyrings/dagitim.gpg http://10.0.2.2:8000/anahtar.gpg; "
+               "/usr/lib/dagitim/guncelle-yardimci denetle | tail -3; /usr/lib/dagitim/guncelle-yardimci yukle 2>&1 | grep -v status | tail -8; "
+               "DEBIAN_FRONTEND=noninteractive apt-get install -y gir1.2-atspi-2.0 hostapd dnsmasq-base 2>&1 | tail -1; systemctl disable --now hostapd", sure=1500)
+    kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
+    kontrol("Panel eklentisi güncellemeyle geldi", "ii" in oku(m, "dpkg-query -W -f '${db:Status-Abbrev}' xfce4-genmon-plugin"))
+    # Yeni kurulmuş, hiç liste indirmemiş sistem
+    m.calistir("find /var/lib/swcatalog /var/lib/flatpak/appstream /home/genc/.cache/dagitim /var/cache/swcatalog -type f -delete; find /var/lib/flatpak/appstream -type l -delete; ls -R /var/lib/swcatalog | head")
+    m.calistir("systemctl stop NetworkManager; ip link set $(ls /sys/class/net | grep '^e' | head -1) down; systemctl disable NetworkManager")
+    m.kapat()
+
+    m = Makine(taban, 4096)
+    giris(m, 70)
+    m.resim("h0-masaustu", True)
+    kontrol("Yeni manzara geldi", "kapadokya.jpg" in oku(m, "cat ~/.config/dagitim-duvar", "genc"))
+    m.calistir("(yazilim-merkezi >/dev/null 2>&1 &); sleep 8", "genc")
+    m.resim("h1-merkez-internetsiz", True)
+    kontrol("İnternetsiz ilk açılışta ana sayfa dolu", not m.calistir("timeout 20 python3 /usr/local/share/eris.py VLC 3", "genc")[0])
+    m.calistir("pkill -f '[b]in/yazilim-merkezi'; systemctl enable --now NetworkManager; sleep 12; nmcli device")
+    m.calistir("(yazilim-merkezi >/dev/null 2>&1 &); sleep 4", "genc")
+    m.resim("h2-merkez-iniyor")
+    m.calistir("for i in $(seq 100); do python3 -c \"import sqlite3,sys;b=sqlite3.connect('/home/genc/.cache/dagitim/katalog.db');n=b.execute('select sum(deb!=\\'\\'),sum(flat!=\\'\\') from uyg').fetchone();print(n);sys.exit(not(n[0] and n[1] and n[1]>1000))\" 2>/dev/null && break; sleep 3; done; sleep 12", sure=400)
+    n = oku(m, "python3 -c \"import sqlite3;print(*sqlite3.connect('/home/genc/.cache/dagitim/katalog.db').execute('select sum(deb!=\\'\\'),sum(flat!=\\'\\') from uyg').fetchone())\"").split()
+    kontrol(f"Listelerin ikisi de kendiliğinden indi ({' '.join(n)})", len(n) == 2 and all(x.isdigit() and int(x) > 1000 for x in n))
+    m.resim("h3-merkez-dolu", True)
+    m.calistir("bas Oyunlar; sleep 3", "genc")
+    m.resim("h4-kategori")
+    m.calistir("pkill -f '[b]in/yazilim-merkezi'")
+
+    # --- Hızlı Ayarlar
+    kim = oku(m, "xfconf-query -c xfce4-panel -p /panels/panel-1/plugin-ids | grep -E '^[0-9]+$' | tr '\\n' ' '", "genc")
+    kontrol(f"Çubukta Hızlı Ayarlar var ({eski} > {kim})", "40" in kim.split() and "10" not in kim.split())
+    kontrol("Hızlı Ayarlar çalışıyor", not m.calistir("kill -0 $(cat /run/user/1000/yalin-cubuk/pid) && ps -o pss=,comm= -p $(cat /run/user/1000/yalin-cubuk/pid)")[0])
+    m.calistir("""modprobe mac80211_hwsim radios=2; sleep 3; ip netns add modem; iw phy $(basename $(readlink -f /sys/class/net/wlan1/phy80211)) set netns name modem
+printf 'interface=wlan1\\ndriver=nl80211\\nssid=YalinDeneme\\nhw_mode=g\\nchannel=6\\nwpa=2\\nwpa_key_mgmt=WPA-PSK\\nrsn_pairwise=CCMP\\nwpa_passphrase=deneme123\\n' > /tmp/h.conf
+ip netns exec modem ip addr add 192.168.77.1/24 dev wlan1; systemd-run --unit=modem ip netns exec modem hostapd /tmp/h.conf
+sleep 3; systemd-run --unit=dhcp ip netns exec modem dnsmasq -k -p0 --interface=wlan1 --dhcp-range=192.168.77.10,192.168.77.50,1h; sleep 12; nmcli dev wifi rescan; sleep 6; nmcli dev wifi list""", sure=120)
+    m.calistir("notify-send -a 'Yazılım Merkezi' -i system-software-install 'GIMP kuruldu' 'Açmaya hazır'; sleep 7", "genc")
+    m.resim("h5-cubuk", True)
+    gor = "xdotool search --onlyvisible --class yalin-hizli"
+    m.tikla(1200, 778)
+    time.sleep(3)
+    m.resim("h6-panel", True)
+    kontrol("Çubuğa basınca açılıyor", not m.calistir(gor, "genc")[0])
+    m.tikla(1200, 778)
+    time.sleep(2)
+    kontrol("Aynı yere basınca kapanıyor", m.calistir(gor, "genc")[0] != 0)
+    m.bas("meta_l+a")
+    time.sleep(3)
+    kontrol("Win+A açıyor", not m.calistir(gor, "genc")[0])
+    m.calistir("bas 'Wi-Fi listesi'; sleep 4; bas 'YalinDeneme, Parolalı'; sleep 3", "genc")
+    m.yaz("yanlis123\n")
+    time.sleep(3)
+    m.resim("h7-baglaniyor")
+    m.calistir("for i in $(seq 30); do nmcli -t -f NAME connection | grep -q YalinDeneme || break; sleep 2; done; sleep 3", sure=90)
+    m.resim("h8-yanlis-parola", True)
+    kontrol("Yanlış parolalı kayıt bırakılmıyor", "YalinDeneme" not in oku(m, "nmcli -t -f NAME connection"))
+    # nm-applet kendi parola penceresini açtıysa kapat, paneli yeniden aç
+    m.calistir("xdotool search --onlyvisible --class nm-applet windowclose; sleep 1; xdotool search --onlyvisible --class yalin-hizli >/dev/null || /usr/lib/dagitim/hizli-ayarlar-cubuk ac; sleep 2; bas 'Wi-Fi listesi' 2; sleep 3; bas 'YalinDeneme, Parolalı' 4; sleep 2", "genc")
+    m.yaz("deneme123\n")
+    time.sleep(20)
+    m.resim("h9-baglandi", True)
+    kontrol("Panelden yazılan parolayla Wi-Fi'ye bağlandı", "192.168.77." in oku(m, "ip -4 addr show wlan0"))
+    m.calistir("xdotool search --onlyvisible --class yalin-hizli >/dev/null || /usr/lib/dagitim/hizli-ayarlar-cubuk ac; sleep 2; bas Geri 2; sleep 1; bas Sessiz; sleep 1; bas 'Koyu mod'; sleep 5", "genc")
+    m.resim("h10-koyu", True)
+    kontrol("Koyu mod düğmesi", oku(m, "xfconf-query -c xsettings -p /Net/ThemeName", "genc").endswith("-koyu"))
+    kontrol("Sessiz düğmesi", oku(m, "xfconf-query -c xfce4-notifyd -p /do-not-disturb", "genc") == "true")
+    m.calistir("bas Sessiz; bas 'Koyu mod'; sleep 4; bas Wi-Fi; sleep 4", "genc")
+    kontrol("Wi-Fi düğmesi kapatıyor", oku(m, "nmcli radio wifi") == "disabled")
+    m.bas("esc")
+    # Ses tuşu
+    m.calistir("pactl set-sink-volume @DEFAULT_SINK@ 40%", "genc")
+    m.bas("volumeup")
+    time.sleep(2)
+    m.resim("h11-ses-tusu")
+    kontrol("Ses tuşu çalışıyor", "45%" in oku(m, "LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@", "genc"))
+    # Çökerse eski simgeler dönüyor mu
+    m.calistir("for i in 1 2 3 4 5 6 7; do [ -e ~/.config/dagitim-hizli ] || break; kill -SEGV $(cat /run/user/1000/yalin-cubuk/pid); sleep 6; done; sleep 5", "genc", 120)
+    kim = oku(m, "xfconf-query -c xfce4-panel -p /panels/panel-1/plugin-ids | grep -E '^[0-9]+$' | tr '\\n' ' '", "genc").split()
+    m.resim("h12-geri-donus")
+    kontrol("Panel açılamazsa eski simgeler geri geliyor", "40" not in kim and "10" in kim)
+    m.calistir("gorunum --hizli ac; sleep 6", "genc")
+    m.resim("h13-yeniden")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.calistir("free -m; for p in $(pgrep -u genc -f dagitim/hazir); do echo $(cat /proc/$p/comm) $(awk '/^Pss:/{print $2}' /proc/$p/smaps_rollup); done")
     m.kapat()
 
 

@@ -1,0 +1,1281 @@
+#!/usr/bin/python3
+"""Hızlı Ayarlar: çubuktaki ağ, ses, pil ve saat düğmesi ile açılan panel. Bildirimler ve takvim de burada.
+Oturum boyunca gizli bekler (dagitim/hazir açar), SIGUSR1 gelince açılır ya da kapanır. Çubuktaki resmi kendisi çizer,
+panel eklentisi (genmon) yalnız gösterir. Ağ, Bluetooth, pil ve güç bilgisi doğrudan sistem servislerinden gelir."""
+import calendar
+import glob
+import html
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+sys.path.insert(0, "/usr/share/dagitim")
+sys.dont_write_bytecode = True
+from ceviri import DIL, _  # noqa: E402
+from renkler import AILELER  # noqa: E402
+
+import cairo  # noqa: E402
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+
+AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+YER = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "yalin-cubuk")
+GECE = os.path.join(AYAR, "dagitim-gece")
+GENIS, GOLGE = 416, 26
+NM, NMY = "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager"
+OZ = "org.freedesktop.DBus.Properties"
+if DIL == "tr":
+    AYLAR = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
+    GUNLER = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+    KISA_GUN = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
+else:
+    AYLAR, GUNLER, KISA_GUN = list(calendar.month_name)[1:], list(calendar.day_name), list(calendar.day_abbr)
+
+CIZIM = {
+    "wifi0": "M12 19.600v.01", "wifi1": "M9 16.200a4.300 4.300 0 0 1 6 0M12 19.600v.01",
+    "wifi2": "M5.800 12.600a9 9 0 0 1 12.400 0M9 16.200a4.300 4.300 0 0 1 6 0M12 19.600v.01",
+    "wifi3": "M2.500 9a14 14 0 0 1 19 0M5.800 12.600a9 9 0 0 1 12.400 0M9 16.200a4.300 4.300 0 0 1 6 0M12 19.600v.01",
+    "kablo": "M9.500 3.500h5v4h-5zM4 16.500h5v4H4zM15 16.500h5v4h-5zM12 7.500V12M6.500 16.500V12h11v4.500",
+    "agyok": "M3 3l18 18M8.500 9.800c-1 .6-1.900 1.300-2.700 2.800M9 16.200a4.300 4.300 0 0 1 6 0M2.500 9a14 14 0 0 1 3.300-2.400M10.500 5.100A14 14 0 0 1 21.500 9M12 19.600v.01",
+    "bt": "M6.500 7.500l11 9L12 21V3l5.500 4.500-11 9",
+    "ses2": "M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10",
+    "ses1": "M4 10v4h3.500l4.500 4V6L7.500 10zM15.500 9.500a4 4 0 0 1 0 5", "ses0": "M4 10v4h3.500l4.500 4V6L7.500 10zM16 9.500l5 5M21 9.500l-5 5",
+    "isik": "M16 12a4 4 0 1 1-8 0a4 4 0 0 1 8 0zM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400",
+    "koyu": "M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z",
+    "gece": "M9 18h6M10 21h4M8.500 14.500a6 6 0 1 1 7 0c-.6.5-1 1.200-1 2v1.500h-5v-1.500c0-.8-.4-1.500-1-2z",
+    "sus": "M6 16V11a6 6 0 0 1 9-5.200M18 11v5M4.500 16.500h12M10 20h4M4 4l16 16",
+    "yansit": "M3.500 9V7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H14M3.500 12.500a6.500 6.500 0 0 1 6.500 6.500M3.500 16a3 3 0 0 1 3 3",
+    "ayar": "M4 7h8.800M17.200 7H20M4 17h2.800M11.200 17H20M17.200 7a2.200 2.200 0 1 1-4.400 0a2.200 2.200 0 0 1 4.400 0zM11.200 17a2.200 2.200 0 1 1-4.400 0a2.200 2.200 0 0 1 4.400 0z",
+    "kilit": "M7.500 11h9a2.500 2.500 0 0 1 2.500 2.500v4a2.500 2.500 0 0 1-2.500 2.500h-9A2.500 2.500 0 0 1 5 17.500v-4A2.500 2.500 0 0 1 7.500 11zM8 11V8a4 4 0 0 1 8 0v3",
+    "guc": "M12 4v8M7 7a7.500 7.500 0 1 0 10 0", "ileri": "M9 5l7 7-7 7", "geri": "M15 5l-7 7 7 7", "carpi": "M7 7l10 10M17 7L7 17", "zil": "M6 16v-5a6 6 0 0 1 12 0v5M4.500 16.500h15M10 20h4",
+}
+
+
+def karistir(a, b, o):
+    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * (1 - o) + int(b[i:i + 2], 16) * o):02x}" for i in (1, 3, 5))
+
+
+def palet():
+    """Seçili Yalın temasından panelin renkleri."""
+    ad = Gtk.Settings.get_default().get_property("gtk-theme-name") or ""
+    m = re.fullmatch(r"Yalin-(\w+?)(-koyu)?", ad)
+    koyu = bool(m and m[2]) or ad.lower().endswith("dark")
+    _a, acik, koyu_v, panel, _g = AILELER.get(m[1] if m else "orman", AILELER["orman"])
+    if koyu:
+        v = karistir(koyu_v, "#ffffff", .26)
+        y = karistir("#1a2022", panel, .42)
+        return {"koyu": True, "yuzey": y, "metin": "#eef3f1", "soluk": karistir(y, "#ffffff", .68), "karo": karistir(y, "#ffffff", .08), "ustu": karistir(y, "#ffffff", .14),
+                "cizgi": karistir(y, "#ffffff", .15), "vurgu": v, "vurgu2": karistir(v, "#ffffff", .14), "vmetin": karistir(panel, "#000000", .55), "vyazi": karistir(v, "#ffffff", .22), "panel": panel}
+    y = karistir("#ffffff", acik, .03)
+    return {"koyu": False, "yuzey": y, "metin": karistir("#101a1a", panel, .5), "soluk": karistir("#4c5a5c", panel, .22), "karo": karistir("#ffffff", acik, .12), "ustu": karistir("#ffffff", acik, .20),
+            "cizgi": karistir("#ffffff", acik, .20), "vurgu": acik, "vurgu2": karistir(acik, "#000000", .12), "vmetin": "#ffffff", "vyazi": karistir(acik, "#000000", .12), "panel": panel}
+
+
+def css(p, saydam):
+    return f"""
+window.hizli, window.hizli:backdrop {{ background-color: transparent; }}
+.hizli .govde {{ background-color: {p['yuzey']}; color: {p['metin']}; border: 1px solid {p['cizgi']}; border-radius: {20 if saydam else 0}px; padding: 17px;
+  {"box-shadow: 0 8px 22px rgba(0,0,0,.34);" if saydam else ""} }}
+.hizli label {{ color: inherit; }}
+.hizli .soluk {{ color: {p['soluk']}; }}
+.hizli button, .hizli button:backdrop {{ background-image: none; background-color: transparent; border: none; box-shadow: none; text-shadow: none; outline-offset: -3px; color: {p['metin']}; padding: 0; min-height: 0; min-width: 0; border-radius: 14px; }}
+.hizli button.karo, .hizli button.karo:backdrop, .hizli .karo2 {{ background-color: {p['karo']}; border-radius: 14px; }}
+.hizli button.karo:hover, .hizli button.sira:hover {{ background-color: {p['ustu']}; }}
+.hizli button.acik, .hizli button.acik:backdrop, .hizli .karo2.acik {{ background-color: {p['vurgu']}; color: {p['vmetin']}; }}
+.hizli .karo2.acik button, .hizli button.acik .soluk {{ color: {p['vmetin']}; }}
+.hizli button.acik:hover {{ background-color: {p['vurgu2']}; }}
+.hizli .karo2 button:hover {{ background-color: alpha({p['vmetin'] if p['koyu'] else '#000000'}, .09); }}
+.hizli .gucler {{ background-color: {p['karo']}; border-radius: 13px; padding: 4px; }}
+.hizli .gucler button {{ border-radius: 10px; color: {p['soluk']}; min-height: 38px; }}
+.hizli .gucler button.secili {{ background-color: {p['yuzey']}; color: {p['metin']}; font-weight: 600; }}
+.hizli button.yazili {{ color: {p['vyazi']}; padding: 5px 10px; font-weight: 500; border-radius: 9px; }}
+.hizli button.yazili:hover {{ background-color: {p['karo']}; }}
+.hizli button.cerceve {{ border: 1px solid {p['cizgi']}; border-radius: 10px; padding: 6px 13px; font-weight: 500; }}
+.hizli button.cerceve:hover {{ background-color: {p['karo']}; }}
+.hizli button.dolu, .hizli button.dolu:backdrop {{ background-color: {p['vurgu']}; color: {p['vmetin']}; border-radius: 12px; padding: 11px 16px; font-weight: 600; }}
+.hizli button.dolu:hover {{ background-color: {p['vurgu2']}; }}
+.hizli button:disabled {{ opacity: .55; }}
+.hizli scale {{ padding: 8px 0; min-height: 0; }}
+.hizli scale trough {{ background-image: none; background-color: {p['ustu']}; border: none; min-height: 6px; border-radius: 3px; }}
+.hizli scale highlight {{ background-image: none; background-color: {p['vurgu']}; border: none; min-height: 6px; border-radius: 3px; }}
+.hizli scale slider {{ background-image: none; background-color: {p['vurgu']}; border: none; box-shadow: none; min-width: 16px; min-height: 16px; margin: -5px; border-radius: 8px; }}
+.hizli .ayirac {{ background-color: {p['cizgi']}; min-height: 1px; }}
+.hizli .simge {{ background-color: {p['karo']}; color: {p['vyazi']}; border-radius: 10px; }}
+.hizli .bugun {{ background-color: {p['vurgu']}; color: {p['vmetin']}; border-radius: 11px; font-weight: 600; }}
+.hizli scrolledwindow, .hizli viewport {{ background-color: transparent; border: none; }}
+.hizli entry {{ background-image: none; background-color: {p['yuzey']}; color: {p['metin']}; border: 1px solid {p['cizgi']}; border-radius: 10px; min-height: 38px; padding: 0 12px; }}
+.hizli switch {{ background-image: none; background-color: {karistir(p['soluk'], p['yuzey'], .35)}; border: none; border-radius: 15px; min-height: 28px; min-width: 52px; }}
+.hizli switch:checked {{ background-color: {p['vurgu']}; }}
+.hizli switch slider {{ background-image: none; background-color: #ffffff; border: none; box-shadow: none; border-radius: 12px; min-width: 22px; min-height: 22px; margin: 3px; }}
+.hizli switch image {{ color: transparent; }}
+""".encode()
+
+
+def komut(*k, sure=8):
+    try:
+        return subprocess.run(k, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=sure, env={**os.environ, "LC_ALL": "C.UTF-8"}).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def ac(*k):
+    try:
+        subprocess.Popen(k, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+# --- Sistem servisleri. Hepsi ayrı parçacıkta çağrılır
+
+class Sistem:
+    def __init__(self):
+        self.s = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+        self.o = Gio.bus_get_sync(Gio.BusType.SESSION)
+
+    def cagir(self, ad, yol, arayuz, ne, v=None, hat=None, sure=4000):
+        return (hat or self.s).call_sync(ad, yol, arayuz, ne, v, None, Gio.DBusCallFlags.NONE, sure, None).unpack()
+
+    def nesneler(self, ad, yol):
+        return self.cagir(ad, yol, "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")[0]
+
+    def yaz(self, ad, yol, arayuz, oz, v):
+        self.cagir(ad, yol, OZ, "Set", GLib.Variant("(ssv)", (arayuz, oz, v)))
+
+    # Ağ
+    def ag(self):
+        d = {"var": False, "kart": "", "acik": False, "ad": "", "guc": 0, "kablo": False, "aglar": [], "baglaniyor": False, "kilit": False}
+        try:
+            n = self.nesneler(NM, "/org/freedesktop")
+        except GLib.Error:
+            return d
+        d["acik"] = n.get(NMY, {}).get(NM, {}).get("WirelessEnabled", False)
+        d["kilit"] = not n.get(NMY, {}).get(NM, {}).get("WirelessHardwareEnabled", True)
+        for yol, a in n.items():
+            g = a.get(NM + ".Device")
+            if not g:
+                continue
+            if g.get("DeviceType") == 1 and g.get("State") == 100:
+                d["kablo"] = True
+            w = a.get(NM + ".Device.Wireless")
+            if not w or d["var"] and g.get("State") != 100:
+                continue
+            d.update(var=True, kart=yol, baglaniyor=40 <= g.get("State", 0) < 100)
+            en = {}
+            for y in w.get("AccessPoints", []):
+                e = n.get(y, {}).get(NM + ".AccessPoint", {})
+                ad = bytes(e.get("Ssid", [])).decode("utf-8", "replace").strip("\0 ")
+                if not ad:
+                    continue
+                gv = e.get("RsnFlags", 0) | e.get("WpaFlags", 0)
+                bagli = y == w.get("ActiveAccessPoint") and g.get("State", 0) >= 40
+                k = {"ad": ad, "ham": bytes(e["Ssid"]), "guc": e.get("Strength", 0), "yol": y, "bagli": bagli, "kurum": bool(gv & 0x200), "parolali": bool(gv & ~0x1800) or bool(e.get("Flags", 0) & 1 and not gv)}
+                if ad not in en or bagli or k["guc"] > en[ad]["guc"] and not en[ad]["bagli"]:
+                    en[ad] = k
+            d["aglar"] = sorted(en.values(), key=lambda k: (not k["bagli"], -k["guc"]))
+            b = next((k for k in d["aglar"] if k["bagli"]), None)
+            d["ad"], d["guc"] = (b["ad"], b["guc"]) if b else ("", 0)
+        return d
+
+    def kayitli(self):
+        """Parolası bilinen Wi-Fi ağları: {ham ad: kayıt yolu}"""
+        k = {}
+        try:
+            for y in self.cagir(NM, NMY + "/Settings", NM + ".Settings", "ListConnections")[0]:
+                a = self.cagir(NM, y, NM + ".Settings.Connection", "GetSettings")[0]
+                if a.get("connection", {}).get("type") == "802-11-wireless":
+                    k[bytes(a["802-11-wireless"].get("ssid", []))] = y
+        except GLib.Error:
+            pass
+        return k
+
+    def wifi(self, acik):
+        if acik:
+            komut("rfkill", "unblock", "wifi")
+        self.yaz(NM, NMY, NM, "WirelessEnabled", GLib.Variant("b", acik))
+
+    def tara(self, kart):
+        try:
+            self.cagir(NM, kart, NM + ".Device.Wireless", "RequestScan", GLib.Variant("(a{sv})", ({},)))
+        except GLib.Error:
+            pass
+
+    def baglan(self, kart, k, parola=None):
+        """Ağa bağlanır ve sonucunu bekler. Boş metin: bağlandı. Yanlış parolayla açılan kayıt silinir."""
+        kayit = None if parola else self.kayitli().get(k["ham"])
+        try:
+            if kayit:
+                aktif = self.cagir(NM, NMY, NM, "ActivateConnection", GLib.Variant("(ooo)", (kayit, kart, k["yol"])), sure=15000)[0]
+                yeni = None
+            else:
+                a = {"connection": {"id": GLib.Variant("s", k["ad"]), "type": GLib.Variant("s", "802-11-wireless")}, "802-11-wireless": {"ssid": GLib.Variant("ay", k["ham"])}}
+                if parola:
+                    a["802-11-wireless-security"] = {"psk": GLib.Variant("s", parola)}
+                yeni, aktif = self.cagir(NM, NMY, NM, "AddAndActivateConnection", GLib.Variant("(a{sa{sv}}oo)", (a, kart, k["yol"])), sure=15000)
+        except GLib.Error as h:
+            return re.sub(r"^GDBus\.Error:[^:]+: ", "", h.message)
+        for _i in range(90):
+            time.sleep(.5)
+            try:
+                d = self.cagir(NM, aktif, OZ, "Get", GLib.Variant("(ss)", (NM + ".Connection.Active", "State")))[0]
+            except GLib.Error:
+                d = 4  # Kayıt kapandı: bağlantı kurulamadı
+            if d == 2:
+                return ""
+            if d == 4:
+                break
+        if yeni:
+            try:
+                self.cagir(NM, yeni, NM + ".Settings.Connection", "Delete")
+            except GLib.Error:
+                pass
+        return _("Bağlanamadı. Parolayı kontrol edip yeniden dene.") if k["parolali"] else _("Bağlanamadı. Biraz sonra yeniden dene.")
+
+    def kopar(self, kart):
+        self.cagir(NM, kart, NM + ".Device", "Disconnect")
+
+    # Bluetooth
+    def bt(self):
+        d = {"var": False, "acik": False, "ad": "", "cihaz": [], "yol": ""}
+        try:
+            n = self.nesneler("org.bluez", "/") if glob.glob("/sys/class/bluetooth/*") or os.environ.get("YALIN_SAHTE") else {}
+        except GLib.Error:
+            n = {}
+        for yol, a in n.items():
+            if "org.bluez.Adapter1" in a and not d["var"]:
+                d.update(var=True, acik=a["org.bluez.Adapter1"].get("Powered", False), yol=yol)
+            c = a.get("org.bluez.Device1")
+            if c and c.get("Paired"):
+                d["cihaz"].append({"ad": c.get("Alias") or c.get("Address", ""), "bagli": c.get("Connected", False), "yol": yol, "pil": a.get("org.bluez.Battery1", {}).get("Percentage")})
+        d["cihaz"].sort(key=lambda c: (not c["bagli"], c["ad"].lower()))
+        d["ad"] = next((c["ad"] for c in d["cihaz"] if c["bagli"]), "")
+        return d
+
+    def bt_ac(self, yol, acik):
+        if acik:
+            komut("rfkill", "unblock", "bluetooth")
+            time.sleep(.4)
+        for _i in range(6):  # Kilit açılınca kartın uyanması biraz sürer
+            try:
+                return self.yaz("org.bluez", yol, "org.bluez.Adapter1", "Powered", GLib.Variant("b", acik))
+            except GLib.Error:
+                time.sleep(.5)
+
+    def bt_cihaz(self, c):
+        self.cagir("org.bluez", c["yol"], "org.bluez.Device1", "Disconnect" if c["bagli"] else "Connect", sure=25000)
+
+    # Güç ve pil
+    GUC = (("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"), ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"))
+
+    def guc(self):
+        for ad, yol in self.GUC:
+            try:
+                a = self.cagir(ad, yol, OZ, "GetAll", GLib.Variant("(s)", (ad,)))[0]
+                return {"var": [x["Profile"] for x in a.get("Profiles", [])], "secili": a.get("ActiveProfile", ""), "kim": (ad, yol)}
+            except GLib.Error:
+                pass
+        return {"var": [], "secili": "", "kim": None}
+
+    def guc_sec(self, kim, mod):
+        self.yaz(kim[0], kim[1], kim[0], "ActiveProfile", GLib.Variant("s", mod))
+
+    def pil(self):
+        try:
+            a = self.cagir("org.freedesktop.UPower", "/org/freedesktop/UPower/devices/DisplayDevice", OZ, "GetAll", GLib.Variant("(s)", ("org.freedesktop.UPower.Device",)))[0]
+        except GLib.Error:
+            return {"var": False}
+        return {"var": a.get("IsPresent", False) and a.get("Type") == 2, "yuzde": round(a.get("Percentage", 0)), "durum": a.get("State", 0), "bos": a.get("TimeToEmpty", 0), "dolu": a.get("TimeToFull", 0)}
+
+    # Ses ve ışık
+    def ses(self):
+        s, k = komut("pactl", "get-sink-volume", "@DEFAULT_SINK@"), komut("pactl", "get-sink-mute", "@DEFAULT_SINK@")
+        m = re.search(r"(\d+)%", s)
+        return {"var": bool(m), "yuzde": min(100, int(m[1])) if m else 0, "sus": "yes" in k}
+
+    def isik(self):
+        for y in sorted(glob.glob("/sys/class/backlight/*")):
+            try:
+                with open(y + "/max_brightness", encoding="ascii") as f:
+                    en = int(f.read())
+                with open(y + "/brightness", encoding="ascii") as f:
+                    return {"var": True, "ad": os.path.basename(y), "en": en, "yuzde": max(1, round(int(f.read()) * 100 / en))}
+            except (OSError, ValueError, ZeroDivisionError):
+                pass
+        return {"var": False}
+
+    def isik_yaz(self, i, yuzde):
+        v = max(i["en"] // 50, i["en"] * yuzde // 100, 1)
+        self.cagir("org.freedesktop.login1", "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session", "SetBrightness", GLib.Variant("(ssu)", ("backlight", i["ad"], v)))
+
+    # Bildirimler
+    def gunluk(self, ne, v=None):
+        return self.cagir("org.xfce.Notifyd", "/org/xfce/Notifyd", "org.xfce.Notifyd.Log", ne, v, self.o)
+
+    def bildirimler(self):
+        try:
+            l = self.gunluk("List", GLib.Variant("(sub)", ("", 30, False)))[0]
+        except GLib.Error:
+            return []
+        l = [{"id": x[0], "an": x[1] / 1e6, "kimlik": x[3], "uyg": x[4], "simge": x[5], "ad": x[6] or x[4], "alt": re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", x[7]))).strip(), "okundu": x[10]} for x in l]
+        return sorted(l, key=lambda x: -x["an"])
+
+
+# --- Küçük parçalar
+
+def svg(ad, renk, b, olcek, kalin=1.9):
+    k = (ad, renk, b, olcek, kalin)
+    if k not in svg.bellek:
+        y = GdkPixbuf.PixbufLoader.new_with_type("svg")
+        y.set_size(b * olcek, b * olcek)
+        y.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{CIZIM[ad]}" fill="none" stroke="{renk}" stroke-width="{kalin}" stroke-linecap="round" stroke-linejoin="round"/></svg>'.encode())
+        y.close()
+        if len(svg.bellek) > 400:
+            svg.bellek.clear()
+        svg.bellek[k] = Gdk.cairo_surface_create_from_pixbuf(y.get_pixbuf(), olcek, None)
+    return svg.bellek[k]
+
+
+svg.bellek = {}
+
+
+class Ikon(Gtk.Image):
+    """Çizgi simge. Rengi, içinde durduğu düğmenin yazı rengini izler."""
+
+    def __init__(self, ad, b=21):
+        super().__init__()
+        self.ad, self.b = ad, b
+        self.connect("style-updated", lambda *_x: self.yap())
+        self.connect("state-flags-changed", lambda *_x: self.yap())
+        self.yap()
+
+    def sec(self, ad):
+        if ad != self.ad:
+            self.ad = ad
+            self.yap()
+
+    def yap(self):
+        c = self.get_style_context()
+        r = c.get_color(c.get_state())
+        self.set_from_surface(svg(self.ad, f"#{round(r.red * 255):02x}{round(r.green * 255):02x}{round(r.blue * 255):02x}", self.b, self.get_scale_factor()))
+
+
+def yazi(metin, b=10.5, kalin=0, soluk=False, **k):
+    e = Gtk.Label(label=metin, xalign=0, **{"ellipsize": Pango.EllipsizeMode.END, **k})
+    n = Pango.AttrList()
+    n.insert(Pango.attr_size_new(int(b * Pango.SCALE)))
+    if kalin:
+        n.insert(Pango.attr_weight_new(Pango.Weight(kalin)))
+    e.set_attributes(n)
+    if soluk:
+        e.get_style_context().add_class("soluk")
+    return e
+
+
+def dugme(ic, sinif, is_, ad=""):
+    d = Gtk.Button()
+    d.add(ic)
+    for s in sinif.split():
+        d.get_style_context().add_class(s)
+    d.connect("clicked", lambda *_x: is_())
+    if ad:
+        d.get_accessible().set_name(ad)
+        d.set_tooltip_text(ad if isinstance(ic, Ikon) else None)
+    return d
+
+
+def sinif(w, ad, var):
+    (w.get_style_context().add_class if var else w.get_style_context().remove_class)(ad)
+
+
+def bosalt(k):
+    for c in k.get_children():
+        c.destroy()
+
+
+def iki_satir(ad, alt, b=10.5):
+    k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, valign=Gtk.Align.CENTER)
+    k.ad, k.alt = yazi(ad, b, 600), yazi(alt, 9.4)
+    k.add(k.ad)
+    k.add(k.alt)
+    return k
+
+
+def sure(sn):
+    s, d = int(sn) // 3600, int(sn) % 3600 // 60
+    return (_("{0} saat {1} dakika").format(s, d) if d else _("{0} saat").format(s)) if s else _("{0} dakika").format(max(1, d))
+
+
+def ne_zaman(an):
+    f = time.time() - an
+    if f < 60:
+        return _("şimdi")
+    if f < 3600:
+        return _("{0} dk").format(int(f / 60))
+    if f < 86400:
+        return _("{0} sa").format(int(f / 3600))
+    t = time.localtime(an)
+    return f"{t.tm_mday} {AYLAR[t.tm_mon - 1]}"
+
+
+class Surgu(Gtk.Box):
+    """Simge, kaydırma çubuğu ve sayı. Sürüklerken yalnız son değer yollanır."""
+
+    def __init__(self, ikon, ad, yolla, en_az=0, simge_is=None):
+        super().__init__(spacing=12)
+        self.ikon, self.yolla, self.bekle, self.ic, self.son = Ikon(ikon), yolla, 0, False, 0
+        if simge_is:
+            self.pack_start(dugme(self.ikon, "", simge_is, _("Sesi kapat ya da aç")), False, False, 0)
+        else:
+            self.pack_start(self.ikon, False, False, 0)
+        self.s = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, en_az, 100, 1)
+        self.s.set_draw_value(False)
+        self.s.get_accessible().set_name(ad)
+        self.s.connect("value-changed", self.degisti)
+        self.pack_start(self.s, True, True, 0)
+        self.sayi = yazi("", 10, soluk=True, width_chars=3)
+        self.sayi.set_xalign(1)
+        self.pack_start(self.sayi, False, False, 0)
+
+    def degisti(self, *_x):
+        v = int(self.s.get_value())
+        self.sayi.set_text(str(v))
+        if self.ic:
+            return
+        self.son = time.monotonic()
+        if not self.bekle:
+            def simdi():
+                self.bekle = 0
+                self.yolla(int(self.s.get_value()))
+            self.bekle = GLib.timeout_add(60, simdi)
+
+    def koy(self, v):
+        if self.bekle or time.monotonic() - self.son < .6:  # Kullanıcı sürüklerken altından çekme
+            return
+        self.ic = True
+        self.s.set_value(v)
+        self.sayi.set_text(str(int(v)))
+        self.ic = False
+
+
+# --- Panel
+
+class Hizli(Gtk.Window):
+    def __init__(self):
+        super().__init__(title=_("Hızlı Ayarlar"), decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, resizable=False, app_paintable=True)
+        import warnings
+        warnings.simplefilter("ignore")
+        self.set_wmclass("yalin-hizli", "yalin-hizli")
+        self.set_role("yalin-hizli")
+        self.set_keep_above(True)
+        self.stick()
+        g = self.get_screen().get_rgba_visual()
+        self.saydam = bool(g and self.get_screen().is_composited())
+        if g:
+            self.set_visual(g)
+        self.get_style_context().add_class("hizli")
+        self.sis, self.havuz, self.isler = Sistem(), ThreadPoolExecutor(3), {}
+        self.stil = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.stil, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 20)
+        self.d = {"ag": {"var": False, "acik": False, "ad": "", "kablo": False, "guc": 0, "aglar": [], "kart": "", "kilit": False, "baglaniyor": False}, "bt": {"var": False, "acik": False, "ad": "", "cihaz": [], "yol": ""}, "guc": {"var": [], "secili": "", "kim": None}, "pil": {"var": False}, "ses": {"var": False, "yuzde": 0, "sus": False}, "isik": {"var": False}, "bildirim": [], "sus": False}
+        self.acik, self.kapandi, self.sayfa, self.parola_ag, self.mesaj, self.ugras = False, 0.0, "ana", None, "", ""
+        self.ay = None  # Takvim açıksa (yıl, ay)
+        self.gece = os.path.exists(GECE)
+        self.cubuk_son, self.cubuk_dk, self.ses_is = None, "", 0
+        os.makedirs(YER, mode=0o700, exist_ok=True)
+
+        self.dis = Gtk.Box()
+        self.govde = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.govde.get_style_context().add_class("govde")
+        self.govde.set_size_request(GENIS, -1)
+        self.dis.add(self.govde)
+        self.add(self.dis)
+        self.yigin = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=130, vhomogeneous=False, interpolate_size=False)
+        self.govde.add(self.yigin)
+        self.ana_kur()
+        self.liste = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self.yigin.add_named(self.liste, "liste")
+        self.dis.show_all()
+
+        ayar = Gtk.Settings.get_default()
+        ayar.connect("notify::gtk-theme-name", lambda *_x: self.boya())
+        self.get_screen().connect("composited-changed", lambda e: (setattr(self, "saydam", bool(g and e.is_composited())), self.boya()))
+        self.get_screen().connect("size-changed", lambda *_x: GLib.timeout_add(400, lambda: self.cubuk(True)))
+        self.connect("key-press-event", self.tus)
+        self.connect("focus-out-event", self.odak_gitti)
+        self.connect("delete-event", lambda *_x: self.kapat() or True)
+        self.connect("size-allocate", lambda *_x: self.yerlestir())
+        self.boya()
+        self.izle()
+        for ne in ("ag", "bt", "guc", "pil", "ses", "isik", "bildirim", "sus"):
+            self.goster(ne)
+            self.tazele(ne)
+        if self.gece:
+            ac("redshift", "-P", "-O", "4200")
+        GLib.timeout_add_seconds(3, lambda: self.cubuk() or True)
+
+    def arka(self, is_, sonra=None):
+        def calis():
+            try:
+                s = is_()
+            except Exception as h:
+                print("hizli-ayarlar:", h, file=sys.stderr)
+                s = None
+            if sonra:
+                GLib.idle_add(lambda: sonra(s) and False)
+        self.havuz.submit(calis)
+
+    # --- Durumu izle: servisler haber verince o parça okunur
+    def izle(self):
+        def sistem(ad, ne, hat):
+            hat.signal_subscribe(ad, None, None, None, None, Gio.DBusSignalFlags.NONE, lambda *_x: self.gecikmeli(ne))
+        for ad, ne in ((NM, "ag"), ("org.bluez", "bt"), ("org.freedesktop.UPower", "pil"), ("org.freedesktop.UPower.PowerProfiles", "guc"), ("net.hadess.PowerProfiles", "guc")):
+            sistem(ad, ne, self.sis.s)
+        sistem("org.xfce.Notifyd", "bildirim", self.sis.o)
+        self.sis.o.signal_subscribe("org.xfce.Xfconf", "org.xfce.Xfconf", "PropertyChanged", None, "xfce4-notifyd", Gio.DBusSignalFlags.NONE, lambda *_x: self.gecikmeli("sus"))
+        self.ses_dinle()
+
+    def ses_dinle(self):
+        """pactl her ses değişikliğinde bir satır yazar."""
+        try:
+            s = Gio.Subprocess.new(["pactl", "subscribe"], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
+        except GLib.Error:
+            return False
+        o = Gio.DataInputStream.new(s.get_stdout_pipe())
+
+        def geldi(o, r):
+            try:
+                satir, _u = o.read_line_finish_utf8(r)
+            except GLib.Error:
+                satir = None
+            if satir is None:  # Ses sunucusu kapandı, açılınca yeniden dinle
+                GLib.timeout_add_seconds(5, self.ses_dinle)
+                return
+            if "on sink #" in satir or "on server" in satir:
+                self.gecikmeli("ses", 120)
+            o.read_line_async(0, None, geldi)
+        o.read_line_async(0, None, geldi)
+        self.gecikmeli("ses")
+        return False
+
+    def gecikmeli(self, ne, ms=None):
+        if ne not in self.isler:
+            self.isler[ne] = GLib.timeout_add(ms or (350 if self.acik else 1500 if ne == "ag" else 700), lambda: (self.isler.pop(ne), self.tazele(ne)) and False)
+
+    def tazele(self, ne):
+        oku = {"ag": self.sis.ag, "bt": self.sis.bt, "guc": self.sis.guc, "pil": self.sis.pil, "ses": self.sis.ses, "isik": self.sis.isik, "bildirim": self.sis.bildirimler,
+               "sus": lambda: komut("xfconf-query", "-c", "xfce4-notifyd", "-p", "/do-not-disturb").strip() == "true"}[ne]
+
+        def geldi(s):
+            if s is None or s == self.d[ne]:
+                return
+            self.d[ne] = s
+            self.goster(ne)
+            self.cubuk()
+        self.arka(oku, geldi)
+
+    # --- Ana sayfa
+    def ana_kur(self):
+        k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=15)
+        ust = Gtk.Box(spacing=8)
+        self.baslik = iki_satir("", "", 11)
+        self.baslik.alt.get_style_context().add_class("soluk")
+        ust.pack_start(self.baslik, True, True, 0)
+        for ik, ad, is_ in (("ayar", _("Ayarlar"), ("xfce4-settings-manager",)), ("kilit", _("Kilitle"), ("xflock4",)), ("guc", _("Kapat ya da yeniden başlat"), ("xfce4-session-logout",))):
+            d = dugme(Ikon(ik, 20), "karo", lambda is_=is_: self.calistir(*is_), ad)
+            d.set_size_request(44, 44)
+            ust.pack_start(d, False, False, 0)
+        k.add(ust)
+
+        iki = Gtk.Box(spacing=10, homogeneous=True)
+        self.karo = {}
+        for ne, ik, ad, is_ in (("ag", "wifi3", "Wi-Fi", self.wifi_cevir), ("bt", "bt", "Bluetooth", self.bt_cevir)):
+            b = Gtk.Box()
+            b.get_style_context().add_class("karo2")
+            s = Gtk.Box(spacing=11, margin_start=14, margin_top=9, margin_bottom=9)
+            b.ikon, b.metin = Ikon(ik), iki_satir(ad, "")
+            s.pack_start(b.ikon, False, False, 0)
+            s.pack_start(b.metin, True, True, 0)
+            b.ana = dugme(s, "", is_, ad)
+            b.pack_start(b.ana, True, True, 0)
+            o = dugme(Ikon("ileri", 16), "", lambda ne=ne: self.git(ne), _("{0} listesi").format(ad))
+            o.set_size_request(38, -1)
+            b.pack_start(o, False, False, 0)
+            b.set_size_request(-1, 57)
+            iki.add(b)
+            self.karo[ne] = b
+        k.add(iki)
+
+        dort = Gtk.Box(spacing=10, homogeneous=True)
+        self.dugmeler = {}
+        for ne, ad, is_ in (("koyu", _("Koyu mod"), self.koyu_cevir), ("gece", _("Gece ışığı"), self.gece_cevir), ("sus", _("Sessiz"), self.sus_cevir), ("yansit", _("Yansıt"), lambda: self.calistir("ekran-yansit"))):
+            s = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER)
+            s.add(Ikon(ne))
+            s.add(self.orta(ad))
+            d = dugme(s, "karo", is_, ad)
+            d.set_size_request(-1, 68)
+            dort.add(d)
+            self.dugmeler[ne] = d
+        k.add(dort)
+
+        self.gucler = Gtk.Box(spacing=4, homogeneous=True, no_show_all=True)
+        self.gucler.get_style_context().add_class("gucler")
+        self.guc_d = {}
+        for kod, ad in (("power-saver", _("Tasarruf")), ("balanced", _("Dengeli")), ("performance", _("Performans"))):
+            d = dugme(self.orta(ad, 10), "", lambda kod=kod: self.guc_sec(kod), ad)
+            self.gucler.add(d)
+            d.get_child().show()
+            self.guc_d[kod] = d
+        k.add(self.gucler)
+
+        surgu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.ses_s = Surgu("ses2", _("Ses"), self.ses_yaz, simge_is=self.ses_sus)
+        self.isik_s = Surgu("isik", _("Parlaklık"), self.isik_yaz, 2)
+        d = dugme(Ikon("ileri", 16), "", lambda: self.calistir("pavucontrol"), _("Ses aygıtları"))
+        self.ses_s.pack_start(d, False, False, 0)
+        for s in (self.ses_s, self.isik_s):
+            surgu.add(s)
+            s.show_all()
+            s.set_no_show_all(True)
+        k.add(surgu)
+        c = Gtk.Box()
+        c.get_style_context().add_class("ayirac")
+        k.add(c)
+
+        self.bil = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        bas = Gtk.Box()
+        bas.pack_start(yazi(_("Bildirimler"), 10.5, 600), True, True, 0)
+        self.temizle_d = dugme(Gtk.Label(label=_("Temizle")), "yazili", self.temizle)
+        bas.pack_start(self.temizle_d, False, False, 0)
+        bas.set_size_request(-1, 30)
+        self.bil.add(bas)
+        self.bil_liste = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, max_content_height=200)
+        self.kay.add(self.bil_liste)
+        self.bil.add(self.kay)
+        k.add(self.bil)
+        self.tak = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        k.add(self.tak)
+        self.yigin.add_named(k, "ana")
+
+    def orta(self, ad, b=9.4):
+        e = yazi(ad, b, 500)
+        e.set_xalign(.5)
+        return e
+
+    def goster(self, ne):
+        """Değişen parçayı pencereye yazar."""
+        d = self.d[ne]
+        if ne == "ag":
+            k = self.karo["ag"]
+            if d["var"] or not d["kablo"]:
+                ad, alt, acik = "Wi-Fi", (_("Kart görünmüyor") if not d["var"] else _("Kapalı") if not d["acik"] else _("Bağlanıyor…") if d["baglaniyor"] else d["ad"] or (_("Kablolu bağlı") if d["kablo"] else _("Bağlı değil"))), d["var"] and d["acik"]
+                k.ikon.sec("wifi3")
+            else:
+                ad, alt, acik = _("İnternet"), _("Kablolu bağlı"), True
+                k.ikon.sec("kablo")
+            k.metin.ad.set_text(ad)
+            k.metin.alt.set_text(alt)
+            sinif(k, "acik", acik)
+            if self.sayfa == "ag" and not self.parola_ag and not self.ugras:
+                self.liste_doldur()
+        elif ne == "bt":
+            k = self.karo["bt"]
+            k.metin.alt.set_text(_("Bulunamadı") if not d["var"] else _("Kapalı") if not d["acik"] else d["ad"] or _("Açık"))
+            sinif(k, "acik", d["var"] and d["acik"])
+            if self.sayfa == "bt" and not self.ugras:
+                self.liste_doldur()
+        elif ne == "guc":
+            self.gucler.set_visible(len(d["var"]) > 1)
+            for kod, w in self.guc_d.items():
+                w.set_visible(kod in d["var"])
+                sinif(w, "secili", kod == d["secili"])
+        elif ne == "ses":
+            self.ses_s.set_visible(d["var"])
+            self.ses_s.ikon.sec("ses0" if d["sus"] or not d["yuzde"] else "ses1" if d["yuzde"] < 40 else "ses2")
+            self.ses_s.koy(d["yuzde"])
+        elif ne == "isik":
+            self.isik_s.set_visible(d["var"])
+            if d["var"]:
+                self.isik_s.koy(d["yuzde"])
+        elif ne == "sus":
+            sinif(self.dugmeler["sus"], "acik", d)
+        elif ne == "bildirim":
+            self.bildirim_doldur()
+        if ne == "pil":
+            self.baslik_yaz()
+
+    def baslik_yaz(self):
+        p, t = self.d["pil"], time.localtime()
+        if p["var"]:
+            ust = _("Pil %{0}").format(p["yuzde"])
+            alt = _("Dolu") if p["durum"] == 4 else (_("Şarj oluyor, {0} kaldı").format(sure(p["dolu"])) if p["dolu"] else _("Şarj oluyor")) if p["durum"] in (1, 5) else _("Yaklaşık {0}").format(sure(p["bos"])) if p["bos"] else _("Pilden çalışıyor")
+        else:
+            ust, alt = time.strftime("%H:%M"), f"{t.tm_mday} {AYLAR[t.tm_mon - 1]} {GUNLER[t.tm_wday]}"
+        self.baslik.ad.set_text(ust)
+        self.baslik.alt.set_text(alt)
+
+    # --- Bildirimler
+    def uygulama(self, n):
+        for a in (n["kimlik"], n["uyg"]):
+            if a:
+                try:
+                    u = Gio.DesktopAppInfo.new(a if a.endswith(".desktop") else a + ".desktop")
+                    if u:
+                        return u
+                except TypeError:
+                    pass
+        adlar = {x for x in (n["kimlik"], n["uyg"]) if x}
+        return next((u for u in Gio.AppInfo.get_all() if u.get_display_name() in adlar and u.should_show()), None)
+
+    def bildirim_doldur(self):
+        bosalt(self.bil_liste)
+        l = self.d["bildirim"]
+        self.temizle_d.set_visible(bool(l))
+        if not l:
+            self.bil_liste.add(yazi(_("Yeni bildirim yok."), 10, soluk=True, margin_top=6, margin_bottom=10))
+        for n in l:
+            s = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_end=2)
+            u = self.uygulama(n)
+            kutu = Gtk.Box(valign=Gtk.Align.CENTER)
+            kutu.get_style_context().add_class("simge")
+            kutu.set_size_request(36, 36)
+            kutu.set_center_widget(self.bildirim_resmi(n, u))
+            s.pack_start(kutu, False, False, 0)
+            m = iki_satir(n["ad"], f"{ne_zaman(n['an'])}  {n['alt']}" if n["alt"] else ne_zaman(n["an"]), 10.2)
+            m.ad.set_max_width_chars(20)
+            m.alt.set_max_width_chars(24)
+            m.alt.get_style_context().add_class("soluk")
+            m.alt.set_tooltip_text(n["alt"] or None)
+            s.pack_start(m, True, True, 0)
+            if u:
+                s.pack_start(dugme(Gtk.Label(label=_("Aç")), "cerceve", lambda n=n, u=u: self.bildirim_ac(n, u), _("{0} bildirimini aç").format(n["ad"])), False, False, 0)
+                s.get_children()[-1].set_valign(Gtk.Align.CENTER)
+            x = dugme(Ikon("carpi", 16), "", lambda n=n: self.arka(lambda: self.sis.gunluk("Delete", GLib.Variant("(as)", ([n["id"]],))), lambda _s: self.tazele("bildirim")), _("Bildirimi sil"))
+            x.set_size_request(28, 28)
+            x.set_valign(Gtk.Align.CENTER)
+            s.pack_start(x, False, False, 0)
+            self.bil_liste.add(s)
+        self.bil_liste.show_all()
+
+    def bildirim_resmi(self, n, u):
+        t, s = Gtk.IconTheme.get_default(), n["simge"]
+        try:
+            if s.startswith("file://"):
+                s = Gio.File.new_for_uri(s).get_path() or ""
+            if s.startswith("/") and os.path.isfile(s):
+                return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(s, 22, 22))
+            if s and t.has_icon(s):
+                return Gtk.Image.new_from_pixbuf(t.load_icon(s, 22, Gtk.IconLookupFlags.FORCE_SIZE))
+            if u and u.get_icon():
+                g = Gtk.Image.new_from_gicon(u.get_icon(), Gtk.IconSize.LARGE_TOOLBAR)
+                g.set_pixel_size(22)
+                return g
+        except GLib.Error:
+            pass
+        return Ikon("zil", 19)
+
+    def bildirim_ac(self, n, u):
+        self.kapat()
+        try:
+            u.launch([], Gdk.Display.get_default().get_app_launch_context())
+        except GLib.Error:
+            pass
+        self.arka(lambda: self.sis.gunluk("Delete", GLib.Variant("(as)", ([n["id"]],))), lambda _s: self.tazele("bildirim"))
+
+    def temizle(self):
+        self.arka(lambda: self.sis.gunluk("Clear"), lambda _s: self.tazele("bildirim"))
+
+    # --- Takvim
+    def takvim_doldur(self):
+        bosalt(self.tak)
+        t = time.localtime()
+        yil, ay = self.ay or (t.tm_year, t.tm_mon)
+        bas = Gtk.Box(spacing=2)
+        bas.pack_start(yazi(f"{AYLAR[ay - 1]} {yil}", 10.5, 600), True, True, 0)
+        if self.ay:
+            for ik, ad, f in (("geri", _("Önceki ay"), -1), ("ileri", _("Sonraki ay"), 1)):
+                d = dugme(Ikon(ik, 15), "yazili", lambda f=f: self.ay_degis(f), ad)
+                bas.pack_start(d, False, False, 0)
+        bas.pack_start(dugme(Gtk.Label(label=_("Haftayı göster") if self.ay else _("Ayı göster")), "yazili", self.ay_ac), False, False, 0)
+        self.tak.add(bas)
+        g = Gtk.Grid(column_homogeneous=True, row_spacing=1)
+        for i, a in enumerate(KISA_GUN):
+            e = self.orta(a, 9)
+            e.get_style_context().add_class("soluk")
+            g.attach(e, i, 0, 1, 1)
+        hafta = calendar.Calendar(0).monthdatescalendar(yil, ay)
+        bugun = (t.tm_year, t.tm_mon, t.tm_mday)
+        if not self.ay:
+            hafta = [h for h in hafta if any((x.year, x.month, x.day) == bugun for x in h)]
+        for y, h in enumerate(hafta):
+            for x, gun in enumerate(h):
+                e = self.orta(str(gun.day), 10)
+                e.set_halign(Gtk.Align.CENTER)
+                e.set_size_request(36, 33)
+                if (gun.year, gun.month, gun.day) == bugun:
+                    e.get_style_context().add_class("bugun")
+                elif gun.month != ay:
+                    e.get_style_context().add_class("soluk")
+                g.attach(e, x, y + 1, 1, 1)
+        self.tak.add(g)
+        self.tak.show_all()
+
+    def ay_ac(self):
+        t = time.localtime()
+        self.ay = None if self.ay else (t.tm_year, t.tm_mon)
+        self.bil.set_visible(not self.ay)
+        self.takvim_doldur()
+
+    def ay_degis(self, f):
+        y, a = self.ay
+        a += f
+        self.ay = (y + (a > 12) - (a < 1), (a - 1) % 12 + 1)
+        self.takvim_doldur()
+
+    # --- Wi-Fi ve Bluetooth listeleri
+    def git(self, ne):
+        self.sayfa, self.parola_ag, self.mesaj, self.ugras = ne, None, "", ""
+        if ne == "ana":
+            self.yigin.set_visible_child_name("ana")
+            return
+        self.liste_doldur()
+        self.yigin.set_visible_child_name("liste")
+        if ne == "ag" and self.d["ag"].get("kart"):
+            kart = self.d["ag"]["kart"]
+            self.arka(lambda: self.sis.tara(kart))
+        self.tazele(ne)
+
+    def liste_doldur(self):
+        k, wl = self.liste, self.sayfa == "ag"
+        bosalt(k)
+        d = self.d["ag" if wl else "bt"]
+        ad = "Wi-Fi" if wl else "Bluetooth"
+        bas = Gtk.Box(spacing=12)
+        g = dugme(Ikon("geri", 18), "karo", lambda: self.git("ana"), _("Geri"))
+        g.set_size_request(44, 44)
+        bas.pack_start(g, False, False, 0)
+        bas.pack_start(yazi(ad, 12.5, 600), True, True, 0)
+        if d.get("var"):
+            s = Gtk.Switch(active=d["acik"], valign=Gtk.Align.CENTER)
+            s.get_accessible().set_name(ad)
+            s.connect("notify::active", lambda *_x: self.wifi_cevir() if wl else self.bt_cevir())
+            bas.pack_start(s, False, False, 0)
+        k.add(bas)
+        ic = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, min_content_height=250, max_content_height=max(250, self.en_yuksek() - 230))
+        kay.add(ic)
+        k.add(kay)
+        if self.mesaj:
+            ic.add(yazi(self.mesaj, 10, 500, wrap=True, ellipsize=Pango.EllipsizeMode.NONE, max_width_chars=44, margin=8))
+        if not d.get("var"):
+            m = _("Wi-Fi kartı görünmüyor.") + (" " + _("Şu an kabloyla bağlısın.") if d.get("kablo") else "") if wl else _("Bu bilgisayarda Bluetooth bulunamadı.")
+        elif wl and d["kilit"]:
+            m = _("Wi-Fi, klavyedeki uçak modu tuşuyla kapatılmış.")
+        elif not d["acik"]:
+            m = _("{0} kapalı. Açınca yakındakiler burada görünür.").format(ad)
+        elif wl and not d["aglar"]:
+            m = _("Ağlar aranıyor…")
+        elif not wl and not d["cihaz"]:
+            m = _("Eşleşmiş cihaz yok.")
+        else:
+            m = ""
+        if m:
+            ic.add(yazi(m, 10.2, soluk=True, wrap=True, ellipsize=Pango.EllipsizeMode.NONE, max_width_chars=44, margin=8, margin_top=14))
+        elif wl:
+            for a in d["aglar"][:25]:
+                self.sira(ic, a["ad"], _("Bağlı") if a["bagli"] and not d["baglaniyor"] else _("Bağlanıyor…") if a["bagli"] or self.ugras == a["ad"] else _("Parolalı") if a["parolali"] else _("Açık ağ"),
+                          "wifi3" if a["guc"] > 66 else "wifi2" if a["guc"] > 36 else "wifi1", a["bagli"], _("Kes") if a["bagli"] else "" if self.ugras else _("Bağlan"), lambda a=a: self.ag_sec(a))
+                if self.parola_ag == a["ad"]:
+                    self.parola_kutusu(ic, a)
+        else:
+            for c in d["cihaz"]:
+                self.sira(ic, c["ad"], (_("Bağlı, pil %{0}").format(c["pil"]) if c["pil"] is not None else _("Bağlı")) if c["bagli"] else _("Bağlanıyor…") if self.ugras == c["ad"] else _("Eşleşmiş"),
+                          "bt", c["bagli"], _("Kes") if c["bagli"] else "" if self.ugras else _("Bağlan"), lambda c=c: self.cihaz_sec(c))
+        c = Gtk.Box()
+        c.get_style_context().add_class("ayirac")
+        k.add(c)
+        alt = Gtk.Box(spacing=12)
+        if wl:
+            alt.pack_start(yazi(_("Ağlar hiç görünmüyorsa Wi-Fi kartı takılı kalmış olabilir."), 9.6, soluk=True, wrap=True, ellipsize=Pango.EllipsizeMode.NONE, max_width_chars=26), True, True, 0)
+            alt.pack_start(dugme(Gtk.Label(label=_("Wi-Fi'yi düzelt")), "dolu", self.wifi_duzelt), False, False, 0)
+        else:
+            alt.pack_start(yazi(_("Yeni kulaklık, fare ya da klavye eklemek için"), 9.6, soluk=True, wrap=True, ellipsize=Pango.EllipsizeMode.NONE, max_width_chars=26), True, True, 0)
+            alt.pack_start(dugme(Gtk.Label(label=_("Cihaz ekle")), "dolu", lambda: self.calistir("blueman-manager")), False, False, 0)
+        alt.get_children()[-1].set_valign(Gtk.Align.CENTER)
+        k.add(alt)
+        if wl:
+            k.add(dugme(Gtk.Label(label=_("Ağ ayarları")), "yazili", lambda: self.calistir("nm-connection-editor")))
+        k.show_all()
+
+    def sira(self, ic, ad, alt, ikon, secili, is_yazi, is_):
+        s = Gtk.Box(spacing=13, margin_start=14, margin_end=14, margin_top=8, margin_bottom=8)
+        s.pack_start(Ikon(ikon), False, False, 0)
+        m = iki_satir(ad, alt)
+        m.alt.get_style_context().add_class("soluk")
+        m.ad.set_max_width_chars(24)
+        s.pack_start(m, True, True, 0)
+        if is_yazi:
+            s.pack_start(yazi(is_yazi, 9.8, 500), False, False, 0)
+        d = dugme(s, "sira acik" if secili else "sira", is_, f"{ad}, {alt}")
+        d.set_size_request(-1, 58)
+        ic.add(d)
+
+    def parola_kutusu(self, ic, a):
+        s = Gtk.Box(spacing=8, margin_start=14, margin_end=14, margin_bottom=8, margin_top=2)
+        g = Gtk.Entry(visibility=False, placeholder_text=_("Ağ parolası"), input_purpose=Gtk.InputPurpose.PASSWORD)
+        g.get_accessible().set_name(_("Ağ parolası"))
+        g.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "view-reveal-symbolic")
+        g.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, _("Parolayı göster"))
+        g.connect("icon-press", lambda e, *_x: e.set_visibility(not e.get_visibility()))
+
+        def yolla(*_x):
+            p = g.get_text()
+            if len(p) >= 8:
+                self.ag_baglan(a, p)
+            else:
+                self.mesaj = ""
+                g.set_text("")
+                g.set_placeholder_text(_("En az 8 karakter olmalı"))
+        g.connect("activate", yolla)
+        s.pack_start(g, True, True, 0)
+        s.pack_start(dugme(Gtk.Label(label=_("Bağlan")), "dolu", yolla), False, False, 0)
+        ic.add(s)
+        GLib.idle_add(lambda: g.get_realized() and g.grab_focus() and False)
+
+    def ag_sec(self, a):
+        if self.ugras:
+            return
+        kart = self.d["ag"]["kart"]
+        if a["bagli"]:
+            self.arka(lambda: self.sis.kopar(kart), lambda _s: self.tazele("ag"))
+        elif a["kurum"]:  # Kurum ağı: kullanıcı adı ve sertifika ister
+            self.calistir("nm-connection-editor", "--create", "--type=802-11-wireless")
+        elif not a["parolali"]:
+            self.ag_baglan(a)
+        else:
+            self.mesaj = ""
+
+            def bak(k):
+                if a["ham"] in (k or {}):
+                    self.ag_baglan(a)
+                else:
+                    self.parola_ag = a["ad"]
+                    self.liste_doldur()
+            self.arka(self.sis.kayitli, bak)
+
+    def ag_baglan(self, a, parola=None):
+        kart = self.d["ag"]["kart"]
+        self.parola_ag, self.mesaj, self.ugras = None, "", a["ad"]
+        self.liste_doldur()
+
+        def bitti(s):
+            self.ugras = ""
+            self.mesaj = s if s else "" if s == "" else _("Bağlanamadı. Biraz sonra yeniden dene.")
+            self.parola_ag = a["ad"] if s and parola else None
+            if self.sayfa == "ag":
+                self.liste_doldur()
+            self.tazele("ag")
+        self.arka(lambda: self.sis.baglan(kart, a, parola), bitti)
+
+    def cihaz_sec(self, c):
+        if self.ugras:
+            return
+        self.ugras = "" if c["bagli"] else c["ad"]
+        self.mesaj = ""
+        self.liste_doldur()
+
+        def is_():
+            try:
+                self.sis.bt_cihaz(c)
+                return True
+            except GLib.Error:
+                return False
+
+        def bitti(s):
+            self.ugras = ""
+            self.mesaj = "" if s else _("{0} yanıt vermedi. Açık ve yakında olduğundan emin ol.").format(c["ad"])
+            if self.sayfa == "bt":
+                self.liste_doldur()
+            self.tazele("bt")
+        self.arka(is_, bitti)
+
+    def wifi_duzelt(self):
+        """Parola penceresi açılınca panel kapanır, sonuç bildirimle gelir."""
+        self.kapat()
+
+        def is_():
+            k = subprocess.run(["pkexec", "/usr/lib/dagitim/guncelle-yardimci", "wifi"], stdin=subprocess.DEVNULL, capture_output=True).returncode
+            if k in (126, 127):  # Parola girilmedi
+                return
+            m = (_("Wi-Fi hazır"), _("Ağını listeden seçebilirsin.")) if k == 0 and glob.glob("/sys/class/net/*/wireless") else (_("Wi-Fi açılamadı"), _("Donanım Kontrolü'nü açıp Wi-Fi satırına bak."))
+            komut("notify-send", "-a", _("Donanım Kontrolü"), "-i", "network-wireless", *m)
+        self.arka(is_, lambda _s: self.tazele("ag"))
+
+    # --- Düğmeler
+    def calistir(self, *k):
+        self.kapat()
+        ac(*k)
+
+    def wifi_cevir(self):
+        d = self.d["ag"]
+        if not d.get("var"):
+            self.git("ag")
+            return
+        y = not d["acik"]
+        self.d["ag"] = {**d, "acik": y, "aglar": d["aglar"] if y else [], "ad": ""}
+        self.parola_ag, self.mesaj = None, ""
+        self.goster("ag")
+        self.arka(lambda: self.sis.wifi(y), lambda _s: self.gecikmeli("ag"))
+
+    def bt_cevir(self):
+        d = self.d["bt"]
+        if not d.get("var"):
+            self.git("bt")
+            return
+        y = not d["acik"]
+        self.d["bt"] = {**d, "acik": y, "ad": ""}
+        self.goster("bt")
+        self.arka(lambda: self.sis.bt_ac(d["yol"], y), lambda _s: self.gecikmeli("bt"))
+
+    def koyu_cevir(self):
+        ac("gorunum", "--mod", "acik" if palet()["koyu"] else "koyu")
+
+    def gece_cevir(self):
+        self.gece = not self.gece
+        sinif(self.dugmeler["gece"], "acik", self.gece)
+        try:
+            if self.gece:
+                os.makedirs(AYAR, exist_ok=True)
+                open(GECE, "w", encoding="ascii").close()
+            else:
+                os.unlink(GECE)
+        except OSError:
+            pass
+        ac("redshift", *(("-P", "-O", "4200") if self.gece else ("-x",)))
+
+    def sus_cevir(self):
+        y = not self.d["sus"]
+        self.d["sus"] = y
+        self.goster("sus")
+        self.cubuk()
+        ac("xfconf-query", "-c", "xfce4-notifyd", "-p", "/do-not-disturb", "-n", "-t", "bool", "-s", "true" if y else "false")
+
+    def guc_sec(self, kod):
+        kim = self.d["guc"].get("kim")
+        if kim:
+            self.d["guc"] = {**self.d["guc"], "secili": kod}
+            self.goster("guc")
+            self.arka(lambda: self.sis.guc_sec(kim, kod), lambda _s: self.tazele("guc"))
+
+    def ses_yaz(self, v):
+        def is_():
+            if self.d["ses"].get("sus") and v:
+                komut("pactl", "set-sink-mute", "@DEFAULT_SINK@", "0")
+            komut("pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{v}%")
+        self.arka(is_)
+
+    def ses_sus(self):
+        self.arka(lambda: komut("pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"), lambda _s: self.tazele("ses"))
+
+    def isik_yaz(self, v):
+        i = self.d["isik"]
+        self.arka(lambda: self.sis.isik_yaz(i, v))
+
+    # --- Pencere
+    def boya(self):
+        p = palet()
+        self.stil.load_from_data(css(p, self.saydam))
+        b = GOLGE if self.saydam else 0
+        for y in ("start", "end", "top", "bottom"):
+            self.dis.set_property(f"margin-{y}", b)
+        sinif(self.dugmeler["koyu"], "acik", p["koyu"])
+        sinif(self.dugmeler["gece"], "acik", self.gece)
+        self.cubuk(True)
+
+    def alan(self):
+        e = Gdk.Display.get_default()
+        m = e.get_primary_monitor() or e.get_monitor(0)
+        return m.get_workarea(), m.get_geometry()
+
+    def en_yuksek(self):
+        return self.alan()[0].height - 24
+
+    def yerlestir(self):
+        """Sağda, çubuğun hemen üstünde (çubuk üstteyse altında)."""
+        if not self.acik:
+            return
+        a, g = self.alan()
+        b = GOLGE if self.saydam else 0
+        en, boy = self.get_size()
+        x = a.x + a.width - en + b - 12
+        y = a.y + 12 - b if a.y > g.y else a.y + a.height - boy + b - 12
+        if (x, y) != getattr(self, "konum", None):
+            self.konum = (x, y)
+            self.move(x, y)
+
+    def degis(self, *_x):
+        if self.acik:
+            self.kapat()
+        elif time.monotonic() - self.kapandi > .35:  # Çubuğa basınca odak gider ve panel kapanır: aynı basış yeniden açmasın
+            self.goster_panel()
+        return True
+
+    def goster_panel(self):
+        self.acik, self.konum, self.ay = True, None, None
+        self.git("ana")
+        self.bil.show()
+        self.baslik_yaz()
+        self.takvim_doldur()
+        self.bildirim_doldur()
+        # Ekran kısaysa bildirimler kendi içinde kayar
+        self.kay.set_max_content_height(70)
+        self.kay.set_max_content_height(max(70, min(230, self.en_yuksek() - 560)))
+        for ne in ("ag", "bt", "guc", "pil", "ses", "isik", "bildirim", "sus"):
+            self.tazele(ne)
+        self.resize(1, 1)
+        self.show()
+        self.yerlestir()
+        self.present_with_time(Gdk.CURRENT_TIME)
+        w = self.get_window()
+        if w:
+            try:
+                from gi.repository import GdkX11
+                w.focus(GdkX11.x11_get_server_time(w))
+            except (ImportError, AttributeError, TypeError):
+                w.focus(Gdk.CURRENT_TIME)
+        self.arka(lambda: self.sis.gunluk("MarkAllRead"))
+        self.cubuk()
+
+    def kapat(self):
+        if self.acik:
+            self.acik, self.kapandi = False, time.monotonic()
+            self.parola_ag = None
+            self.hide()
+            self.cubuk()
+
+    def odak_gitti(self, *_x):
+        GLib.timeout_add(60, lambda: self.acik and not self.is_active() and self.kapat() and False)
+        return False
+
+    def tus(self, _w, o):
+        if o.keyval == Gdk.KEY_Escape:
+            if self.sayfa != "ana":
+                self.git("ana")
+            else:
+                self.kapat()
+            return True
+        return False
+
+    # --- Çubuktaki resim
+    def cubuk(self, zorla=False):
+        t = time.localtime()
+        dk = time.strftime("%H:%M", t)
+        if dk != self.cubuk_dk:
+            self.cubuk_dk = dk
+            if self.acik:
+                self.baslik_yaz()
+        a, s, p = self.d["ag"], self.d["ses"], self.d["pil"]
+        ik = []
+        if self.d["sus"]:
+            ik.append("sus")
+        if self.d["bt"].get("ad"):
+            ik.append("bt")
+        if a.get("ad"):
+            ik.append("wifi3" if a["guc"] > 66 else "wifi2" if a["guc"] > 36 else "wifi1")
+        else:
+            ik.append("kablo" if a.get("kablo") else "agyok")
+        if s.get("var"):
+            ik.append("ses0" if s["sus"] or not s["yuzde"] else "ses1" if s["yuzde"] < 40 else "ses2")
+        pil = (p["yuzde"], p["durum"] in (1, 4, 5)) if p["var"] else None
+        yeni = any(not n["okundu"] for n in self.d["bildirim"]) and not self.acik
+        tarih = f"{t.tm_mday} {AYLAR[t.tm_mon - 1][:3]} {KISA_GUN[t.tm_wday]}"
+        d = (tuple(ik), pil, yeni, tarih, dk, self.acik)
+        if d == self.cubuk_son and not zorla:
+            return
+        self.cubuk_son = d
+        H, renk, x = 24, "#eef3f1", 2
+        ol = cairo.ImageSurface(cairo.FORMAT_ARGB32, 8, 8)
+        L = PangoCairo.create_layout(cairo.Context(ol))
+        fo = cairo.FontOptions()
+        fo.set_antialias(cairo.ANTIALIAS_GRAY)  # Saydam zeminde renkli yazı kenarı kalmasın
+        PangoCairo.context_set_font_options(L.get_context(), fo)
+        L.set_font_description(Pango.FontDescription("Inter Medium 10"))
+        L.set_text(f"{tarih}  {dk}", -1)
+        yg, yh = L.get_pixel_size()
+        W = 2 + len(ik) * 29 + (35 if pil else 0) + yg + (14 if yeni else 0) + 4
+        y = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        c = cairo.Context(y)
+        for i in ik:
+            c.set_source_surface(svg(i, renk, 18, 1, 2), x, 3)
+            c.paint()
+            x += 29
+        c.set_source_rgb(.933, .953, .945)
+        if pil:  # Doluluğu gösteren pil
+            c.set_line_width(1.5)
+            c.new_sub_path()
+            for cx, cy, q in ((x + 18, 10, -1.5708), (x + 18, 14, 0), (x + 4, 14, 1.5708), (x + 4, 10, 3.1416)):
+                c.arc(cx, cy, 3, q, q + 1.5708)
+            c.close_path()
+            c.stroke()
+            c.rectangle(x + 22.5, 10, 2, 4)
+            c.fill()
+            if pil[0] <= 15 and not pil[1]:
+                c.set_source_rgb(1, .48, .40)
+            c.rectangle(x + 3, 9, max(2, 16 * pil[0] / 100), 6)
+            c.fill()
+            if pil[1]:  # Şarjda: şimşek
+                for kalin, r in ((3.2, (.07, .19, .17)), (0, (1, 1, 1))):
+                    c.move_to(x + 12.5, 4)
+                    for bx, by in ((x + 7, 13), (x + 10.8, 13), (x + 9.5, 20), (x + 15.5, 11), (x + 11.5, 11)):
+                        c.line_to(bx, by)
+                    c.close_path()
+                    c.set_source_rgb(*r)
+                    if kalin:
+                        c.set_line_width(kalin)
+                        c.stroke()
+                    else:
+                        c.fill()
+            x += 35
+        c.set_source_rgb(.933, .953, .945)
+        c.move_to(x, (H - yh) / 2)
+        PangoCairo.show_layout(c, L)
+        if yeni:
+            c.arc(x + yg + 9, 12, 3.5, 0, 6.3)
+            c.set_source_rgb(.45, .82, .76)
+            c.fill()
+        ipucu = [f"{t.tm_mday} {AYLAR[t.tm_mon - 1]} {t.tm_year} {GUNLER[t.tm_wday]}, {dk}", a.get("ad") or (_("Kablolu bağlı") if a.get("kablo") else _("İnternet bağlı değil"))]
+        if p["var"]:
+            ipucu.append(_("Pil %{0}").format(p["yuzde"]))
+        try:
+            r = f"{YER}/cubuk.png"
+            y.write_to_png(r + ".yeni")
+            os.replace(r + ".yeni", r)
+            with open(f"{YER}/durum.yeni", "w", encoding="utf-8") as f:
+                f.write(f"<img>{r}</img><click>/usr/lib/dagitim/hizli-ayarlar-cubuk ac</click><tool>{"" if self.acik else html.escape(chr(10).join(ipucu))}</tool>\n")
+            os.replace(f"{YER}/durum.yeni", f"{YER}/durum")
+            self.sis.o.call("org.xfce.Panel", "/org/xfce/Panel", "org.xfce.Panel", "PluginEvent", GLib.Variant("(ssv)", ("genmon-40", "refresh", GLib.Variant("b", True))), None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, None)
+        except OSError:
+            pass
+
+
+def main():
+    os.makedirs(YER, mode=0o700, exist_ok=True)
+    basildi = []
+    signal.signal(signal.SIGUSR1, lambda *_x: basildi.append(1))  # Hazırlanırken basılırsa unutulmasın
+    with open(f"{YER}/pid", "w", encoding="ascii") as f:
+        f.write(f"{os.getpid()}\n")
+    p = Hizli()
+    GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, p.degis)
+    if "--ac" in sys.argv or len(basildi) % 2:
+        p.goster_panel()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

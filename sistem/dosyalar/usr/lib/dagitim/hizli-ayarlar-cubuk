@@ -1,0 +1,26 @@
+#!/bin/sh
+# Çubuktaki Hızlı Ayarlar düğmesi. Sözsüz: genmon eklentisine düğmenin resmini verir. ac: paneli açar ya da kapatır.
+# ses: klavyedeki ses tuşları (ses klavyeden değişince ekranda kısa bir gösterge çıkar).
+Y=${XDG_RUNTIME_DIR:-/tmp}/yalin-cubuk
+p=$(cat "$Y/pid" 2>/dev/null)
+yasiyor() { [ -n "$p" ] && grep -q "dagitim/\(hizli-ayarlar\|hazir\)" "/proc/$p/cmdline" 2>/dev/null; }
+case "${1:-}" in
+    ac)
+        yasiyor && kill -USR1 "$p" && exit 0
+        exec /usr/lib/dagitim/hizli-ayarlar --ac ;;
+    ses)
+        case "${2:-}" in
+            sus) pactl set-sink-mute @DEFAULT_SINK@ toggle ;;
+            mikrofon) exec pactl set-source-mute @DEFAULT_SOURCE@ toggle ;;
+            +*|-*) pactl set-sink-mute @DEFAULT_SINK@ 0; pactl set-sink-volume @DEFAULT_SINK@ "$2%" ;;
+            *) exit 2 ;;
+        esac
+        v=$(LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@ | grep -o '[0-9]*%' | head -1 | tr -d %)
+        if [ "${v:-0}" -gt 100 ]; then pactl set-sink-volume @DEFAULT_SINK@ 100%; v=100; fi
+        i=audio-volume-high; [ "${v:-0}" -ge 40 ] || i=audio-volume-low
+        if LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@ | grep -q yes; then i=audio-volume-muted; v=0; fi
+        exec notify-send -e -t 1200 -i "$i" -h "int:value:${v:-0}" -h string:x-canonical-private-synchronous:ses " " ;;
+    *)
+        # Panel kapandıysa saat yine görünsün
+        if yasiyor && [ -r "$Y/durum" ]; then cat "$Y/durum"; else echo "<txt> $(date +%H:%M) </txt><txtclick>/usr/lib/dagitim/hizli-ayarlar-cubuk ac</txtclick>"; fi ;;
+esac
