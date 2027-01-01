@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       senaryo:
-        description: "Tek senaryo: temel, wifi, nvidia, olc, guncelle, merkez, ai, hiz, onarim, gelistir (boş: hepsi)"
+        description: "Tek senaryo: temel, wifi, nvidia, windows, olc, guncelle, merkez, ai, hiz, onarim, gelistir (boş: hepsi)"
         type: string
 concurrency:
   group: kurulu-${{ github.ref_name }}-${{ inputs.senaryo }}
@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["temel","wifi","nvidia","olc","guncelle","merkez","ai","hiz","onarim","gelistir"]') }}
+        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["temel","wifi","nvidia","windows","olc","guncelle","merkez","ai","hiz","onarim","gelistir"]') }}
     steps:
       - uses: actions/checkout@v5
       - run: sudo mkdir -p /mnt/taban; sudo chown "$USER" /mnt/taban
@@ -80,6 +80,10 @@ jobs:
             curl -sSfL --retry 4 --connect-timeout 20 --speed-limit 5000 --speed-time 30 -o /tmp/s.onnx $b; curl -sSfL --retry 4 -o /tmp/s.onnx.json $b.json
             echo "yalın sesi yüzde yirmi yap" | piper -m /tmp/s.onnx -f /tmp/depo/soz1.wav
             echo "yalın karanlık moda geç" | piper -m /tmp/s.onnx -f /tmp/depo/soz2.wav
+          fi
+          if [ "${{ matrix.senaryo }}" = windows ]; then
+            sudo apt-get install -y -qq gcc-mingw-w64-x86-64-win32 gcc-mingw-w64-i686-win32 >/dev/null
+            x86_64-w64-mingw32-gcc -mwindows sinama/deneme.c -o /tmp/depo/deneme64.exe; i686-w64-mingw32-gcc -mwindows sinama/deneme.c -o /tmp/depo/deneme32.exe
           fi
           python3 -m http.server 8000 -d /tmp/depo >/dev/null 2>&1 &
           . ./ayarlar.conf

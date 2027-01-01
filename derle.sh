@@ -74,7 +74,7 @@ chmod 600 "$KOK/etc/netplan/01-network-manager-all.yaml"
 bash sistem/ad-yaz.sh ayarlar.conf "$KOK"/etc/{casper.conf,polkit-1/rules.d/99-yalin-canli.rules} "$KOK/usr/share/applications/yalin-kur.desktop"
 if [ -z "$DENEME" ]; then
     install -m 644 "$MOZILLA" "$KOK$MOZILLA"
-    printf '# Yalın Tarayıcı motoru (firefox-esr). Ubuntu paketi Snap olduğu için Mozilla deposundan gelir\nTypes: deb\nURIs: https://packages.mozilla.org/apt\nSuites: mozilla\nComponents: main\nSigned-By: %s\n' "$MOZILLA" > "$KOK/etc/apt/sources.list.d/yalin-mozilla.sources"
+    printf '# Yalın Tarayıcı motoru (firefox-esr). Ubuntu paketi Snap olduğu için Mozilla deposundan gelir\nTypes: deb\nURIs: https://packages.mozilla.org/apt\nSuites: mozilla\nComponents: main\nArchitectures: amd64\nSigned-By: %s\n' "$MOZILLA" > "$KOK/etc/apt/sources.list.d/yalin-mozilla.sources"
 fi
 bash sistem/paket-yap.sh "$IS/paket"
 mkdir -p "$KOK/usr/lib/dagitim-paket" "$KOK/root/kanca"

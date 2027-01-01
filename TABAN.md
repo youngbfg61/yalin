@@ -57,6 +57,7 @@ Hepsi GitHub Actions'ta, sanal makinede çalışır (`ISO üret`).
 | `sina (bios)` | Eski BIOS, ağ kartı olmadan kurulum |
 | `temel` | Ubuntu Minimal, genel çekirdek, Snap yok, depolar, 16 donanım ailesinin sürücüsü, ağ, ses, sanal Bluetooth, 3B, bütün Yalın uygulamaları |
 | `wifi` | Sanal telsizle yayınlanan parolalı ağ: menüde görünme, bağlanma; Wi-Fi'yi düzelt, Broadcom sürücüsü |
+| `windows` | Wine, 64 ve 32 bit Windows programı |
 | `nvidia` | RTX 4050 kimliğine uyan sürücü, imzalı modül, Secure Boot |
 | `olc`, `guncelle`, `merkez`, `ai`, `hiz`, `onarim`, `gelistir` | Bellek, güncelleme ve geri dönüş, Yazılım Merkezi, Yalın AI, masaüstü, kendini onarma, Geliştirici |
 

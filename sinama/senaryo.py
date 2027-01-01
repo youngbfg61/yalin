@@ -717,6 +717,27 @@ def temel(taban):
     m.kapat()
 
 
+def windows(taban):
+    """Windows uygulamaları: yayında olmayan depo varken de Wine kuruluyor, 64 ve 32 bit programın penceresi açılıyor."""
+    m = Makine(taban, 4096)
+    giris(m, 60)
+    m.bas("alt+f4")
+    r = m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/yok#' /etc/apt/sources.list.d/dagitim.sources; /usr/lib/dagitim/guncelle-yardimci denetle >/tmp/d.log 2>&1; k=$?; grep -v status: /tmp/d.log | tail -4; exit $k", sure=300)
+    kontrol("Bizim depo yokken de denetleniyor", r[0] == 0)
+    r = m.calistir("/usr/lib/dagitim/guncelle-yardimci wine >/tmp/w.log 2>&1; k=$?; grep -v status: /tmp/w.log | tail -4; exit $k", sure=1500)
+    kontrol("Wine kuruldu", r[0] == 0 and not m.calistir("wine --version", "genc", 120)[0])
+    m.calistir("cd; curl -sSfO http://10.0.2.2:8000/deneme64.exe; curl -sSfO http://10.0.2.2:8000/deneme32.exe; (xdg-open deneme64.exe >/dev/null 2>&1 &); sleep 8", "genc")
+    m.resim("x1-sor")
+    m.bas("tab", "tab", "ret")
+    for b in ("64", "32"):
+        if b == "32":
+            m.calistir("(wine deneme32.exe >/tmp/w32.log 2>&1 &) ; true", "genc")
+        kontrol(f"{b} bit program açıldı", not m.calistir("for i in $(seq 120); do xdotool search --onlyvisible --name '^Deneme$' && exit 0; sleep 1; done; tail -5 ~/.cache/exe-ac.log /tmp/w32.log; exit 1", "genc", 150)[0])
+        m.resim(f"x2-program{b}")
+        m.calistir("xdotool search --onlyvisible --name '^Deneme$' windowactivate --sync key Return; sleep 4", "genc")
+    m.kapat()
+
+
 def nvidia(taban):
     """NVIDIA: kart yok ama Ubuntu'nun imzalı hazır modülü kuruluyor mu, Secure Boot açıkken çekirdek imzayı kabul ediyor mu?"""
     m = Makine(taban, 4096)
