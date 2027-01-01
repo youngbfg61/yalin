@@ -742,7 +742,7 @@ sleep 3; systemd-run --unit=dhcp ip netns exec modem dnsmasq -k -p0 --interface=
     kontrol("Bildirimleri Yalın gösteriyor", oku(m, f'[ "$({sahip})" = "$(cat /run/user/1000/yalin-cubuk/pid)" ] && ! pgrep -x xfce4-notifyd && echo evet', "genc") == "evet")
     m.calistir("systemctl --user start xfce4-notifyd.service; sleep 2; systemctl --user --failed --no-legend --plain", "genc")
     kontrol("Xfce'nin bildirim hizmeti araya girmiyor", m.calistir("pgrep -x xfce4-notifyd")[0] != 0)
-    m.calistir("(notify-send -a 'Güncelleme Yöneticisi' -i system-software-update -t 60000 -A ac=Göster -A x=Sonra 'Yalın çıktı' '4 paket güncellenebilir.' > /tmp/ns.txt &); sleep 1; notify-send -a 'Telefonunu Bağla' -i phone -t 60000 'Telefondan geldi' 'IMG_2044.jpg <b>Resimler</b> klasöründe'; notify-send -u critical 'Pil azaldı' '%7 kaldı'; sleep 3", "genc")
+    m.calistir("(notify-send -a 'Güncelleme Yöneticisi' -i system-software-update -t 60000 -A ac=Göster -A x=Sonra 'Yalın çıktı' '4 paket güncellenebilir.' > /tmp/ns.txt 2>/tmp/ns.err </dev/null &); sleep 1; notify-send -a 'Telefonunu Bağla' -i phone -t 60000 'Telefondan geldi' 'IMG_2044.jpg <b>Resimler</b> klasöründe'; notify-send -u critical 'Pil azaldı' '%7 kaldı'; sleep 3", "genc")
     m.resim("h11b-bildirim", True)
     m.calistir("bas Göster; sleep 2", "genc")
     kontrol("Bildirimdeki düğme çalışıyor", oku(m, "cat /tmp/ns.txt") == "ac")
