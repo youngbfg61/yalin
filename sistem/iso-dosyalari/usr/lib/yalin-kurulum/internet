@@ -103,7 +103,7 @@ class Pencere(Gtk.Window):
     def secildi(self, _l, r):
         self.p.set_visible(bool(r and r.ag["parolali"]))
         if r and r.ag["parolali"]:
-            self.p.grab_focus()
+            GLib.idle_add(self.p.grab_focus)
         self.tazele()
 
     def tazele(self):

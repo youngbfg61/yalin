@@ -60,7 +60,7 @@ menu menuitem, .menu menuitem {{ border-radius: 6px; padding: 5px 8px; }}
 
 *:selected, selection, .view:selected, .view:selected:focus, treeview.view:selected,
 textview text selection, entry selection, label selection, iconview:selected, flowboxchild:selected,
-row:selected, menuitem:hover, menu menuitem:hover {{ background-color: {v}; color: #ffffff; }}
+row:selected, list row:selected, list row.activatable:selected, menuitem:hover, menu menuitem:hover {{ background-color: {v}; color: #ffffff; }}
 treeview.view:selected:backdrop, .view:selected:backdrop {{ background-color: {karistir(v, zemin, .35)}; }}
 
 button:not(.titlebutton):not(.flat) {{ background-image: none; background-color: {dugme}; border: 1px solid {cizgi};
