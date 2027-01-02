@@ -1249,6 +1249,45 @@ def onarim(taban):
     m.kapat()
 
 
+def yenile(taban):
+    """Güncellemeden sonra arka plan programları yeniden başlatmadan yenilenmeli. Deneme kanalı açılıp kapanmalı."""
+    m = Makine(taban, 3072)
+    m.hazir_bekle()
+    m.calistir(GECICI + "apt-get -qq -o DPkg::Lock::Timeout=300 update; apt-get install -y -qq -o DPkg::Lock::Timeout=300 yalin-temel 2>&1 | tail -3", sure=900)
+    kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
+    m.kapat()
+    m = Makine(taban, 3072)
+    giris(m, 90)
+    m.bas("alt+f4")
+    sor = "pgrep -u genc -x baslat; pgrep -u genc -x hizli-ayarlar; pgrep -u genc -f '[d]agitim/hazir$' | head -1"
+    once = oku(m, sor).split()
+    m.calistir("(uygulama=1; guc-ekran >/dev/null 2>&1 &); sleep 5; pgrep -x guc-ekran", "genc")
+    acik = oku(m, "pgrep -u genc -x guc-ekran")
+    time.sleep(40)
+    kontrol("Güncelleme yokken kendi kendine yenilenmiyor", oku(m, sor).split() == once)
+    # Gerçek paketi yeniden kur: dosyaların tarihi değişir
+    m.calistir("touch /usr/lib/dagitim/baslat /usr/share/dagitim/surum; apt-get install -y --reinstall yalin-temel 2>&1 | tail -2; touch /usr/share/dagitim/surum", sure=400)
+    time.sleep(45)
+    sonra = oku(m, sor).split()
+    kontrol(f"Menü ve panel yenilendi ({once} > {sonra})", len(sonra) == 3 and len(once) == 3 and sonra[0] != once[0] and sonra[1] != once[1])
+    kontrol("Açık uygulamaya dokunulmadı", acik and oku(m, "pgrep -u genc -x guc-ekran") == acik)
+    time.sleep(30)
+    kontrol("Bir kez yenileniyor", oku(m, sor).split() == sonra)
+    m.calistir("pkill -x guc-ekran; printf '{\"genislik\": 1000, \"yukseklik\": 640, \"simge\": 60}' > ~/.config/dagitim-menu.json; baslat; sleep 3", "genc")
+    m.resim("y1-menu", True)
+    kontrol("Menü yeni ayarla açılıyor", any(int(x) >= 1000 for x in oku(m, "for w in $(xdotool search --onlyvisible --class baslat); do xdotool getwindowgeometry --shell $w | sed -n 's/^WIDTH=//p'; done", "genc").split()))
+    m.bas("esc")
+    m.calistir("(ayarlar >/dev/null 2>&1 &); sleep 5; pkill -x ayarlar", "genc")
+    Y = "/usr/lib/dagitim/guncelle-yardimci deneme "
+    m.calistir("sed -i 's#^URIs:.*#URIs: https://youngbfg61.github.io/yalin/ubuntu/#' /etc/apt/sources.list.d/dagitim.sources; " + Y + "ac")
+    kontrol("Deneme kanalı açılıyor", "URIs: https://youngbfg61.github.io/yalin/deneme" in oku(m, "cat /etc/apt/sources.list.d/dagitim-deneme.sources") and "yalin/ubuntu" in oku(m, "cat /etc/apt/sources.list.d/dagitim.sources"))
+    m.calistir("(guncelleme-yoneticisi >/dev/null 2>&1 &); sleep 12", "genc")
+    m.resim("y2-yonetici", True)
+    kontrol("Deneme kanalı kapanıyor", m.calistir(Y + "kapat; ls /etc/apt/sources.list.d/dagitim-deneme.sources")[0] != 0)
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.kapat()
+
+
 def koruma(taban):
     """NVIDIA sürücüsü kuruldu, bilgisayar açılamıyor: ikinci denemede sürücü sökülmeli. İki kartlı dizüstünde hiç kurulmamalı."""
     m = Makine(taban, 4096)

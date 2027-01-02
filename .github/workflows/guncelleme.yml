@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       senaryo:
-        description: "Tek senaryo: temel, wifi, nvidia, windows, olc, guncelle, merkez, ai, hiz, onarim, gelistir, hizli, arac, masa, kurtar, koruma (boş: hepsi)"
+        description: "Tek senaryo: temel, wifi, nvidia, windows, olc, guncelle, merkez, ai, hiz, onarim, gelistir, hizli, arac, masa, kurtar, koruma, yenile (boş: hepsi)"
         type: string
 concurrency:
   group: kurulu-${{ github.ref_name }}-${{ inputs.senaryo }}
@@ -29,7 +29,7 @@ jobs:
           # ISO üretiminin içinden çağrıldıysa aynı çalışmanın dosyası, yoksa bu dalda ISO'su olan son çalışma
           no=$GITHUB_RUN_ID
           if ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$no/artifacts" -q '.artifacts[].name' | grep -qx iso; then
-            no=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=iso&per_page=50" -q "[.artifacts[] | select(.workflow_run.head_branch==\"$GITHUB_REF_NAME\" and .expired==false)][0].workflow_run.id")
+            no=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=iso&per_page=50" -q "[.artifacts[] | select((.workflow_run.head_branch==\"$GITHUB_REF_NAME\" or .workflow_run.head_branch==\"ubuntu-26.04\") and .expired==false)][0].workflow_run.id")
           fi
           echo "no=$no" | tee -a "$GITHUB_OUTPUT"
       - id: o
@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["temel","wifi","nvidia","windows","olc","guncelle","merkez","ai","hiz","onarim","gelistir","hizli","arac","masa","kurtar","koruma"]') }}
+        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["temel","wifi","nvidia","windows","olc","guncelle","merkez","ai","hiz","onarim","gelistir","hizli","arac","masa","kurtar","koruma","yenile"]') }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:

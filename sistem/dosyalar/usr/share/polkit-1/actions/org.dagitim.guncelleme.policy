@@ -38,6 +38,15 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/dagitim/guncelle-yardimci</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">nvidia</annotate>
   </action>
+  <action id="org.dagitim.guncelleme.deneme">
+    <description>Change the preview channel</description>
+    <description xml:lang="tr">Deneme kanalını değiştir</description>
+    <message>Enter your password to change the preview channel</message>
+    <message xml:lang="tr">Deneme kanalını değiştirmek için parolanı gir</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/dagitim/guncelle-yardimci</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">deneme</annotate>
+  </action>
   <action id="org.dagitim.guncelleme.wifi">
     <description>Fix Wi-Fi</description>
     <description xml:lang="tr">Wi-Fi'yi düzelt</description>

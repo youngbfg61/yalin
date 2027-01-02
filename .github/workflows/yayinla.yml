@@ -49,6 +49,15 @@ jobs:
           # İki depo birbirine karışmamış mı? Karışırsa 2.x kurulu bilgisayarlar bozulur
           if grep -A3 "^Package: $KOD-temel$" cikis/depo/Packages | grep -q "^Version: 3"; then echo "::error::Ubuntu paketi Debian deposuna girmiş"; exit 1; fi
           rm -rf debian2x
+          # Deneme kanalı: deneme dalındaki sürüm daha yeniyse o, değilse kararlının aynısı. Klasör hep dolu olmalı, yoksa kanalı açanların güncellemesi hata verir
+          KARARLI=$SURUM
+          if git fetch -q --depth 1 origin deneme && git worktree add -q deneme3x FETCH_HEAD && dpkg --compare-versions "$(. deneme3x/ayarlar.conf && echo "$SURUM")" gt "$KARARLI"; then
+            (cd deneme3x && . ./ayarlar.conf && [ "$TEMEL" = resolute ] && mkdir -p ../cikis/deneme && bash sistem/paket-yap.sh ../cikis/deneme && bash sistem/ses-paketi.sh ../cikis/deneme && bash sistem/sohbet-paketi.sh ../cikis/deneme && bash sistem/depo-yap.sh ../cikis/deneme)
+            echo "Deneme kanalı: $(. deneme3x/ayarlar.conf && echo "$SURUM")"
+          else
+            cp -r cikis/ubuntu cikis/deneme; echo "Deneme kanalı kararlıyla aynı: $KARARLI"
+          fi
+          gpgv --keyring "$PWD/sistem/anahtar/depo.gpg" cikis/deneme/InRelease
           gpgv --keyring "$PWD/sistem/anahtar/depo.gpg" cikis/ubuntu/InRelease
           docker run --rm -v "$PWD:/is:ro" -w /is ubuntu:26.04 bash sinama/depo-sina.sh cikis/ubuntu sistem/anahtar/depo.gpg "$KOD-temel" "$SURUM"
       - name: ISO'yu al

@@ -92,6 +92,16 @@ case "${1:-}" in
         # shellcheck disable=SC2086
         apt-get $A install "$MODUL" "$PAKET" nvidia-prime
         update-grub ;;
+    deneme)
+        # deneme ac|kapat: Yalın'ın deneme deposu. Kararlı deponun adresinden türetilir, aynı anahtarla imzalıdır
+        D=/etc/apt/sources.list.d/dagitim-deneme.sources
+        case "${2:-}" in
+            ac) sed 's#^\(URIs: .*\)/ubuntu/*$#\1/deneme#' /etc/apt/sources.list.d/dagitim.sources > "$D.yeni"
+                grep -q '/deneme$' "$D.yeni" || { rm -f "$D.yeni"; echo "Deneme deposunun adresi bulunamadı"; exit 1; }
+                chmod 644 "$D.yeni"; mv "$D.yeni" "$D" ;;
+            kapat) rm -f "$D" ;;
+            *) exit 2 ;;
+        esac ;;
     pil)
         # pil uzun 0|1, pil sinir 50-100: pil tasarrufunun sistem ayarı
         A=/etc/dagitim/pil.conf

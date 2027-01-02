@@ -17,6 +17,7 @@ from ceviri import _  # noqa: E402
 
 YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
 VERI = "/usr/share/dagitim"
+DENEME = "/etc/apt/sources.list.d/dagitim-deneme.sources"
 ANLIK_YOK = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dagitim-anlik-yok")
 INST = re.compile(r"^Inst (\S+) (?:\[([^\]]+)\] )?\((\S+) ([^\[\)]*)")
 
@@ -76,12 +77,14 @@ def yuklenenler(son):
             bloklar = f.read().split("\n\n")
     except OSError:
         return son, set()
+    kayit = [dict(re.findall(r"^([\w-]+): (.*)$", b, re.M)) for b in bloklar]
+    # Saate değil sıraya bak: saat dilimi değişince yeni kayıt eskisinden önce görünebilir. Günlük yenilendiyse saat kalır
+    yer = max((i for i, d in enumerate(kayit) if son and d.get("End-Date") == son), default=None)
     bitis, paket = son, set()
-    for b in bloklar:
-        d = dict(re.findall(r"^([\w-]+): (.*)$", b, re.M))
+    for i, d in enumerate(kayit):
         an = d.get("End-Date", "")
-        if an > son:
-            bitis = max(bitis, an)
+        if an and (i > yer if yer is not None else an > son):
+            bitis = an
             if "Error" not in d:
                 paket |= set(re.findall(r"(?:^|, )([^\s:,]+):\w+ \(", d.get("Upgrade", "")))
     return bitis, paket
@@ -198,7 +201,7 @@ def arayuz():
             super().__init__(application=uyg, title=_("Güncelleme Yöneticisi"))
             self.set_default_size(640, 480)
             self.set_icon_name("system-software-update")
-            self.mesgul = self.kuruyor = False
+            self.mesgul = self.kuruyor = self.geri_al = False
             self.cekirdek = self.yeni_surum = False
 
             kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=16)
@@ -266,6 +269,13 @@ def arayuz():
             if shutil.which("timeshift"):
                 kutu.pack_start(satir, False, False, 0)
 
+            # Deneme kanalı: yeni sürümler önce isteyenlere gelir, sorunsuz kalırsa herkese açılır
+            self.deneme = Gtk.CheckButton(label=_("Yeni sürümleri erken dene"), active=os.path.exists(DENEME))
+            self.deneme.set_tooltip_text(_("Yalın sürümleri sana herkesten önce gelir, hata çıkabilir. Kapatınca sonraki kararlı sürümü beklersin."))
+            self.deneme.connect("toggled", self.deneme_degisti)
+            if not os.path.isdir("/cdrom/casper"):
+                kutu.pack_start(self.deneme, False, False, 0)
+
             dugmeler = Gtk.Box(spacing=8, halign=Gtk.Align.END)
             self.d_denetle = Gtk.Button(label=_("Denetle"))
             self.d_kur = Gtk.Button(label=_("Güncellemeleri kur"))
@@ -329,6 +339,22 @@ def arayuz():
                 self.aciklama.set_text(_("İşlem sürüyor. Bitince pencereyi kapatabilirsin."))
             return self.mesgul
 
+        def deneme_degisti(self, d):
+            if self.geri_al or d.get_active() == os.path.exists(DENEME):
+                return
+            self.durum(_("Deneme kanalı"), _("Parolanı gir."))
+
+            def bitti(kod):
+                self.kilitle(False)
+                self.geri_al = True
+                d.set_active(os.path.exists(DENEME))
+                self.geri_al = False
+                if kod:
+                    self.listele()
+                else:
+                    self.denetle()
+            self.calistir(bitti, "deneme", "ac" if d.get_active() else "kapat")
+
         def anlik_degisti(self, *_x):
             if self.anlik.get_active():
                 if os.path.exists(ANLIK_YOK):
@@ -353,6 +379,7 @@ def arayuz():
         def kilitle(self, acik):
             self.mesgul = acik
             self.anlik.set_sensitive(not acik)
+            self.deneme.set_sensitive(not acik)
             self.d_denetle.set_sensitive(not acik)
             self.d_kur.set_sensitive(not acik and len(self.depo) > 0)
             self.cubuk.set_visible(acik)
