@@ -145,7 +145,11 @@ class EkranResmi(Gtk.DrawingArea):
 
 
 def ekran_adi(e):
-    return _("Dahili ekran") if e["dahili"] else {"HDMI": "HDMI", "DP": "DisplayPort", "DisplayPort": "DisplayPort", "VGA": "VGA", "DVI": "DVI"}.get(re.split(r"[-\d]", e["ad"])[0], e["ad"]) + (f" ({e['ad']})" if "-" in e["ad"] else "")
+    return _("Dahili ekran") if e["dahili"] else {"HDMI": "HDMI", "Virtual": _("Ekran"), "DP": "DisplayPort", "DisplayPort": "DisplayPort", "VGA": "VGA", "DVI": "DVI"}.get(re.split(r"[-\d]", e["ad"])[0], e["ad"]) + (f" ({e['ad']})" if "-" in e["ad"] else "")
+
+
+def tur_adi(t):
+    return _("Düz metin") if t == "text/plain" else Gio.content_type_get_description(t) or t
 
 
 class Sayfalar:
@@ -692,14 +696,14 @@ class Sayfalar:
             l = [t for t in Gio.content_types_get_registered() if a in " ".join(uz.get(t, [])).split() or len(a) > 2 and a in (Gio.content_type_get_description(t) or "").lower()] if a else sik
             for t in sorted(l, key=lambda t: a not in uz.get(t, []))[:25] if a else l:
                 v = Gio.AppInfo.get_default_for_type(t, False)
-                self.satir(k, Gio.content_type_get_description(t) or t, " ".join("." + x for x in uz.get(t, [])[:5]), self.dugme(v.get_display_name() if v else _("Seç"), lambda t=t: sec(t)))
+                self.satir(k, tur_adi(t), " ".join("." + x for x in uz.get(t, [])[:5]), self.dugme(v.get_display_name() if v else _("Seç"), lambda t=t: sec(t)))
             if not l:
                 self.satir(k, _("Bulunamadı."))
             k.show_all()
 
         def sec(t):
             l = Gio.AppInfo.get_recommended_for_type(t)
-            a = self.uygulama_sec(Gio.content_type_get_description(t) or t, l if len(l) > 1 else None)
+            a = self.uygulama_sec(tur_adi(t), l if len(l) > 1 else None)
             if a:
                 try:
                     a.set_as_default_for_type(t)

@@ -65,7 +65,7 @@ SAYFALAR = (
 )
 SAYFA = {s[0]: s for s in SAYFALAR if s[0]}
 # Bu pencerede karşılığı olanlar: "Diğer araçlar"da yalnız sonradan kurduğun programların ayarları çıkar
-BIZIM = re.compile(r"xfce|xfwm|thunar|^panel-|gorunum|dil-saat|guc-ekran|donanim-kontrol|guncelleme-yon|hakkinda|blueman|nm-connection|pavucontrol|system-config-printer|simple-scan|NetworkDisplays|telefon-bagla|gufw|timeshift|DiskUtility|gnome.Software|^ayarlar|lightdm|light-locker", re.I)
+BIZIM = re.compile(r"xfce|xfwm|thunar|^panel-|gorunum|dil-saat|guc-ekran|donanim-kontrol|guncelleme-yon|hakkinda|blueman|nm-connection|pavucontrol|system-config-printer|simple-scan|NetworkDisplays|telefon-bagla|gufw|timeshift|DiskUtility|gnome.Software|mugshot|^ayarlar|lightdm|light-locker", re.I)
 
 
 def css(p):
