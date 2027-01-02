@@ -42,7 +42,8 @@
 #urlbar[focused] .urlbar-background, .urlbar[focused] > .urlbar-background { border-color: var(--y-ana) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--y-ana) 22%, transparent) !important; }
 #urlbar[open] .urlbar-background, .urlbar[open] > .urlbar-background { box-shadow: var(--y-golge) !important; border-color: var(--y-ince) !important; }
 .urlbarView-row-inner { border-radius: 12px !important; }
-.urlbarView-row[selected] > .urlbarView-row-inner { background-color: color-mix(in srgb, var(--y-ana) 16%, transparent) !important; color: var(--y-yazi) !important; }
+:root { --urlbarView-highlight-background: color-mix(in srgb, var(--y-ana) 18%, var(--y-kart)) !important; --urlbarView-highlight-color: var(--y-yazi) !important; --urlbarview-background-color-selected: color-mix(in srgb, var(--y-ana) 18%, var(--y-kart)) !important; --urlbarview-text-color-selected: var(--y-yazi) !important; --urlbarView-hover-background: var(--y-ustu) !important; --urlbarview-background-color-hover: var(--y-ustu) !important; --urlbarView-result-button-selected-background-color: var(--y-ana) !important; }
+.urlbarView-row[selected], .urlbarView-row-inner[selected], .urlbarView-row[selected] > .urlbarView-row-inner { background-color: color-mix(in srgb, var(--y-ana) 16%, transparent) !important; color: var(--y-yazi) !important; }
 #identity-box, .urlbar-page-action, #tracking-protection-icon-container, #trust-icon-container { border-radius: 14px !important; }
 
 /* Pencere düğmeleri */
@@ -66,6 +67,10 @@
 .tab-close-button { border-radius: 8px !important; }
 #vertical-tabs-newtab-button, #tabs-newtab-button { color: var(--y-soluk) !important; }
 #sidebar-main hr, #vertical-pinned-tabs-splitter { border-color: var(--y-ince) !important; }
+
+/* Yer imi yokken boş satır durmasın */
+#personal-toolbar-empty { display: none !important; }
+#PersonalToolbar:not(:has(#PlacesToolbarItems > *)) { display: none !important; }
 
 /* Sayfa kartı */
 :root:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabpanels browser { border-radius: 14px !important; }
