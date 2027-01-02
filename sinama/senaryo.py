@@ -953,6 +953,14 @@ def masa(taban):
     m.calistir("python3 -c 'import sys; sys.yalin_cocuk=True; import runpy; sys.argv=[\"gorunum\"]; runpy.run_path(\"/usr/bin/gorunum\", run_name=\"sinama\")[\"duvar_uygula\"](\"/usr/share/backgrounds/dagitim/dag-evi.jpg\")'; pkill -f '[b]in/gorunum'; sleep 3", "genc")
     m.resim("s5d-dag", True)
 
+    # --- Tarayıcının yeni yüzü: eski profilin üstüne de düzgün gelsin
+    m.calistir("mkdir -p ~/.local/share/yalin-tarayici; echo 'user_pref(\"browser.startup.homepage\", \"file:///usr/share/yalin-tarayici/yeni.html\");' > ~/.local/share/yalin-tarayici/prefs.js; (yalin-tarayici --sorma >/tmp/yt.log 2>&1 &); sleep 30; xdotool search --onlyvisible --class yalin-tarayici getwindowname %@", "genc", 60)
+    m.resim("s5e-tarayici", True)
+    kontrol("Pencerede Yalın Tarayıcı yazıyor", "Yeni sekme — Yalın Tarayıcı" in oku(m, "xdotool getactivewindow getwindowname", "genc"))
+    m.calistir("yalin-tarayici https://tr.wikipedia.org/; sleep 12; xdotool key super+Left; sleep 3", "genc", 60)
+    m.resim("s5f-vikipedi", True)
+    m.calistir("pkill -f '[f]irefox-esr'; sleep 4", "genc")
+
     # --- Pil: sahte donanımla (sanal makinede pil yok)
     m.calistir("""S=/tmp/ps; B=$S/class/power_supply/BAT1; mkdir -p $B $S/class/power_supply/ADP1 $S/class/backlight/i $S/bus/pci/devices/0000:0{0:02,1:00}.0/power; cd $B
 echo Battery > type; echo Discharging > status; echo 64 > capacity; echo 34000000 > energy_now; echo 53000000 > energy_full; echo 54000000 > energy_full_design; echo 17000000 > power_now; echo 11900000 > voltage_now; echo 100 > charge_control_end_threshold
