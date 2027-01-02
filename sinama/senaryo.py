@@ -894,6 +894,7 @@ def masa(taban):
     if m.calistir("python3 -c 'import gi; gi.require_version(\"Atspi\",\"2.0\")'")[0]:
         raise SystemExit("Sınama aracı kurulamadı, boşuna bekleme")
     m.calistir("mkdir -p /etc/polkit-1/rules.d; printf 'polkit.addRule(function(a, s) { if (s.user == \"genc\") return polkit.Result.YES; });\\n' > /etc/polkit-1/rules.d/00-deneme.rules")
+    m.calistir("mkdir -p ~/.config; printf 3.2 > ~/.config/dagitim-surum", "genc")  # Önceki sürümü kullanmış biri gibi
     m.kapat()
 
     # --- Giriş ekranı
