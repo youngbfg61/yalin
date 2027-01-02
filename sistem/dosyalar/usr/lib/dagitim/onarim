@@ -1,15 +1,39 @@
 #!/bin/sh
 # Kendini onarma. Güncellemeden önce alınan nokta /var/lib/dagitim-onarim/bekliyor dosyasında durur.
 #   acilis: her açılışın başında sayar; giriş ekranı iki kez gelmediyse üçüncüde o noktaya döner
+#           NVIDIA'nın kendi sürücüsü yeni kurulduysa ikinci açılışta onu söküp çekirdeğin açık sürücüsüne döner
+#   surucusok: o sökme işi (site/onar da çağırır)
 #   tamam:  giriş ekranı 30 sn ayakta kalınca güncellemeyi sağlam sayar
 # Çekirdek hiç açılmazsa buraya gelinemez; o zaman açılış menüsündeki eski çekirdek kullanılır.
 export LC_ALL=C.UTF-8 HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin
 V=/var/lib/dagitim-onarim
 IZ=/timeshift/yalin-onarim  # Geri dönüş bu klasöre dokunmaz
+# Kurulu NVIDIA sürücüsü ve sürümü, yoksa boş
+surucu() { dpkg-query -W -f '${db:Status-Status} ${Package} ${Version}\n' 'nvidia-driver-[0-9]*' 2>/dev/null | sed -n 's/^installed //p' | head -1; }
+surucusok() {
+    # Kapsayıcı araçları (nvidia-container-*) sürücü değildir, onlar kalır. Paketler diskten silinir, internet gerekmez
+    L=$(dpkg-query -W -f '${db:Status-Status} ${binary:Package}\n' 2>/dev/null | awk '$1 != "not-installed" {print $2}' | grep -E '^(nvidia-|libnvidia-|(linux-(modules|objects|signatures)|xserver-xorg-video)-nvidia-)' | grep -v container)
+    [ -n "$L" ] || return 0
+    # shellcheck disable=SC2086
+    SYSTEMD_OFFLINE=1 DEBIAN_FRONTEND=noninteractive dpkg --purge --force-depends $L
+    rm -f /lib/modprobe.d/nvidia-runtimepm.conf /usr/share/X11/xorg.conf.d/11-nvidia-prime.conf
+    for c in /boot/vmlinuz-*; do update-initramfs -u -k "${c##*/vmlinuz-}"; done
+}
 de() { echo "$1"; plymouth display-message --text="$1" 2>/dev/null || true; }
 case "${1:-}" in
     acilis)
         [ ! -e "$IZ" ] || { cp "$IZ" /run/yalin-onarildi; chmod 644 /run/yalin-onarildi; rm -f "$IZ"; }
+        [ ! -e $V/surucu-sokuldu ] || { touch /run/yalin-surucu-sokuldu; chmod 644 /run/yalin-surucu-sokuldu; rm -f $V/surucu-sokuldu; }
+        D=$(surucu)
+        if [ -n "$D" ] && [ "$D" != "$(cat $V/surucu-iyi 2>/dev/null)" ]; then
+            mkdir -p $V; K=$(($(cat $V/surucu-sayac 2>/dev/null || echo 0) + 1)); echo $K > $V/surucu-sayac; sync
+            if [ $K -ge 2 ]; then
+                de "NVIDIA sürücüsüyle açılamadı, önceki sürücüye dönülüyor. Kapatma…"
+                rm -f $V/surucu-sayac; surucusok
+                touch $V/surucu-sokuldu; sync
+                systemctl --no-block reboot; sleep 60; exit 0
+            fi
+        fi
         [ -s $V/bekliyor ] || exit 0
         N=$(($(cat $V/sayac 2>/dev/null || echo 0) + 1))
         echo $N > $V/sayac; sync
@@ -25,15 +49,17 @@ case "${1:-}" in
         # Olağan durumda Timeshift bilgisayarı kendisi yeniden başlatır, buraya gelinmez
         sleep 20
         rm -f "$IZ"; de "Geri dönülemedi, açılış sürüyor" ;;
+    surucusok) surucusok ;;
     tamam)
-        [ -s $V/bekliyor ] || exit 0
+        D=$(surucu)
+        [ -s $V/bekliyor ] || [ "$D" != "$(cat $V/surucu-iyi 2>/dev/null)" ] || exit 0
         ES= N=0
         for _i in $(seq 240); do
             sleep 5
             S=$(loginctl show-seat seat0 -p ActiveSession --value 2>/dev/null)
             if [ -n "$S" ] && [ "$S" = "$ES" ] && systemctl -q is-active display-manager.service; then N=$((N + 1)); else N=0; fi
             ES=$S
-            if [ $N -ge 6 ]; then rm -f $V/bekliyor $V/sayac; echo "Güncelleme sağlam"; exit 0; fi
+            if [ $N -ge 6 ]; then rm -f $V/bekliyor $V/sayac $V/surucu-sayac $V/surucu-iyi; [ -z "$D" ] || { mkdir -p $V; echo "$D" > $V/surucu-iyi; }; echo "Güncelleme sağlam"; exit 0; fi
         done ;;
     *) exit 2 ;;
 esac

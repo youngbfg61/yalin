@@ -45,13 +45,6 @@ topla() {  # Neden açılmadı: kayıtlardan
     echo "== Xorg"; grep -E '\(EE\)|NVIDIA|modeset|nouveau' "$K/var/log/Xorg.0.log" 2>/dev/null | tail -30
 }
 
-# Dahili ekranı hangi sürücü çalıştırıyor? Intel ya da AMD ise NVIDIA'sız da görüntü gelir
-dahili() {
-    for c in /sys/class/drm/card*-eDP-* /sys/class/drm/card*-LVDS-*; do
-        [ "$(cat "$c/status" 2>/dev/null)" = connected ] && basename "$(readlink -f "$c/device/device/driver")"
-    done
-}
-
 main() {
     [ "$(id -u)" = 0 ] || dur "Komutu sudo ile çalıştır."
     K="" DISK=""
@@ -90,22 +83,18 @@ main() {
     YENI=$(ic dpkg-query -W -f '${Version}' yalin-temel); echo "Yalın $YENI"
 
     yaz "4/5 Ekran kartı ve açılış onarılıyor…"
-    D=${YALIN_DAHILI:-$(dahili | head -1)}
-    C=$K/etc/default/grub.d/zz-yalin-ekran.cfg
-    case "$D" in
-        i915|xe|amdgpu)
-            # Dahili ekran Intel/AMD'de: NVIDIA sürücüleri hiç yüklenmesin. "NVIDIA sürücüsünü kur" düğmesi bunu kaldırır
-            printf '# Yalın kurtarma: NVIDIA kartı kapalı. Ayarlar > Güç ve ekran kartı > NVIDIA sürücüsünü kur, bu dosyayı siler\nGRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT module_blacklist=nouveau,nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm"\n' > "$C"
-            echo "Ekran $D ile çalışacak, NVIDIA kartı şimdilik kapalı" ;;
-        *) echo "Dahili ekranın kartı: ${D:-bilinmiyor}. NVIDIA'ya dokunulmadı" ;;
-    esac
+    rm -f "$K/etc/default/grub.d/zz-yalin-ekran.cfg"  # 3.4.2'nin onarması kartı kapatıyordu
+    if grep -qE '^ii +nvidia-driver-[0-9]' "$R"; then
+        echo "NVIDIA'nın kendi sürücüsü sökülüyor, kart hazır sürücüyle çalışacak"
+        ic /usr/lib/dagitim/onarim surucusok >> "$R" 2>&1
+    fi
     # Yeni giriş ekranı açılışını bitirememişse Ubuntu'nunki kullanılsın
     if [ -n "$GIRIS" ]; then
         echo "Giriş ekranı takılmış, yedeği kullanılacak"
         cp "$K/usr/share/dagitim/surum" "$K/var/lib/lightdm/.cache/yalin/giris-basladi"
     fi
     # Bu onarımdan sonraki ilk açılışlarda eski noktaya dönülmesin
-    rm -f "$K/var/lib/dagitim-onarim/bekliyor" "$K/var/lib/dagitim-onarim/sayac"
+    rm -f "$K/var/lib/dagitim-onarim/bekliyor" "$K/var/lib/dagitim-onarim/sayac" "$K/var/lib/dagitim-onarim/surucu-sayac"
     for c in "$K"/boot/vmlinuz-*; do
         c=${c##*/vmlinuz-}; n=-u; [ -s "$K/boot/initrd.img-$c" ] || n=-c
         ic update-initramfs $n -k "$c" >> "$R" 2>&1 || echo "Açılış dosyası yenilenemedi: $c"

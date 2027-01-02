@@ -289,7 +289,10 @@ def arayuz():
                 self.satir(k["ad"], _("{0}, sürücü: {1}").format(tur, k['surucu'] or _('yok')))
             nv = [k for k in liste if k["uretici"] == "NVIDIA"]
             if any(k["surucu"] != "nvidia" for k in nv):
-                self.nvidia()
+                if subprocess.run(["/usr/lib/dagitim/iki-kart"], check=False).returncode:
+                    self.nvidia()
+                else:
+                    self.not_(_("NVIDIA kartın hazır sürücüyle çalışıyor. NVIDIA'nın kendi sürücüsü iki ekran kartlı dizüstülerde açılışı kilitleyebildiği için burada sunulmuyor."))
 
         def harici(self):
             self.baslik(_("Harici ekran kartı"))

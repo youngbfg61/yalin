@@ -1,6 +1,6 @@
 [Unit]
 Description=Güncelleme sonrası açılışı onayla
-ConditionPathExists=/var/lib/dagitim-onarim/bekliyor
+ConditionPathExists=!/cdrom/casper
 [Service]
 Type=exec
 ExecStart=/usr/lib/dagitim/onarim tamam

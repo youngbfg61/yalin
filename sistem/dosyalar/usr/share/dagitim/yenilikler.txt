@@ -1,2 +1,4 @@
-Pil tasarrufu artık NVIDIA kartını uyumaya zorlamıyor. Bu ayar, iki ekran kartlı bazı dizüstülerde yeniden başlatırken takılmaya yol açabiliyordu.
-Yalın açılmazsa kurulum USB'siyle onarılabilir: USB'den aç, internete bağlan, uçbirime curl -L youngbfg61.github.io/yalin/onar | sudo sh yaz. Dosyaların yerinde kalır.
+NVIDIA'nın kendi sürücüsü artık iki ekran kartlı dizüstülere kurulmuyor: bazılarında açılışı kilitleyebiliyor. Kart, hazır gelen açık sürücüyle çalışmaya devam eder. Masaüstü bilgisayarlarda kurulabilir.
+NVIDIA sürücüsü kurulduktan sonra bilgisayar açılamazsa ikinci denemede sürücü kendiliğinden sökülür, önceki sürücüye dönülür.
+Yeni Yalın sürümü yüklenince bildirim yeniden başlatmayı hatırlatır.
+Yalın hiç açılmazsa kurulum USB'siyle onarılabilir: USB'den aç, internete bağlan, uçbirime curl -L youngbfg61.github.io/yalin/onar | sudo sh yaz. Dosyaların yerinde kalır.

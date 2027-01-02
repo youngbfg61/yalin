@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       senaryo:
-        description: "Tek senaryo: temel, wifi, nvidia, windows, olc, guncelle, merkez, ai, hiz, onarim, gelistir, hizli, arac, masa, kurtar (boş: hepsi)"
+        description: "Tek senaryo: temel, wifi, nvidia, windows, olc, guncelle, merkez, ai, hiz, onarim, gelistir, hizli, arac, masa, kurtar, koruma (boş: hepsi)"
         type: string
 concurrency:
   group: kurulu-${{ github.ref_name }}-${{ inputs.senaryo }}
@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["temel","wifi","nvidia","windows","olc","guncelle","merkez","ai","hiz","onarim","gelistir","hizli","arac","masa","kurtar"]') }}
+        senaryo: ${{ fromJSON(inputs.senaryo && format('["{0}"]', inputs.senaryo) || '["temel","wifi","nvidia","windows","olc","guncelle","merkez","ai","hiz","onarim","gelistir","hizli","arac","masa","kurtar","koruma"]') }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -87,9 +87,9 @@ jobs:
             sudo apt-get install -y -qq gcc-mingw-w64-x86-64-win32 gcc-mingw-w64-i686-win32 >/dev/null
             x86_64-w64-mingw32-gcc -mwindows sinama/deneme.c -o /tmp/depo/deneme64.exe; i686-w64-mingw32-gcc -mwindows sinama/deneme.c -o /tmp/depo/deneme32.exe
           fi
-          if [ "${{ matrix.senaryo }}" = kurtar ]; then  # Kurulum USB'sinden onarma. Sanal makinede dahili ekran olmadığı için sürücüsü söylenir
+          if [ "${{ matrix.senaryo }}" = kurtar ]; then  # Kurulum USB'sinden onarma
             sudo mkdir -p /mnt/iso; sudo chown "$USER" /mnt/iso; gh run download "${{ needs.taban.outputs.no }}" -n iso -D /mnt/iso
-            sed '2i export YALIN_DAHILI=i915' site/onar > /tmp/depo/onar
+            cp site/onar /tmp/depo/onar
           fi
           python3 -m http.server 8000 -d /tmp/depo >/dev/null 2>&1 &
           . ./ayarlar.conf

@@ -127,7 +127,7 @@ def yuklendi():
             satir.append(_("{0} {1} kuruldu.").format(b["AD"], tam_surum(b)))
         if n:
             satir.append((_("Kurulum sırasında {0} paket yenilendi.") if ilk else _("{0} paket yenilendi.")).format(n))
-        yeniden = any(p.startswith(("linux-image", "nvidia-")) or p in ("systemd", "libc6", "dbus") for p in paket)
+        yeniden = any(p.startswith(("linux-image", "nvidia-")) or p in ("systemd", "libc6", "dbus") for p in paket) or bool(yeni and not ilk)
         if yeniden:
             satir.append(_("Tamamı için bilgisayarı yeniden başlat."))
         fcntl.flock(f, fcntl.LOCK_UN)  # Bildirim ekranda dururken yenisi gelebilsin

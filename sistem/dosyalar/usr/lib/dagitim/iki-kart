@@ -1,0 +1,12 @@
+#!/bin/sh
+# Çıkış 0: iki ekran kartlı dizüstü (görüntü Intel ya da AMD'den, yanında dahili NVIDIA)
+S=${DAGITIM_SYS:-/sys}; pil='' nv='' ana=''
+for p in "$S"/class/power_supply/*; do
+    [ "$(cat "$p/type" 2>/dev/null)" = Battery ] && [ "$(cat "$p/scope" 2>/dev/null)" != Device ] && pil=1
+done
+for y in "$S"/bus/pci/devices/*; do
+    case "$(cat "$y/class" 2>/dev/null)" in 0x03*) ;; *) continue ;; esac
+    if [ "$(cat "$y/vendor")" != 0x10de ]; then [ "$(cat "$y/boot_vga" 2>/dev/null)" = 1 ] && ana=1
+    elif [ "$(cat "$y/removable" 2>/dev/null)" != removable ]; then nv=1; fi  # Thunderbolt kutusundaki kart sayılmaz
+done
+[ -n "$pil" ] && [ -n "$nv" ] && [ -n "$ana" ]

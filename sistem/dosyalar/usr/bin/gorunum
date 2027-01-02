@@ -920,5 +920,8 @@ if __name__ == "__main__":
         if os.path.exists("/run/yalin-onarildi"):  # Güncelleme bilgisayarı açtırmadı, onarim geri aldı
             subprocess.Popen(["notify-send", "-u", "critical", "-i", "system-software-update", _("Bilgisayarın kendini onardı"),
                               _("Son güncellemeden sonra açılamadı, güncellemeden önceki haline döndü. Dosyaların yerinde. Güncellemeyi birkaç gün sonra yeniden dene.")])
+        elif os.path.exists("/run/yalin-surucu-sokuldu"):  # Yeni NVIDIA sürücüsüyle açılamadı, onarim söktü
+            subprocess.Popen(["notify-send", "-u", "critical", "-i", "video-display", _("NVIDIA sürücüsü geri alındı"),
+                              _("Bilgisayar yeni sürücüyle açılamadı, önceki sürücüye döndü. Kartın çalışıyor, dosyaların yerinde.")])
     else:
         sys.exit(arayuz())

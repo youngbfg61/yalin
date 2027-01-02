@@ -1245,6 +1245,51 @@ def onarim(taban):
     m.kapat()
 
 
+def koruma(taban):
+    """NVIDIA sürücüsü kuruldu, bilgisayar açılamıyor: ikinci denemede sürücü sökülmeli. İki kartlı dizüstünde hiç kurulmamalı."""
+    m = Makine(taban, 4096)
+    m.hazir_bekle()
+    m.calistir(GECICI + "apt-get -qq -o DPkg::Lock::Timeout=300 update; apt-get install -y -qq -o DPkg::Lock::Timeout=300 yalin-temel 2>&1 | tail -3", sure=900)
+    kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
+    m.calistir("mkdir -p /opt/ps/bus/pci/devices /opt/ps/class/power_supply/BAT1; echo Battery > /opt/ps/class/power_supply/BAT1/type; cd /opt/ps/bus/pci/devices; for k in a:0x8086:1 b:0x10de:0; do y=${k%%:*}; mkdir $y; echo 0x030000 > $y/class; x=${k#*:}; echo ${x%:*} > $y/vendor; echo ${x#*:} > $y/boot_vga; done")
+    kontrol("İki kartlı dizüstünde sürücü kurulmuyor", m.calistir("DAGITIM_SYS=/opt/ps /usr/lib/dagitim/guncelle-yardimci nvidia")[0] == 7)
+    kontrol("Tek kartta engel yok", m.calistir("/usr/lib/dagitim/iki-kart")[0] == 1)
+    kontrol("Masaüstünde iki kart olsa da engel yok", m.calistir("mv /opt/ps/class/power_supply/BAT1 /opt/b; DAGITIM_SYS=/opt/ps /usr/lib/dagitim/iki-kart; k=$?; mv /opt/b /opt/ps/class/power_supply/BAT1; exit $k")[0] == 1)
+    r = m.calistir("DENEME_NVIDIA=nvidia-driver-595-open /usr/lib/dagitim/guncelle-yardimci nvidia > /tmp/n.log 2>&1; k=$?; grep -v status: /tmp/n.log | tail -4; exit $k", sure=1800)
+    kontrol("Sürücü kuruldu", r[0] == 0)
+    m.kapat()
+    V = "/var/lib/dagitim-onarim/"
+    m = Makine(taban, 4096)  # Sağlam açılış
+    giris(m, 60)
+    kontrol("Sağlam açılışta sürücü kalıyor", oku(m, f"cat {V}surucu-iyi").startswith("nvidia-driver-595-open ") and oku(m, f"ls {V}") == "surucu-iyi")
+    # Sürücü yeni kurulmuş say ve o varken giriş ekranını bozuk yap
+    m.calistir(f"rm {V}surucu-iyi; mkdir -p /etc/systemd/system/lightdm.service.d; printf '[Service]\\nExecStartPre=/bin/sh -c \"[ ! -e /usr/bin/nvidia-smi ] || sleep infinity\"\\nTimeoutStartSec=infinity\\n' > /etc/systemd/system/lightdm.service.d/boz.conf; "
+               "cat /etc/systemd/system/lightdm.service.d/boz.conf; ls -l /usr/bin/nvidia-smi; sync")
+    m.kes()
+    m = Makine(taban, 4096)
+    time.sleep(75)
+    m.resim("k1-takildi", True)
+    kontrol("Birinci takılma sayıldı", oku(m, f"cat {V}surucu-sayac") == "1")
+    m.kes()  # Kullanıcı güç tuşuna basılı tutuyor
+    m = Makine(taban, 4096)
+    b = time.time()
+    for i in range(20):
+        time.sleep(12)
+        m.resim(f"k2-ikinci{i:02}")
+    giris(m, 70)
+    m.resim("k3-acildi", True)
+    kontrol("İkinci denemede kendiliğinden açıldı", not m.calistir("pgrep xfce4-panel", "genc")[0])
+    kontrol("Sürücü söküldü", oku(m, "dpkg -l | grep -E '^[a-z]+ +(nvidia-|libnvidia-|linux-(modules|objects|signatures)-nvidia)'") == "" and oku(m, "dpkg --audit") == "")
+    kontrol("Açık sürücü yeniden kullanılabilir", oku(m, "modprobe -c | grep -E '^(blacklist|alias) nouveau( |$)'") == "" and "nouveau" in oku(m, "modprobe -n -v nouveau; modinfo -F filename nouveau"))
+    kontrol("apt sağlam", m.calistir("apt-get check")[0] == 0)
+    kontrol("Bildirim için işaret var", oku(m, "ls /run/yalin-surucu-sokuldu") == "/run/yalin-surucu-sokuldu")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    m.calistir("journalctl -b -1 -u dagitim-onarim --no-pager | tail -25; ls -la " + V)
+    m.calistir("(DAGITIM_SYS=/opt/ps guc-ekran >/tmp/ge.log 2>&1 &); sleep 8; cat /tmp/ge.log", "genc")
+    m.resim("k4-ayar", True)
+    m.kapat()
+
+
 def kurtar(taban):
     """Açılmayan sistemi kurulum USB'sinden tek komutla onar (site/onar)."""
     m = Makine(taban, 3072)
@@ -1281,7 +1326,7 @@ def kurtar(taban):
     m.calistir("cat /proc/cmdline; cat /var/log/yalin-onarim.txt | cut -c1-180 | head -120")
     kontrol("Yeniden açılıyor, masaüstü geldi", not m.calistir("pgrep xfce4-panel", "genc")[0])
     kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
-    kontrol("NVIDIA sürücüleri yüklenmeyecek", "module_blacklist=nouveau,nvidia," in oku(m, "cat /proc/cmdline"))
+    kontrol("NVIDIA kartı kapatılmadı", "module_blacklist" not in oku(m, "cat /proc/cmdline"))
     kontrol("Yedek giriş ekranı seçildi", "yalin-giris" not in oku(m, "ls /var/lib/lightdm/.cache/yalin/giris-son 2>/dev/null") and "SURUM" in oku(m, "cat /var/lib/lightdm/.cache/yalin/giris-basladi"))
     kontrol("Kendiliğinden geri dönüş kapalı", oku(m, "ls /var/lib/dagitim-onarim") == "")
     kontrol("Kişisel dosya duruyor", oku(m, "cat /home/genc/dosyam.txt") == "benim")
