@@ -1,22 +1,82 @@
-/* Yalın Tarayıcı: sayfa yüzen bir kart gibi durur, adres çubuğu yuvarlak, renkler Yalın'ın */
+/* Yalın Tarayıcı'nın yüzü. @@...@@ yerlerini yalin-tarayici seçili Yalın temasından doldurur.
+   Düzen: renkli zemin, solda sekmeler, sağda yüzen sayfa kartı. Pencere düğmeleri adres çubuğunun yanında. */
 :root {
-  --y-ana: #1f7a66; --y-zemin: #e6ecea; --y-kart: #ffffff; --y-yazi: #1b2325; --y-ince: rgba(27,35,37,.09);
-  --toolbarbutton-border-radius: 10px !important; --tab-border-radius: 10px !important; --urlbar-min-height: 38px !important;
+  --y-ana: @@ANA@@; --y-zemin: @@ZEMIN@@; --y-zemin2: @@ZEMIN2@@; --y-kart: #ffffff; --y-yazi: @@YAZI@@; --y-soluk: @@SOLUK@@; --y-ustu: @@USTU@@; --y-ince: @@INCE@@;
+  --y-golge: 0 1px 2px rgba(15,30,30,.10), 0 6px 22px rgba(15,30,30,.10);
+  --y-kucult: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23@@YAZIX@@' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 8.500h8'/%3E%3C/svg%3E");
+  --y-buyut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23@@YAZIX@@' stroke-width='1.5'%3E%3Crect x='4' y='4' width='8' height='8' rx='2'/%3E%3C/svg%3E");
+  --y-kapat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23@@YAZIX@@' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4.500 4.500l7 7M11.500 4.500l-7 7'/%3E%3C/svg%3E");
+  --tab-border-radius: 11px !important; --toolbarbutton-border-radius: 11px !important; --urlbar-min-height: 40px !important; --urlbar-container-height: 48px !important;
+  --tab-min-height: 38px !important; --border-radius-medium: 11px !important; --arrowpanel-border-radius: 16px !important; --panel-border-radius: 16px !important;
 }
-@media (prefers-color-scheme: dark) { :root { --y-ana: #46c2a5; --y-zemin: #161e1f; --y-kart: #202a2b; --y-yazi: #e9efed; --y-ince: rgba(255,255,255,.09); } }
-:root:not([lwtheme]) {
-  --toolbox-bgcolor: var(--y-zemin) !important; --toolbar-bgcolor: transparent !important; --lwt-accent-color: var(--y-zemin) !important;
-  --sidebar-background-color: var(--y-zemin) !important; --tab-selected-bgcolor: var(--y-kart) !important;
-  --toolbar-field-background-color: var(--y-kart) !important; --focus-outline-color: var(--y-ana) !important; --color-accent-primary: var(--y-ana) !important;
+@media (prefers-color-scheme: dark) { :root {
+  --y-ana: @@K_ANA@@; --y-zemin: @@K_ZEMIN@@; --y-zemin2: @@K_ZEMIN2@@; --y-kart: @@K_KART@@; --y-yazi: @@K_YAZI@@; --y-soluk: @@K_SOLUK@@; --y-ustu: @@K_USTU@@; --y-ince: @@K_INCE@@;
+  --y-golge: 0 1px 2px rgba(0,0,0,.35), 0 8px 26px rgba(0,0,0,.32);
+  --y-kucult: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23e9efed' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 8.500h8'/%3E%3C/svg%3E");
+  --y-buyut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23e9efed' stroke-width='1.5'%3E%3Crect x='4' y='4' width='8' height='8' rx='2'/%3E%3C/svg%3E");
+  --y-kapat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23e9efed' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4.500 4.500l7 7M11.500 4.500l-7 7'/%3E%3C/svg%3E");
+} }
+/* Gizli pencere: hangi pencerede olduğun uzaktan belli olsun */
+:root[privatebrowsingmode=temporary] { --y-ana: #b79bf0; --y-zemin: #231b36; --y-zemin2: #31264b; --y-kart: #3a2f55; --y-yazi: #f1ecfb; --y-soluk: #b9aed2; --y-ustu: rgba(255,255,255,.10); --y-ince: rgba(255,255,255,.12); }
+
+:root:not([lwtheme]), :root[privatebrowsingmode=temporary] {
+  --toolbox-bgcolor: transparent !important; --toolbox-bgcolor-inactive: transparent !important; --toolbox-background-color: transparent !important; --toolbox-background-color-inactive: transparent !important;
+  --toolbar-bgcolor: transparent !important; --toolbar-background-color: transparent !important; --lwt-accent-color: var(--y-zemin) !important; --sidebar-background-color: transparent !important;
+  --toolbar-color: var(--y-yazi) !important; --toolbox-textcolor: var(--y-yazi) !important; --toolbox-text-color: var(--y-yazi) !important; --tab-selected-textcolor: var(--y-yazi) !important; --tab-selected-text-color: var(--y-yazi) !important; --sidebar-text-color: var(--y-yazi) !important;
+  --tab-selected-bgcolor: var(--y-kart) !important; --tab-selected-background-color: var(--y-kart) !important; --tab-hover-background-color: var(--y-ustu) !important;
+  --toolbar-field-background-color: var(--y-kart) !important; --toolbar-field-focus-background-color: var(--y-kart) !important; --toolbar-field-color: var(--y-yazi) !important; --toolbar-field-focus-color: var(--y-yazi) !important;
+  --toolbarbutton-hover-background: var(--y-ustu) !important; --toolbarbutton-active-background: var(--y-ustu) !important; --toolbarbutton-icon-fill-attention: var(--y-ana) !important;
+  --focus-outline-color: var(--y-ana) !important; --color-accent-primary: var(--y-ana) !important; --chrome-content-separator-color: transparent !important; --tabs-navbar-separator-color: transparent !important;
+  color: var(--y-yazi) !important;
 }
-:root:not([lwtheme]) :is(#navigator-toolbox, #sidebar-main, #browser, #TabsToolbar, #nav-bar) { background-color: var(--y-zemin) !important; border: none !important; box-shadow: none !important; }
-#nav-bar { padding: 5px 6px !important; }
-#urlbar-background, .urlbar-background { border-radius: 19px !important; border: 1px solid var(--y-ince) !important; box-shadow: none !important; }
-#urlbar[focused] .urlbar-background, #urlbar[focused] > #urlbar-background { border-color: var(--y-ana) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--y-ana) 28%, transparent) !important; }
-/* Sayfa kartı */
-:root:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabpanels browser { border-radius: 12px !important; }
-:root:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabbox { margin: 0 8px 8px 0 !important; border-radius: 12px !important; box-shadow: 0 1px 6px rgba(0,0,0,.18) !important; overflow: clip !important; }
+:root:not([lwtheme]) body, :root[privatebrowsingmode=temporary] body { background: linear-gradient(160deg, var(--y-zemin2), var(--y-zemin) 62%) fixed !important; }
+#navigator-toolbox, #sidebar-main, #browser, #TabsToolbar, #nav-bar, #PersonalToolbar, #sidebar-container { background: transparent !important; border: none !important; box-shadow: none !important; }
+#navigator-toolbox, #sidebar-main, .urlbar-input, panel, menupopup, .tab-label { font-family: Inter, "Noto Sans", sans-serif !important; }
+
+/* Üst çubuk */
+#nav-bar { padding: 5px 8px 5px 6px !important; }
+#nav-bar .toolbarbutton-1 > .toolbarbutton-icon, #nav-bar .toolbarbutton-1 > .toolbarbutton-badge-stack { border-radius: 11px !important; transition: background-color .15s ease !important; }
+#back-button[disabled], #forward-button[disabled] { opacity: .35 !important; }
+.urlbar-background, #urlbar-background, #searchbar { border-radius: 20px !important; border: 1px solid var(--y-ince) !important; box-shadow: none !important; outline: none !important; background-color: var(--y-kart) !important; transition: border-color .15s ease, box-shadow .15s ease !important; }
+#urlbar:hover .urlbar-background, .urlbar:hover > .urlbar-background { border-color: color-mix(in srgb, var(--y-ana) 42%, transparent) !important; }
+#urlbar[focused] .urlbar-background, .urlbar[focused] > .urlbar-background { border-color: var(--y-ana) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--y-ana) 22%, transparent) !important; }
+#urlbar[open] .urlbar-background, .urlbar[open] > .urlbar-background { box-shadow: var(--y-golge) !important; border-color: var(--y-ince) !important; }
+.urlbarView-row-inner { border-radius: 12px !important; }
+.urlbarView-row[selected] > .urlbarView-row-inner { background-color: color-mix(in srgb, var(--y-ana) 16%, transparent) !important; color: var(--y-yazi) !important; }
+#identity-box, .urlbar-page-action, #tracking-protection-icon-container, #trust-icon-container { border-radius: 14px !important; }
+
+/* Pencere düğmeleri */
+.titlebar-buttonbox { appearance: none !important; gap: 2px !important; padding: 0 2px 0 8px !important; align-items: center !important; }
+.titlebar-button { appearance: none !important; width: 34px !important; height: 34px !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important; border-radius: 11px !important; background: center / 16px no-repeat transparent !important; transition: background-color .15s ease !important; }
+.titlebar-button > .toolbarbutton-icon { opacity: 0 !important; }
+.titlebar-min { background-image: var(--y-kucult) !important; }
+.titlebar-max, .titlebar-restore { background-image: var(--y-buyut) !important; }
+.titlebar-close { background-image: var(--y-kapat) !important; }
+.titlebar-button:hover { background-color: var(--y-ustu) !important; }
+.titlebar-close:hover { background-color: #e5484d !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4.500 4.500l7 7M11.500 4.500l-7 7'/%3E%3C/svg%3E") !important; }
+.titlebar-spacer, #firefox-view-button { display: none !important; }
+
 /* Dikey sekmeler */
-.tabbrowser-tab[selected] .tab-background { box-shadow: 0 1px 4px rgba(0,0,0,.16) !important; }
-.tabbrowser-tab[selected] .tab-content::before { content: ""; position: absolute; left: 4px; height: 16px; width: 3px; border-radius: 2px; background: var(--y-ana); }
-.titlebar-spacer { display: none !important; }
+.tab-background { border-radius: 11px !important; transition: background-color .15s ease !important; }
+.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected]) { background-color: var(--y-ustu) !important; }
+.tabbrowser-tab[selected] .tab-background { background: var(--y-kart) !important; outline: none !important; box-shadow: 0 1px 2px rgba(15,30,30,.10), 0 3px 10px rgba(15,30,30,.08) !important; }
+.tabbrowser-tab[selected] .tab-label { font-weight: 600 !important; }
+.tab-content::before { content: ""; position: absolute; left: 0; top: 50%; height: 0; width: 3px; border-radius: 2px; background: var(--y-ana); transform: translateY(-50%); transition: height .18s cubic-bezier(.2,.9,.3,1); }
+.tabbrowser-tab[selected] .tab-content::before { height: 18px; }
+.tab-close-button { border-radius: 8px !important; }
+#vertical-tabs-newtab-button, #tabs-newtab-button { color: var(--y-soluk) !important; }
+#sidebar-main hr, #vertical-pinned-tabs-splitter { border-color: var(--y-ince) !important; }
+
+/* Sayfa kartı */
+:root:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabpanels browser { border-radius: 14px !important; }
+:root:not([inFullscreen], [inDOMFullscreen]) #tabbrowser-tabbox { margin: 0 8px 8px 0 !important; border-radius: 14px !important; outline: none !important; box-shadow: var(--y-golge) !important; overflow: clip !important; }
+#sidebar-box { border-radius: 14px !important; margin: 0 6px 8px 0 !important; overflow: clip !important; box-shadow: var(--y-golge) !important; background: var(--y-kart) !important; }
+#sidebar-splitter { background: transparent !important; border: none !important; }
+
+/* Menüler, bul çubuğu, bağlantı adresi */
+menupopup, panel { --panel-border-radius: 14px !important; --panel-border-color: var(--y-ince) !important; }
+menupopup > :is(menuitem, menu), .subviewbutton { border-radius: 9px !important; }
+.subviewbutton:not([disabled]):hover, menupopup > :is(menuitem, menu):not([disabled])[_moz-menuactive] { background-color: color-mix(in srgb, var(--y-ana) 15%, transparent) !important; color: inherit !important; }
+findbar { border: none !important; margin: 8px !important; border-radius: 14px !important; background: var(--y-kart) !important; box-shadow: var(--y-golge) !important; }
+#statuspanel-label { border: none !important; margin: 0 0 8px 8px !important; padding: 4px 10px !important; border-radius: 10px !important; background: var(--y-kart) !important; color: var(--y-yazi) !important; box-shadow: var(--y-golge) !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

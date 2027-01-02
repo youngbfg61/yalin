@@ -1,11 +1,15 @@
 #!/usr/bin/python3
 """Yalın Tarayıcı: Firefox motorunun üstünde Yalın'ın arayüzü. Kendi profilini kullanır, Firefox'a dokunmaz.
 Motor ve güvenlik güncellemeleri Mozilla'nın firefox-esr paketinden gelir (Ubuntu'daki firefox paketi Snap'tir)."""
+import base64
+import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
+from urllib.parse import quote, urlsplit
 
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
@@ -13,6 +17,83 @@ sys.dont_write_bytecode = True
 VERI = "/usr/share/yalin-tarayici"
 P = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "yalin-tarayici")
 TASI = ("places.sqlite", "favicons.sqlite", "key4.db", "logins.json", "logins.db", "cert9.db", "cookies.sqlite", "formhistory.sqlite", "permissions.sqlite")
+
+
+YENI = "file://" + quote(P + "/yeni/index.html")
+ESKI_YENI = "file:///usr/share/yalin-tarayici/yeni.html"
+
+
+def karistir(a, b, o):
+    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * (1 - o) + int(b[i:i + 2], 16) * o):02x}" for i in (1, 3, 5))
+
+
+def renkler():
+    """Seçili Yalın temasından tarayıcının açık ve koyu renkleri."""
+    from renkler import AILELER
+    try:
+        t = subprocess.run(["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName"], capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        t = ""
+    m = re.match(r"Yalin-([a-z]+)", t)
+    _ad, acik, koyu, panel, _g = AILELER.get(m[1] if m else "orman", AILELER["orman"])
+    yazi, k = karistir("#101a1a", panel, .5), karistir("#171d1f", panel, .5)
+    r = {"ANA": acik, "ZEMIN": karistir("#eef1f0", acik, .10), "ZEMIN2": karistir("#eef1f0", acik, .26), "YAZI": yazi, "YAZIX": yazi[1:], "SOLUK": karistir("#4c5a5c", panel, .22), "USTU": acik + "1f", "INCE": acik + "2e",
+         "K_ANA": karistir(koyu, "#ffffff", .26), "K_ZEMIN": k, "K_ZEMIN2": karistir(k, koyu, .22), "K_KART": karistir(k, "#ffffff", .10), "K_YAZI": "#e9efed", "K_SOLUK": karistir(k, "#ffffff", .66), "K_USTU": "rgba(255,255,255,.10)", "K_INCE": "rgba(255,255,255,.11)",
+         "PANELRGB": ",".join(str(int(panel[i:i + 2], 16)) for i in (1, 3, 5))}
+    return r
+
+
+def doldur(metin, r):
+    return re.sub(r"@@(\w+)@@", lambda m: r.get(m[1], m[0]), metin)
+
+
+def duvar():
+    """Masaüstünde hangi resim varsa yeni sekmede de o."""
+    try:
+        with open((os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")) + "/dagitim-duvar", encoding="utf-8") as f:
+            y = f.readline().strip()
+    except OSError:
+        y = ""
+    return "file://" + quote(y if y.startswith("/") and os.path.exists(y) else "/usr/share/backgrounds/dagitim/kapadokya.jpg")
+
+
+def ev(u):
+    return (urlsplit(u).hostname or "").removeprefix("www.")
+
+
+def sik_gidilen():
+    """Kendi geçmişinden en çok girdiğin siteler ve simgeleri. Bilgisayardan çıkmaz, yeni sekme sayfasına yazılır."""
+    sik, ikon = [], {}
+    try:
+        v = sqlite3.connect(f"file:{quote(P)}/places.sqlite?mode=ro", uri=True, timeout=1)
+        for on, h, baslik in v.execute("select o.prefix, o.host, (select title from moz_places p where p.origin_id=o.id and title<>'' and hidden=0 order by length(url), frecency desc limit 1) "
+                                       "from moz_origins o where o.prefix in ('https://','http://') and o.host not in ('localhost','127.0.0.1') and o.host not like 'localhost:%' "
+                                       "and (select sum(visit_count) from moz_places p where p.origin_id=o.id) >= 3 order by o.frecency desc limit 16"):
+            ad = re.split(r"\s+[-|–—•:·]\s+|: ", baslik or "")[0].strip()
+            kok = h.removeprefix("www.").split(".")[0]
+            sik.append([ad if 0 < len(ad) <= 18 else kok[:1].upper() + kok[1:], on + h + "/"])
+        v.close()
+        v = sqlite3.connect(f"file:{quote(P)}/favicons.sqlite?mode=ro", uri=True, timeout=1)
+        en = {}
+        for sayfa, b, c in v.execute("select w.page_url, i.width, i.data from moz_pages_w_icons w join moz_icons_to_pages x on x.page_id=w.id join moz_icons i on i.id=x.icon_id where length(i.data) between 60 and 60000 order by w.id desc limit 4000"):
+            h, puan = ev(sayfa), 200 if b > 1000 else b if b <= 192 else 150
+            if h and puan > en.get(h, 15):
+                tur = "image/png" if c[:4] == b"\x89PNG" else "image/webp" if c[8:12] == b"WEBP" else "image/jpeg" if c[:2] == b"\xff\xd8" else "image/svg+xml" if b"<svg" in c[:600] else "image/x-icon"
+                en[h], ikon[h] = puan, f"data:{tur};base64," + base64.b64encode(c).decode()
+        v.close()
+    except (sqlite3.Error, OSError, TypeError):
+        pass
+    return sik, ikon
+
+
+def yeni_sekme(r):
+    sik, ikon = sik_gidilen()
+    j = lambda x: json.dumps(x, ensure_ascii=False).replace("<", "\\u003c")  # noqa: E731
+    with open(VERI + "/yeni.html", encoding="utf-8") as f:
+        a = doldur(f.read(), {**r, "DUVAR": duvar(), "SIK": j(sik), "IKON": j(ikon)})
+    os.makedirs(P + "/yeni", mode=0o700, exist_ok=True)
+    with open(P + "/yeni/index.html", "w", encoding="utf-8") as f:
+        f.write(a)
 
 
 def eski_profil():
@@ -52,7 +133,7 @@ def hazirla():
         with open(P + "/hazir", "w", encoding="ascii"):
             pass
     with open(VERI + "/user.js", encoding="utf-8") as f:
-        a = f.read()
+        a = f.read().replace("@@YENI@@", YENI)
     try:
         with open(P + "/kendi.js", encoding="utf-8") as f:
             a += "\n" + f.read()
@@ -66,18 +147,24 @@ def hazirla():
         eski = ""
     if eski:
         for x in ("browser.startup.homepage", "sidebar.verticalTabs", "sidebar.main.tools", "browser.toolbars.bookmarks.visibility", "browser.ml.chat.provider", "browser.ml.chat.enabled", "media.eme.enabled", "browser.uidensity", "browser.contentblocking.category"):
+            if x == "browser.startup.homepage" and ESKI_YENI in eski:
+                continue  # Eski ana sayfamızda duruyor: yenisine geçsin
             a = re.sub(rf'(?m)^user_pref\("{re.escape(x)}",.*\n', "", a)
     if os.path.exists(P + "/ice-aktar"):  # Windows'tan Taşın yer imi bıraktı
         a += '\nuser_pref("browser.places.importBookmarksHTML", true);\n'
         os.remove(P + "/ice-aktar")
     with open(P + "/user.js", "w", encoding="utf-8") as f:
         f.write(a)
-    shutil.copyfile(VERI + "/userChrome.css", P + "/chrome/userChrome.css")
+    r = renkler()
+    with open(VERI + "/userChrome.css", encoding="utf-8") as f, open(P + "/chrome/userChrome.css", "w", encoding="utf-8") as c:
+        c.write(doldur(f.read(), r))
+    yeni_sekme(r)
 
 
 calisiyor = os.path.islink(P + "/lock")
 if not calisiyor or not os.path.exists(P + "/hazir"):
     hazirla()
 os.environ["MOZ_APP_REMOTINGNAME"] = "yalin-tarayici"
+os.environ["YALIN_YENI_SEKME"] = YENI
 a = [x for x in sys.argv[1:] if x != "--sorma"]
 os.execvp("firefox-esr", ["firefox-esr", "--profile", P, "--name", "yalin-tarayici", "--class", "yalin-tarayici", *a])

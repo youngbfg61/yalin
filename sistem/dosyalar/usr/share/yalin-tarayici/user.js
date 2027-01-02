@@ -13,7 +13,7 @@ user_pref("browser.tabs.inTitlebar", 1);  // Başlık çubuğu ayrı yer kaplama
 user_pref("browser.translations.neverTranslateLanguages", "tr");
 user_pref("browser.toolbars.bookmarks.visibility", "newtab");
 // Açılış ve karşılama
-user_pref("browser.startup.homepage", "file:///usr/share/yalin-tarayici/yeni.html");
+user_pref("browser.startup.homepage", "@@YENI@@");
 user_pref("browser.startup.homepage_override.mstone", "ignore");
 user_pref("browser.aboutwelcome.enabled", false);
 user_pref("trailhead.firstrun.didSeeAboutWelcome", true);
