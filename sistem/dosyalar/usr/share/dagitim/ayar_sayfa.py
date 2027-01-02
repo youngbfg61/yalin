@@ -337,7 +337,10 @@ class Sayfalar:
                 self.satir(k, _("Pil sağlığı"), _("İlk günkü kapasitesinin %{0} kadarı").format(s["saglik"]) + (", " + _("{0} şarj döngüsü").format(s["cevrim"]) if s["cevrim"] else ""))
         else:
             self.satir(self.kart(g), _("Bu bilgisayarda pil yok"), _("Uyku ve ekran ayarları aşağıda."), None, "yalin-guc")
-        l = self.sistem().guc()
+        try:
+            l = self.sistem().guc()
+        except GLib.Error:  # Sistem servislerine ulaşılamıyorsa sayfanın kalanı yine çalışsın
+            l = {"var": [], "secili": ""}
         if l["var"]:
             self.secim(self.kart(g, _("Güç modu")), _("Şimdiki mod"), "", [(x, {"power-saver": _("Güç tasarrufu"), "balanced": _("Dengeli"), "performance": _("Performans")}.get(x, x)) for x in l["var"]], l["secili"], lambda x: pil.profil(x))
 

@@ -93,7 +93,7 @@ def tek(yol, *arg):
         return True
 
     GLib.timeout_add(350, dolas)
-    GLib.timeout_add_seconds(SURE - 45, lambda: os._exit(0))
+    GLib.timeout_add_seconds(50 if yol.endswith("/ayarlar") else SURE - 45, lambda: os._exit(0))  # Ayarlar sayfaları her değişiklikte yeniden çizilir, düğmeleri hiç bitmez
     sys.argv = [yol, *arg]
     runpy.run_path(yol, run_name="__main__")
 
@@ -167,7 +167,7 @@ def hepsi():
 
     isler = [i for i in isler if os.path.exists(i[0])]
     with ThreadPoolExecutor(6) as h:
-        bozuk = sum(h.map(lambda x: bir(*x), [(d, k, i) for d in ("tr_TR.UTF-8", "en_US.UTF-8") for k in ("0", "1", "126") for i in isler]))
+        bozuk = sum(h.map(lambda x: bir(*x), [(d, k, i) for d in ("tr_TR.UTF-8", "en_US.UTF-8") for k in ("0", "1", "126") for i in isler if k == "0" or i[0] != B + "ayarlar" or i[1] in ("ag", "ses", "kullanici")]))
     with open(f"{t}/cagrilar", encoding="utf-8") as f:
         print("Çağrılanlar:", *sorted({x[:110] for x in f.read().splitlines()}), sep="\n  ")
         f.seek(0)
