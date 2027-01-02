@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['ubuntu-*']
-    paths: ['sistem/dosyalar/usr/share/yalin-tarayici/**', 'sistem/dosyalar/usr/bin/yalin-tarayici', 'sinama/tarayici.sh', '.github/workflows/tarayici.yml']
+    paths: ['sistem/dosyalar/usr/share/yalin-tarayici/**', 'sistem/dosyalar/usr/bin/yalin-tarayici', 'sistem/dosyalar/usr/lib/firefox-esr/**', 'sinama/tarayici.sh', '.github/workflows/tarayici.yml']
 permissions:
   contents: read
 jobs:
