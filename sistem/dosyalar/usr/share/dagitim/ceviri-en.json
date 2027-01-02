@@ -1158,5 +1158,20 @@
  "Bu sayfa açılamadı.": "This page could not be opened.",
  "NVIDIA sürücüsü geri alındı": "The NVIDIA driver was removed",
  "Bilgisayar yeni sürücüyle açılamadı, önceki sürücüye döndü. Kartın çalışıyor, dosyaların yerinde.": "The computer could not start with the new driver, so it went back to the previous one. Your card works and your files are safe.",
- "NVIDIA kartın hazır sürücüyle çalışıyor. NVIDIA'nın kendi sürücüsü iki ekran kartlı dizüstülerde açılışı kilitleyebildiği için burada sunulmuyor.": "Your NVIDIA card runs with the built-in driver. NVIDIA's own driver is not offered here because it can block startup on laptops with two graphics cards."
+ "NVIDIA kartın hazır sürücüyle çalışıyor. NVIDIA'nın kendi sürücüsü iki ekran kartlı dizüstülerde açılışı kilitleyebildiği için burada sunulmuyor.": "Your NVIDIA card runs with the built-in driver. NVIDIA's own driver is not offered here because it can block startup on laptops with two graphics cards.",
+ "Şimdi yeniden başlat": "Restart now",
+ "1/2 İndiriliyor": "1/2 Downloading",
+ "Son işlemler yapılıyor": "Finishing up",
+ "2/2 Kuruluyor": "2/2 Installing",
+ "{0}: %{1}": "{0}: {1}%",
+ "Hazırlanıyor…": "Preparing…",
+ "Güncelleme bitti": "Update finished",
+ "Kullandığın sürüm: {0} {1}.": "You are now on {0} {1}.",
+ "Yeniden başlatman gerekmiyor, pencereyi kapatabilirsin.": "No restart needed, you can close this window.",
+ "Yalın'ı kurmak için internete bağlan. Son sürüm ve güvenlik güncellemeleri kurulum sırasında yüklenir.": "Connect to the internet to install Yalın. The latest version and security updates are installed along the way.",
+ "İnternetim yok": "I have no internet",
+ "İnternetsiz kurulsun mu?": "Install without internet?",
+ "USB'deki eski sürüm kurulur. Son sürüm ve güvenlik güncellemeleri için kurulumdan sonra internete bağlanıp güncellemen gerekir.": "The older version on the USB will be installed. You will need to connect and update afterwards to get the latest version and security updates.",
+ "Geri dön": "Go back",
+ "Yine de kur": "Install anyway"
 }

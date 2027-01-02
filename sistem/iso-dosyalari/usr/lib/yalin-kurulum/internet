@@ -17,6 +17,16 @@ if ilk["kablo"] or ilk["ad"] and not ilk["baglaniyor"] or not ilk["var"] or ilk[
     sys.exit()
 
 
+def vazgec():
+    """Pencere kapatıldı: kurulum başlamasın."""
+    global kod
+    kod = 1
+    Gtk.main_quit()
+
+
+kod = 0
+
+
 class Pencere(Gtk.Window):
     def __init__(self):
         super().__init__(title=_("İnternete bağlan"), window_position=Gtk.WindowPosition.CENTER, icon_name="network-wireless")
@@ -24,7 +34,7 @@ class Pencere(Gtk.Window):
         self.ugras, self.son = False, None
         k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=20)
         self.add(k)
-        k.add(Gtk.Label(label=_("Bağlanırsan kurulum sırasında son sürüm ve güvenlik güncellemeleri de yüklenir. Bağlanmadan da kurabilirsin."), wrap=True, xalign=0, max_width_chars=50))
+        k.add(Gtk.Label(label=_("Yalın'ı kurmak için internete bağlan. Son sürüm ve güvenlik güncellemeleri kurulum sırasında yüklenir."), wrap=True, xalign=0, max_width_chars=50))
         self.l = Gtk.ListBox()
         self.l.connect("row-selected", self.secildi)
         self.l.connect("row-activated", lambda *_x: self.baglan())
@@ -40,17 +50,29 @@ class Pencere(Gtk.Window):
         self.d = Gtk.Label(label=_("Ağlar aranıyor…"), xalign=0, wrap=True)
         k.add(self.d)
         a = Gtk.Box(spacing=8, halign=Gtk.Align.END)
-        gec = Gtk.Button(label=_("İnternetsiz devam et"))
-        gec.connect("clicked", lambda *_x: Gtk.main_quit())
+        gec = Gtk.Button(label=_("İnternetim yok"))
+        gec.connect("clicked", self.internetsiz)
         self.b = Gtk.Button(label=_("Bağlan"), sensitive=False)
         self.b.get_style_context().add_class("suggested-action")
         self.b.connect("clicked", lambda *_x: self.baglan())
         a.add(gec)
         a.add(self.b)
         k.add(a)
-        self.connect("destroy", lambda *_x: Gtk.main_quit())
+        self.connect("destroy", lambda *_x: vazgec())
         self.bak()
         GLib.timeout_add_seconds(5, self.bak)
+
+    def internetsiz(self, *_x):
+        """Hiç ağı olmayan da kalmasın, ama yanlışlıkla atlanmasın."""
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING, text=_("İnternetsiz kurulsun mu?"),
+                              secondary_text=_("USB'deki eski sürüm kurulur. Son sürüm ve güvenlik güncellemeleri için kurulumdan sonra internete bağlanıp güncellemen gerekir."))
+        d.add_button(_("Geri dön"), Gtk.ResponseType.CANCEL)
+        d.add_button(_("Yine de kur"), Gtk.ResponseType.OK)
+        d.set_default_response(Gtk.ResponseType.CANCEL)
+        c = d.run()
+        d.destroy()
+        if c == Gtk.ResponseType.OK:
+            Gtk.main_quit()
 
     def bak(self):
         def oku():
@@ -130,3 +152,4 @@ class Pencere(Gtk.Window):
 
 Pencere().show_all()
 Gtk.main()
+sys.exit(kod)
