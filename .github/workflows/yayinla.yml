@@ -1,6 +1,7 @@
 name: Yayınla
 # Elle çalıştırılır: web sitesi + güncelleme deposu. ayarlar.conf'taki sürüm ilk kez yayınlanıyorsa
-# Releases sayfasına notlarıyla eklenir. ISO gerekmez: kurulu sistemler Güncelleme Yöneticisi'nden alır.
+# Releases sayfasına notlarıyla eklenir. Hep main dalından çalışır (Pages yalnız main'e izin verir):
+# yeni sürüm ubuntu-26.04 dalından, Debian tabanlı 2.x'in deposu main dalından hazırlanır. ISO gerekmez: kurulu sistemler Güncelleme Yöneticisi'nden alır.
 on:
   workflow_dispatch:
     inputs:
@@ -26,6 +27,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
+        with: { ref: ubuntu-26.04 }
       # Debian tabanlı 2.x kullanıcılarının deposu da her yayında yeniden konur: Pages her seferinde siteyi baştan yazar
       - uses: actions/checkout@v5
         with: { ref: main, path: debian2x }
@@ -53,7 +55,7 @@ jobs:
         if: inputs.iso
         run: |
           . ./ayarlar.conf
-          id=$(gh run list -w iso.yml -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId -q '.[0].databaseId')
+          id=$(python3 sinama/iso-sec.py)
           sudo mkdir -p /mnt/iso; sudo chown "$USER" /mnt/iso
           [ -z "$id" ] || gh run download "$id" -n iso -D /mnt/iso || true
           # Kutu yanlışlıkla işaretlendiyse yayın durmasın: bu sürümün ISO'su yoksa ISO'suz devam
@@ -96,4 +98,8 @@ jobs:
             [ -d /mnt/iso ] || printf '\n**İlk kez kuracaksan** [%s ISO](https://github.com/%s/releases/tag/%s) dosyasını kur, Güncelleme Yöneticisi %s sürümüne yükseltir.\n' "$ISO_ETIKETI" "$GITHUB_REPOSITORY" "$ISO_ETIKETI" "$SURUM"
           } > /tmp/notlar.md
           e=(cikis/ubuntu/"$KOD-temel_${SURUM}_all.deb"); [ -d /mnt/iso ] && e=(/mnt/iso/*)
-          gh release create "v$SURUM" "${e[@]}" --target "$GITHUB_SHA" --latest --title "$AD $SURUM $SURUM_ADI" --notes-file /tmp/notlar.md
+          k=$(git rev-parse HEAD)
+          printf '\nKaynak kodu: [%s](https://github.com/%s/tree/%s)\n' "${k:0:7}" "$GITHUB_REPOSITORY" "$k" >> /tmp/notlar.md
+          # GitHub, iş akışı dosyaları farklı bir daldan etiket açtırmayabilir: o zaman etiket main'de açılır, kaynak bağı notlardadır
+          yap() { gh release create "v$SURUM" "${e[@]}" "$@" --latest --title "$AD $SURUM $SURUM_ADI" --notes-file /tmp/notlar.md; }
+          yap --target "$k" || { echo "::warning::Etiket main dalında açılıyor"; yap --target main; }
