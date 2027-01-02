@@ -38,7 +38,7 @@ y() { local s=$1 i c; for ((i = 0; i < ${#s}; i++)); do c=${s:i:1}; case $c in
     i) t apostrophe ;; ' ') t spc ;; -) t equal ;; .) t slash ;; /) t shift-7 ;; _) t shift-equal ;; :) t shift-slash ;; *) t "$c" ;; esac; done; }
 sihirbaz() { # masaüstünden disk sayfasına kadar
     t ctrl-alt-t; sleep 4; y "lsb_release -d"; t ret; y "mokutil --sb-state"; t ret; sleep 2; g 03-ucbirim
-    y "yalin-kur"; t ret; sleep 25; g 04-sihirbaz
+    if [ "$TUR" = ag ]; then y "yalin-kur"; else y "yalin-kur internetsiz"; fi; t ret; sleep 25; g 04-sihirbaz
     t alt-s; sleep 4; g 05-konum; t alt-s; sleep 3; g 06-klavye; t alt-s; sleep 10
 }
 kur_bitir() { # disk seçildikten sonrası

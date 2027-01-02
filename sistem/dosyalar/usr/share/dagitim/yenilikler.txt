@@ -1,3 +1,4 @@
+Yeni kurulum dosyası (ISO): kurulumdan önce internete bağlatır, son sürümü ve güvenlik güncellemelerini kurulum sırasında yükler. Yalın zaten kuruluysa indirmene gerek yok.
 NVIDIA'nın kendi sürücüsü artık iki ekran kartlı dizüstülere kurulmuyor: bazılarında açılışı kilitleyebiliyor. Kart, hazır gelen açık sürücüyle çalışmaya devam eder. Masaüstü bilgisayarlarda kurulabilir.
 NVIDIA sürücüsü kurulduktan sonra bilgisayar açılamazsa ikinci denemede sürücü kendiliğinden sökülür, önceki sürücüye dönülür.
 Güncelleme Yöneticisi hangi adımda olduğunu yüzdeyle gösterir, bitince büyük onay işaretiyle "Güncelleme bitti" der ve gerekiyorsa yeniden başlat düğmesi çıkarır.

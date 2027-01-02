@@ -1,6 +1,9 @@
 #!/bin/sh
 # USB oturumunda kurulum sihirbazını açar
-/usr/lib/yalin-kurulum/internet || exit 0  # Bağlı değilse Wi-Fi'ye bağlatır. Pencere kapatılırsa kurulum başlamaz
+if [ "${1:-}" != internetsiz ]; then
+    /usr/lib/yalin-kurulum/internet  # Bağlı değilse internete bağlatır. 3: pencere kapatıldı, kurulum başlamasın. Pencere çökerse kurulum yine açılır
+    [ $? != 3 ] || exit 0
+fi
 # Casper'ın yazdığı fstab, sihirbazın disk listesini şaşırtır
 sudo mv /etc/fstab /etc/fstab.canli 2>/dev/null
 xhost +si:localuser:root >/dev/null

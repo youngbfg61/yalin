@@ -1173,5 +1173,6 @@
  "İnternetsiz kurulsun mu?": "Install without internet?",
  "USB'deki eski sürüm kurulur. Son sürüm ve güvenlik güncellemeleri için kurulumdan sonra internete bağlanıp güncellemen gerekir.": "The older version on the USB will be installed. You will need to connect and update afterwards to get the latest version and security updates.",
  "Geri dön": "Go back",
- "Yine de kur": "Install anyway"
+ "Yine de kur": "Install anyway",
+ "Wi-Fi kartı görünmüyor. Ağ kablosu tak ya da telefonunu USB ile bağlayıp internetini paylaş.": "No Wi-Fi card found. Plug in a network cable, or connect your phone by USB and share its internet."
 }

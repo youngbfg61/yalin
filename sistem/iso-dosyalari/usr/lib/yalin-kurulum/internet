@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Kurulumdan önce Wi-Fi'ye bağlanma penceresi. Zaten bağlıysa ya da Wi-Fi kartı yoksa hiç açılmaz."""
+"""Kurulumdan önce Wi-Fi'ye bağlanma penceresi. Zaten bağlıysa hiç açılmaz. Bağlantı gelince kendiliğinden kapanır."""
 import sys
 import threading
 
@@ -13,14 +13,14 @@ from sistem import Sistem  # noqa: E402
 
 s = Sistem()
 ilk = s.ag()
-if ilk["kablo"] or ilk["ad"] and not ilk["baglaniyor"] or not ilk["var"] or ilk["kilit"]:
+if ilk["kablo"] or ilk["ad"] and not ilk["baglaniyor"]:
     sys.exit()
 
 
 def vazgec():
     """Pencere kapatıldı: kurulum başlamasın."""
     global kod
-    kod = 1
+    kod = 3
     Gtk.main_quit()
 
 
@@ -96,6 +96,9 @@ class Pencere(Gtk.Window):
             Gtk.main_quit()
             return
         self.kart = d["kart"]
+        if not d["var"]:
+            self.d.set_text(_("Wi-Fi kartı görünmüyor. Ağ kablosu tak ya da telefonunu USB ile bağlayıp internetini paylaş."))
+            return
         im = [x["ad"] for x in d["aglar"]]
         if sorted(im) == self.son:
             return
