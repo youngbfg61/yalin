@@ -1,0 +1,9 @@
+[Unit]
+Description=Yalın pil tasarrufu
+After=sysinit.target
+StartLimitIntervalSec=0
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/dagitim/guc-sistem
+[Install]
+WantedBy=multi-user.target

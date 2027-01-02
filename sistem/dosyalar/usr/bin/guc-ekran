@@ -16,7 +16,6 @@ from ceviri import _  # noqa: E402
 
 YARDIMCI = "/usr/lib/dagitim/guncelle-yardimci"
 SYS = os.environ.get("DAGITIM_SYS", "/sys")
-AYAR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "dagitim-guc")
 UYG = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "applications")
 ISARET = "X-Dagitim-GucluKart=true"
 KARTLA = "/usr/lib/dagitim/kartla"  # Harici kart takılıysa onunla, değilse içteki ikinci kartla açar
@@ -41,31 +40,11 @@ def oku(yol):
         return ""
 
 
-def otomatik(deger=None):
-    """Fişe göre otomatik mod ayarını okur ya da yazar."""
-    if deger is None:
-        return oku(AYAR) != "kapali"
-    os.makedirs(os.path.dirname(AYAR), exist_ok=True)
-    with open(AYAR, "w", encoding="utf-8") as f:
-        f.write("acik" if deger else "kapali")
-
-
 def modlar():
     """(destekleniyor mu denetlenmiş mod listesi, şimdiki mod)"""
     s = komut("powerprofilesctl", "list")
     var = re.findall(r"^[* ]*\s*([\w-]+):\s*$", s.stdout, re.M)
     return [m for m in MODLAR if m[0] in var], komut("powerprofilesctl", "get").stdout.strip()
-
-
-def pil():
-    for p in glob.glob(f"{SYS}/class/power_supply/*"):
-        if oku(f"{p}/type") == "Battery" and oku(f"{p}/scope") != "Device":
-            durum = {"Charging": _("şarj oluyor"), "Discharging": _("pilden çalışıyor"), "Full": _("dolu"),
-                     "Not charging": _("fişte, şarj olmuyor")}.get(oku(f"{p}/status"), "")
-            dolu, ilk = (next((int(v) for v in (oku(f"{p}/{t}_{ek}") for t in ("energy", "charge")) if v.isdigit()), 0)
-                         for ek in ("full", "full_design"))
-            return oku(f"{p}/capacity"), durum, min(100, round(100 * dolu / ilk)) if dolu and ilk else None
-    return None
 
 
 def harici_mi(y):
@@ -152,12 +131,16 @@ def bildir(baslik, metin):
 
 
 def harici_izle(GLib):
-    """Thunderbolt/USB4 kapısı olan bilgisayarda: kutu takılınca izin iste, kart görününce haber ver."""
+    """Thunderbolt/USB4 kapısı olan bilgisayarda: kutu takılınca izin iste, kart görününce haber ver.
+    Çekirdeğin takıldı/çıktı haberini dinler, aralıklarla bakıp bilgisayarı uyandırmaz."""
+    import socket
+
     def durum():
         return {a for a, izin in kutular() or [] if not izin}, {k["ad"]: k for k in kartlar() if k["harici"]}
-    son = [(set(), {})]  # Oturum açıldığında zaten bekleyen varsa o da söylensin
+    son, bekle = [(set(), {})], [0]  # Oturum açıldığında zaten bekleyen varsa o da söylensin
 
     def bak():
+        bekle[0] = 0
         y = durum()
         for a in y[0] - son[0][0]:
             bildir(_("{0} takıldı").format(a), _("Çalışması için izin vermen gerekiyor."))
@@ -166,44 +149,49 @@ def harici_izle(GLib):
                 bildir(_("Harici ekran kartı hazır") if k["surucu"] else _("Harici ekran kartı takıldı"),
                        a if k["surucu"] not in ("", "nouveau") else _("Tam hız için sürücüsünü kur."))
         son[0] = y
-        return True
+        return False
     bak()
-    GLib.timeout_add_seconds(5, bak)
+    if "DAGITIM_SYS" in os.environ:  # Sınama: sahte kartın haberi gelmez
+        GLib.timeout_add_seconds(5, lambda: bak() or True)
+        return
+    try:
+        s = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM | socket.SOCK_CLOEXEC, 15)
+        s.bind((0, 1))
+        s.setblocking(False)
+    except OSError:
+        GLib.timeout_add_seconds(60, lambda: bak() or True)
+        return
+
+    def geldi(*_x):
+        try:
+            while True:
+                v = s.recv(8192)
+                if (b"SUBSYSTEM=thunderbolt" in v or b"PCI_CLASS=3" in v) and not bekle[0]:
+                    bekle[0] = GLib.timeout_add(1500, bak)
+        except BlockingIOError:
+            pass
+        except OSError:  # Haber kuyruğu taştı: bir kez bak
+            bekle[0] = bekle[0] or GLib.timeout_add(1500, bak)
+        return True
+    GLib.io_add_watch(s.fileno(), GLib.IO_IN, geldi)
+    harici_izle.soket = s
 
 
 def izle():
-    """Oturumda arkada çalışır: fiş çekilince tasarruf, takılınca önceki mod. Harici ekran kartını da bekler."""
+    """Oturumda arkada çalışır: pil tasarrufu ve pil asistanı (dagitim/pil.py), kayıtlı ekran düzeni, harici ekran kartı."""
+    import ekran
+    import pil as pil_
     eski_kayitlar()
-    kapi = os.path.isdir(f"{SYS}/bus/thunderbolt")
-    if not pil() and not kapi:
+    ekran.geri_yukle()
+    kapi, var = os.path.isdir(f"{SYS}/bus/thunderbolt"), pil_.pil()
+    if not var and not kapi:
         return
     from gi.repository import Gio, GLib
     if kapi:
         harici_izle(GLib)
-    if not pil():
-        GLib.MainLoop().run()
-        return
-    vekil = Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SYSTEM, 0, None, "org.freedesktop.UPower",
-                                           "/org/freedesktop/UPower", "org.freedesktop.UPower", None)
-    onceki = {"mod": "balanced", "pilde": False}
-
-    def bak(*_x):
-        d = vekil.get_cached_property("OnBattery")
-        pilde = bool(d and d.unpack())
-        if pilde == onceki["pilde"]:
-            return
-        onceki["pilde"] = pilde
-        if not otomatik():
-            return
-        if pilde:
-            onceki["mod"] = komut("powerprofilesctl", "get").stdout.strip() or "balanced"
-            komut("powerprofilesctl", "set", "power-saver")
-        elif komut("powerprofilesctl", "get").stdout.strip() == "power-saver":
-            komut("powerprofilesctl", "set", onceki["mod"])
-
-    vekil.connect("g-properties-changed", bak)
-    bak()
+    tut = pil_.asistan_baslat(GLib, Gio) if var else None
     GLib.MainLoop().run()
+    del tut
 
 
 def arayuz():
@@ -289,13 +277,6 @@ def arayuz():
                 e.get_style_context().add_class("dim-label")
             if liste and "performance" not in [m[0] for m in liste]:
                 self.not_(_("Performans modu bu donanımda yok."))
-            p = pil()
-            if p:
-                w = Gtk.Switch(active=otomatik())
-                w.connect("notify::active", lambda *_x: otomatik(w.get_active()))
-                self.satir(_("Fiş çekilince tasarrufa geç"), _("Fişi takınca önceki moda döner."), w)
-                self.satir(_("Pil %{0}").format(p[0]) + (f", {p[1]}" if p[1] else ""),
-                           _("Pil sağlığı: ilk kapasitesinin %{0} kadarı").format(p[2]) if p[2] else "")
 
         # --- ekran kartı
         def ekran(self):

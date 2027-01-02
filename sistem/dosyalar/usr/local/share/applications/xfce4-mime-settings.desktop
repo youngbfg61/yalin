@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=xfce4-mime-settings
+Exec=ayarlar
+NoDisplay=true

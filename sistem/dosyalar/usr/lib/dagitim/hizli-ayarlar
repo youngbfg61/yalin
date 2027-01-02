@@ -209,7 +209,11 @@ class Hizli(Gtk.Window):
             self.tazele(ne)
         if self.gece:
             ac("redshift", "-P", "-O", "4200")
-        GLib.timeout_add_seconds(3, lambda: self.cubuk() or True)
+        def dakika():  # Dakika başında bir kez uyan
+            self.cubuk()
+            GLib.timeout_add_seconds(max(1, 60 - time.localtime().tm_sec), dakika)
+            return False
+        dakika()
 
     def arka(self, is_, sonra=None):
         def calis():

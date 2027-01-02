@@ -1,0 +1,4 @@
+# Fiş takılınca ve çıkınca güç ayarlarını yeniden uygula
+SUBSYSTEM=="power_supply", ACTION=="change", ATTR{type}=="Mains|USB", RUN+="/usr/bin/systemctl --no-block restart yalin-guc.service"
+# NVIDIA kartının bütün parçaları boştayken uyuyabilsin (sürücü yüklenince)
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x03*|0x0403*|0x0c03*|0x0c80*", TEST=="power/control", ATTR{power/control}="auto"

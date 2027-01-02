@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=xfce4-accessibility-settings
+Exec=ayarlar
+NoDisplay=true

@@ -1,0 +1,4 @@
+#!/bin/sh
+# xfwm4-workspace-settings yerine Ayarlar'ın kendi sayfası açılır. Ayarlar yoksa asıl program çalışır
+[ -x /usr/bin/ayarlar ] && exec /usr/bin/ayarlar pencere
+exec /usr/bin/xfwm4-workspace-settings "$@"

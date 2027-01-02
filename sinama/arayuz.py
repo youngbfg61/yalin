@@ -140,7 +140,7 @@ def hepsi():
     with open(exe, "wb") as f:
         f.write(b"MZ" + b"\0" * 200)
     B, L = "/usr/bin/", "/usr/lib/dagitim/"
-    isler = [*((B + "ayarlar", x) for x in ("ag", "ses", "bildirim", "kullanici", "kilit", "uygulama", "hakkinda", "gorunum")), (B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
+    isler = [*((B + "ayarlar", x) for x in ("ag", "ses", "bildirim", "kullanici", "kilit", "uygulama", "hakkinda", "gorunum", "ekran", "guc", "fare", "klavye", "erisim", "pencere", "acilis", "tur", "arac")), (B + "gorunum",), (B + "guc-ekran",), (B + "guncelleme-yoneticisi",), (B + "guncelleme-yoneticisi", "--yenilikler"),
              (B + "deb-kurucu", deb), (B + "dil-saat",), (L + "karsilama",), (B + "exe-ac", exe), (B + "exe-ac",), (B + "exe-ac", exe, "+wine"), (B + "exe-ac", "+wine"), (B + "baslarken",),
              (B + "hakkinda",), (B + "donanim-kontrol",), (B + "yalin-ai",), (B + "yalin-ai", "--sor", "karanlık moda geç"), (B + "windowstan-tasin",), (B + "telefon-bagla",), (B + "yalin-gelistirici",), (B + "yalin-ai", "--sor", "sohbeti kur"), (B + "yazilim-merkezi", "--kurulu"), (B + "yazilim-merkezi",), (B + "yazilim-merkezi", "--uygulama=org.gimp.GIMP"), (B + "yazilim-merkezi", "--ara=timeshift")]
     def bir(dil, kod, i):

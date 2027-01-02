@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Ayarlar: bütün ayarlar tek pencerede, aranabilir. ayarlar [SAYFA] doğrudan o sayfayı açar.
-Ağ, Bluetooth, ses, bildirim, kilit ekranı ve kullanıcılar burada yazılı. Görünüm, dil, güç gibi kendi uygulamalarımız
-(dagitim/gomulu) ve Xfce'nin ayar pencereleri (--socket-id) aynı pencerenin içine takılır."""
+Ağ, Bluetooth, ses, bildirim, kilit ekranı ve kullanıcılar burada, donanım sayfaları ayar_sayfa.py'de yazılı. Görünüm, dil ve
+güncelleme gibi ayrı uygulamalarımız (dagitim/gomulu) aynı pencerenin içine takılır."""
 import sys
 
 sys.path.insert(0, "/usr/share/dagitim")
@@ -18,6 +18,7 @@ import subprocess  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 
 import ai  # noqa: E402
+from ayar_sayfa import Sayfalar  # noqa: E402
 from bildirim import AYAR as BIL_AYAR  # noqa: E402
 from ceviri import _  # noqa: E402
 from panel import Ikon, palet, sinif, yazi  # noqa: E402
@@ -28,7 +29,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
-KEN, XFCE = "ken", "xfce"
+KEN = "ken"
 # kod, ad, simge, aranacak sözler, nasıl açılır, içindekiler (aramada ayrı ayrı çıkar)
 SAYFALAR = (
     (None, _("Bağlantı")),
@@ -37,32 +38,34 @@ SAYFALAR = (
     ("telefon", _("Telefon ve TV"), "yalin-telefon", "android iphone dosya gönder yansıt miracast televizyon phone cast", None, (_("Telefondan dosya al"), _("Ekranı TV'ye yansıt"))),
     (None, _("Görüntü ve ses")),
     ("gorunum", _("Görünüm"), "yalin-gorunum", "tema renk koyu duvar kağıdı yazı tipi panel çubuk menü simge theme wallpaper dark font", (KEN, "gorunum"), (_("Koyu mod"), _("Duvar kağıdı"), _("Çubuk ve menü düzeni"), _("Yazı boyutu"))),
-    ("ekran", _("Ekran"), "yalin-ekran", "çözünürlük monitör hz yenileme ölçek döndür resolution monitor scale refresh", (XFCE, "xfce4-display-settings"), (_("Çözünürlük"), _("İkinci ekran"), _("Yenileme hızı"))),
+    ("ekran", _("Ekran"), "yalin-ekran", "çözünürlük monitör hz yenileme ölçek döndür resolution monitor scale refresh", None, (_("Çözünürlük"), _("İkinci ekran"), _("Yenileme hızı"), _("Parlaklık"))),
     ("ses", _("Ses"), "yalin-ses", "hoparlör mikrofon kulaklık hdmi volume speaker microphone", None, (_("Hoparlör seç"), _("Mikrofon"), _("Uygulama sesleri"))),
     ("bildirim", _("Bildirimler"), "yalin-zil", "sessiz rahatsız etme sustur silent notification", None, (_("Uygulamayı sustur"), _("Sessiz"))),
     (None, _("Bilgisayar")),
-    ("guc", _("Pil ve uyku"), "yalin-guc", "batarya kapak uyku kararma parlaklık battery sleep lid", (XFCE, "xfce4-power-manager-settings"), (_("Kapak kapanınca"), _("Uykuya geçme süresi"))),
+    ("guc", _("Pil ve uyku"), "yalin-guc", "tasarruf watt şarj sağlık asistan öneri batarya kapak uyku kararma parlaklık battery sleep lid", None, (_("Kapak kapanınca"), _("Uykuya geçme süresi"), _("En uzun pil modu"), _("Pil asistanı"), _("Şarj sınırı"))),
     ("kart", _("Güç ve ekran kartı"), "yalin-gorev", "performans nvidia amd gpu sürücü thunderbolt harici driver", (KEN, "guc-ekran"), (_("Güç modu"), _("NVIDIA sürücüsü"), _("Harici ekran kartı"))),
-    ("fare", _("Fare ve dokunmatik yüzey"), "yalin-fare", "touchpad imleç kaydırma hız tıkla pointer scroll", (XFCE, "xfce4-mouse-settings"), (_("Kaydırma yönü"), _("İmleç hızı"))),
-    ("klavye", _("Klavye"), "yalin-klavye", "kısayol düzen türkçe q f shortcut layout", (XFCE, "xfce4-keyboard-settings"), (_("Klavye kısayolları"), _("Klavye düzeni"))),
+    ("fare", _("Fare ve dokunmatik yüzey"), "yalin-fare", "touchpad imleç kaydırma hız tıkla pointer scroll", None, (_("Kaydırma yönü"), _("İmleç hızı"))),
+    ("klavye", _("Klavye"), "yalin-klavye", "kısayol düzen türkçe q f shortcut layout", None, (_("Klavye kısayolları"), _("Klavye düzeni"))),
     ("yazici", _("Yazıcı ve tarayıcı"), "yalin-yazici", "çıktı tara printer scanner", None, (_("Yazıcı ekle"), _("Belge tara"))),
     (None, _("Kişisel")),
     ("dil", _("Dil ve saat"), "yalin-dil", "türkçe ingilizce saat dilimi tarih language time zone", (KEN, "dil-saat"), (_("Saat dilimi"), _("Sistem dili"))),
     ("kullanici", _("Kullanıcılar"), "yalin-kisi", "hesap parola şifre oturum resim account password user login", None, (_("Parolayı değiştir"), _("Kullanıcı ekle"), _("Parolasız giriş"))),
     ("kilit", _("Kilit ekranı"), "yalin-kilit", "ekran koruyucu parola kilitle screensaver lock", None, (_("Kilitlenme süresi"),)),
-    ("erisim", _("Erişilebilirlik"), "yalin-erisim", "yapışkan tuş büyüteç accessibility sticky", (XFCE, "xfce4-accessibility-settings"), ()),
+    ("pencere", _("Pencereler"), "yalin-uygulama", "çalışma alanı odak düğme yanaştır workspace window focus", None, (_("Çalışma alanları"), _("Düğmelerin yeri"))),
+    ("erisim", _("Erişilebilirlik"), "yalin-erisim", "yapışkan tuş büyüteç accessibility sticky", None, (_("Yapışkan tuşlar"), _("İmleci klavyeyle oynat"))),
     (None, _("Sistem")),
-    ("uygulama", _("Uygulamalar"), "yalin-uygulama", "varsayılan tarayıcı kaldır kur dosya türü default apps", None, (_("Varsayılan tarayıcı"), _("Uygulama kaldır"), _("Açılışta çalışanlar"))),
+    ("uygulama", _("Uygulamalar"), "yalin-uygulama", "varsayılan tarayıcı kaldır kur dosya türü default apps", None, (_("Varsayılan tarayıcı"), _("Uygulama kaldır"))),
+    ("acilis", _("Açılışta çalışanlar"), "yalin-uygulama", "başlangıç otomatik başlat oturum startup autostart", None, ()),
+    ("tur", _("Dosya türleri"), "yalin-uygulama", "varsayılan uzantı aç mime pdf extension", None, ()),
     ("guncelleme", _("Güncelleme"), "yalin-guncelleme", "sürüm yenile yükselt update upgrade", (KEN, "guncelleme-yoneticisi"), (_("Güncellemeleri denetle"),)),
     ("yedek", _("Yedek ve geri dönüş"), "yalin-geri", "geri yükle anlık görüntü disk backup restore", None, (_("Geri yükleme noktası"), _("Diskler"))),
     ("donanim", _("Donanım kontrolü"), "yalin-donanim", "sorun test çalışmıyor sürücü hardware", (KEN, "donanim-kontrol"), ()),
-    ("arac", _("Diğer araçlar"), "yalin-arac", "gelişmiş xfce pencere advanced tools", None, ()),
+    ("arac", _("Diğer araçlar"), "yalin-arac", "gelişmiş üçüncü taraf advanced tools", None, ()),
     ("hakkinda", _("Hakkında"), "yalin-hakkinda", "sürüm bellek işlemci disk version about", None, ()),
 )
 SAYFA = {s[0]: s for s in SAYFALAR if s[0]}
-YERLI = {"xfce-display-settings", "xfce-keyboard-settings", "xfce-mouse-settings", "xfce4-accessibility-settings", "xfce4-power-manager-settings", "gorunum", "dil-saat", "guc-ekran", "donanim-kontrol", "guncelleme-yoneticisi",
-         "hakkinda", "xfce4-notifyd-config", "xfce4-mime-settings", "xfce-session-settings", "xfce4-screensaver-preferences", "blueman-manager", "nm-connection-editor", "pavucontrol", "system-config-printer", "simple-scan",
-         "org.gnome.NetworkDisplays", "telefon-bagla", "gufw", "timeshift-gtk", "org.gnome.DiskUtility", "org.gnome.Software", "ayarlar", "xfce-settings-manager", "xfce-backdrop-settings", "panel-preferences"}
+# Bu pencerede karşılığı olanlar: "Diğer araçlar"da yalnız sonradan kurduğun programların ayarları çıkar
+BIZIM = re.compile(r"xfce|xfwm|thunar|^panel-|gorunum|dil-saat|guc-ekran|donanim-kontrol|guncelleme-yon|hakkinda|blueman|nm-connection|pavucontrol|system-config-printer|simple-scan|NetworkDisplays|telefon-bagla|gufw|timeshift|DiskUtility|gnome.Software|^ayarlar|lightdm|light-locker", re.I)
 
 
 def css(p):
@@ -134,9 +137,9 @@ class Hesaplar:
         self.parola(yol, p)
 
 
-class Pencere(Gtk.ApplicationWindow):
+class Pencere(Sayfalar, Gtk.ApplicationWindow):
     def __init__(self, uyg):
-        super().__init__(application=uyg, title=_("Ayarlar"))
+        Gtk.ApplicationWindow.__init__(self, application=uyg, title=_("Ayarlar"))
         a = Gdk.Display.get_default().get_monitor(0).get_workarea()
         self.set_default_size(min(1040, a.width - 40), min(700, a.height - 60))
         self.set_icon_name("org.xfce.settings.manager")
@@ -275,12 +278,8 @@ class Pencere(Gtk.ApplicationWindow):
         k = self.acik[kod]
         self.bosalt(k)
         yuva = Gtk.Socket()
-        if tur == XFCE:
-            d = Gtk.ScrolledWindow(margin_start=16, margin_end=12)
-            d.add(yuva)
-        else:
-            d = Gtk.Box(margin_start=8, margin_end=8)
-            d.pack_start(yuva, True, True, 0)
+        d = Gtk.Box(margin_start=8, margin_end=8)
+        d.pack_start(yuva, True, True, 0)
         bekle = Gtk.Spinner(active=True, width_request=28, height_request=28, margin=40)
         k.pack_start(bekle, False, False, 0)
         k.pack_start(d, True, True, 0)
@@ -291,7 +290,7 @@ class Pencere(Gtk.ApplicationWindow):
             yuva.realize()
         no = str(yuva.get_id())
         try:
-            p = self.surec[kod] = subprocess.Popen([uyg, f"--socket-id={no}"] if tur == XFCE else ["/usr/lib/dagitim/gomulu", no, uyg], stdin=subprocess.DEVNULL)
+            p = self.surec[kod] = subprocess.Popen(["/usr/lib/dagitim/gomulu", no, uyg], stdin=subprocess.DEVNULL)
         except OSError:
             p = None
 
@@ -757,8 +756,8 @@ class Pencere(Gtk.ApplicationWindow):
             self.secim(k, ad, "", [(i, a.get_display_name()) for i, a in l.items()], v.get_id() if v else "", sec)
         k = self.kart(g, _("Diğer"))
         self.acan(k, _("Uygulama kur ya da kaldır"), "", "system-software-install", "yazilim-merkezi")
-        self.acan(k, _("Açılışta çalışanlar"), _("Oturum ve Başlangıç penceresinde"), "system-run", "xfce4-session-settings")
-        self.acan(k, _("Bütün dosya türleri"), _("Hangi dosya neyle açılsın"), "preferences-desktop-default-applications", "xfce4-mime-settings")
+        self.satir(k, _("Açılışta çalışanlar"), "", None, None, lambda: self.sec("acilis"))
+        self.satir(k, _("Dosya türleri"), _("Hangi dosya neyle açılsın"), None, None, lambda: self.sec("tur"))
 
     def sayfa_yedek(self):
         k = self.kart(self.taze("yedek"))
@@ -769,7 +768,9 @@ class Pencere(Gtk.ApplicationWindow):
 
     def sayfa_arac(self):
         k = self.kart(self.taze("arac"))
-        l = [a for a in Gio.AppInfo.get_all() if "X-XFCE-SettingsDialog" in (a.get_categories() or "") and a.should_show() and a.get_id().removesuffix(".desktop") not in YERLI]
+        l = [a for a in Gio.AppInfo.get_all() if "X-XFCE-SettingsDialog" in (a.get_categories() or "") and a.should_show() and not BIZIM.search(a.get_id())]
+        if not l:
+            self.satir(k, _("Burada sonradan kurduğun programların ayarları çıkar."))
         for a in sorted(l, key=lambda a: locale.strxfrm(a.get_display_name().lower())):
             r = Gtk.Image.new_from_gicon(a.get_icon() or Gio.ThemedIcon.new("preferences-system"), Gtk.IconSize.DND)
             r.set_pixel_size(24)

@@ -219,6 +219,17 @@ def yavas():
                  f"Baktım: bellek, işlemci ve disk rahat görünüyor. En çok belleği {buyuk[0]} kullanıyor ({buyuk[1][1] // 1024} MB). Uzun süredir açıksa yeniden başlatmayı dene.", d)
 
 
+def pil_durumu():
+    """Pil asistanının ölçümü: neye gidiyor, ne yapsan uzar."""
+    import pil
+    if not pil.pil():
+        return Yanit("Bu bilgisayarda pil görünmüyor.", [("Güç modu", ["ayarlar", "guc"])])
+    a = pil.Asistan()
+    time.sleep(1.5)
+    a.olc(False)
+    return Yanit(a.ozet(), [("Pil ayarları", ["ayarlar", "guc"]), ("En uzun pil modunu aç", lambda: (pil.uzun(True), Yanit("En uzun pil modunu açtım. Ağır işler biraz yavaşlar, kapatmak için Ayarlar > Pil ve uyku."))[1])])
+
+
 # --- Uygulamalar
 TAKMA = {"tarayici": "firefox-esr", "internet": "firefox-esr", "fire fox": "firefox-esr", "firefox": "firefox-esr", "google": "firefox-esr", "word": "libreoffice-writer",
          "yazi programi": "libreoffice-writer", "belge": "libreoffice-writer", "excel": "libreoffice-calc", "tablo": "libreoffice-calc", "powerpoint": "libreoffice-impress",
@@ -499,7 +510,7 @@ def ekran_kapat():
 def parlaklik(yon):
     k = sorted(glob.glob("/sys/class/backlight/*"))
     if not k:
-        return Yanit("Bu ekranın parlaklığı bilgisayardan değişmiyor. Monitörün üstündeki tuşları kullan.", [("Ekran ayarları", ["xfce4-display-settings"])])
+        return Yanit("Bu ekranın parlaklığı bilgisayardan değişmiyor. Monitörün üstündeki tuşları kullan.", [("Ekran ayarları", ["ayarlar", "ekran"])])
     try:
         with open(k[0] + "/max_brightness", encoding="ascii") as f:
             en = int(f.read())
@@ -559,7 +570,7 @@ N = (
     ("internet-yok", ("internet|wifi|wi-fi|kablosuz|=ag|=aga|modem|sebeke|=net|=nete|=netim", YOKLUK + "|giremi"), "sesi|cek", internet_yok),
     ("bluetooth-yok", ("bluetooth|blutut", YOKLUK), "", lambda: teshis("bluetooth", ("Bluetooth ayarları", ["blueman-manager"]))),
     ("kamera-yok", ("kamera|webcam", YOKLUK + "|test|kontrol|calis|bak"), "", lambda: teshis("kamera")),
-    ("dokunmatik-yok", ("dokunmatik|touchpad", YOKLUK), "", lambda: teshis("dokunmatik", ("Fare ayarları", ["xfce4-mouse-settings"]))),
+    ("dokunmatik-yok", ("dokunmatik|touchpad", YOKLUK), "", lambda: teshis("dokunmatik", ("Fare ayarları", ["ayarlar", "fare"]))),
     ("isinma", ("isin|=fan|=fani|=fanlar|=sicak",), "hava", isinma),
     ("yavas", ("yavas|=kasiyor|=kasma|takiliyor|donuyor|=agir|agirlas", ), "internet", yavas),
     ("yavas", ("bilgisayar|=pc", "gec acil|gec kapan"), "", yavas),
@@ -600,7 +611,7 @@ N = (
     ("muzik-onceki", ("onceki", "sarki|parca|muzik|don"), "", lambda: muzik("Previous")),
     ("saat", ("saat", "=kac|=kaci|=kacta|=soyle"), "toplanti|sonra", saat),
     ("tarih", ("=bugun|tarih|=gunlerden", "gunlerden|=gun|=ne|=kac|ayin"), "hava|yap|yemek", tarih),
-    ("pil", ("=pil|=pilim|=pili|sarj|batarya",), "", lambda: teshis("pil", ("Güç modu", ["guc-ekran"]))),
+    ("pil", ("=pil|=pilim|=pili|sarj|batarya",), "", pil_durumu),
     ("disk", ("disk|=yer|depolama|hafiza", "=kac|=ne|kadar|kaldi|dol|bos|var"), "indir", lambda: teshis("disk", ("Dosyalar", ["thunar"]))),
     ("bellek", ("=ram|=rami|=ramim|bellek", ), "yavas", lambda: teshis("bellek", ("Görev Yöneticisi", ["xfce4-taskmanager"]))),
     ("hakkinda", ("islemci|=cpu|hangi linux|hangi isletim|ozellikleri|ekran kartim", "=ne|hangi|=neler|goster|=nedir|=neymis|bu"), "", lambda: Yanit("Bilgisayarının özeti açılıyor.") if ac("hakkinda") else Yanit("Açılamadı.")),
@@ -636,10 +647,10 @@ K = (
     ("yazitipi", ("yazi tipi|=font|yazilar kucuk|yazilar buyuk|yazilar cok|bulanik|yaziyi buyut|yazi boyut|buyuk yazi",), "Görünüm > İnce ayar'dan yazı tipini ve boyunu değiştirebilirsin.", [("İnce ayar", ["gorunum", "--ince"])]),
     ("dil", ("=dil|=dili|klavye|=saat dilimi|ingilizce|turkce karakter",), "Dil, klavye düzeni ve saat dilimi Dil ve Saat uygulamasında.", [("Dil ve Saat", ["dil-saat"])]),
     ("parola", ("parola|sifre", "degis|unut|yenile"), "Uçbirimi açıp passwd yaz. Önce eski parolanı, sonra iki kez yenisini ister. Yazarken ekranda bir şey görünmez, bu normal.", [("Uçbirim", ["xfce4-terminal"])]),
-    ("yansit", ("yansit|televizyon|=tv|=tvye|miracast|ikinci ekran|projeksiyon|hdmi",), "Kabloyla: HDMI'ı tak, açılan pencereden seç. Kablosuz: televizyonda ekran yansıtmayı aç, sonra Win+K'ya bas.", [("Ekran ayarları", ["xfce4-display-settings"]), ("Kablosuz yansıt", ["ekran-yansit"])]),
-    ("cozunurluk", ("cozunurluk|=hertz|=hz|ekran ayar|parlakli|ekran karanlik|ekran cok parlak",), "Çözünürlük ve yenileme hızı Ekran ayarlarında. Parlaklık için klavyendeki güneş simgeli tuşları ya da paneldeki güç simgesini kullan.", [("Ekran ayarları", ["xfce4-display-settings"])]),
+    ("yansit", ("yansit|televizyon|=tv|=tvye|miracast|ikinci ekran|projeksiyon|hdmi",), "Kabloyla: HDMI'ı tak, açılan pencereden seç. Kablosuz: televizyonda ekran yansıtmayı aç, sonra Win+K'ya bas.", [("Ekran ayarları", ["ayarlar", "ekran"]), ("Kablosuz yansıt", ["ekran-yansit"])]),
+    ("cozunurluk", ("cozunurluk|=hertz|=hz|ekran ayar|parlakli|ekran karanlik|ekran cok parlak",), "Çözünürlük ve yenileme hızı Ekran ayarlarında. Parlaklık için klavyendeki güneş simgeli tuşları ya da paneldeki güç simgesini kullan.", [("Ekran ayarları", ["ayarlar", "ekran"])]),
     ("guc", ("guc mod|performans|tasarruf|nvidia|ekran kart|fps",), "Güç ve Ekran Kartı uygulamasında güç modunu değiştirebilir, NVIDIA sürücüsünü kurabilirsin.", [("Güç ve Ekran Kartı", ["guc-ekran"])]),
-    ("fare", ("=fare|=mouse|=faremi|=farem",), "Fareyi çıkarıp başka bir USB girişine tak, kablosuzsa pilini değiştir. Hızı ve kaydırma yönü Fare ayarlarında.", [("Fare ayarları", ["xfce4-mouse-settings"])]),
+    ("fare", ("=fare|=mouse|=faremi|=farem",), "Fareyi çıkarıp başka bir USB girişine tak, kablosuzsa pilini değiştir. Hızı ve kaydırma yönü Fare ayarlarında.", [("Fare ayarları", ["ayarlar", "fare"])]),
     ("kullanici", ("yeni kullanici|kullanici ekle|=hesap|cocuk hesab",), "Uçbirimde sudo adduser isim yaz (isim yerine küçük harfle kullanıcı adını). Parolasını ve adını sırayla sorar, sonra giriş ekranında görünür.", [("Uçbirim", ["xfce4-terminal"])]),
     ("kopya", ("kopyala|yapistir|=kes",), "Seç, Ctrl+C ile kopyala, Ctrl+V ile yapıştır. Kesmek için Ctrl+X. Uçbirimde Ctrl+Shift+C ve Ctrl+Shift+V.", []),
     ("tamekran", ("tam ekran|=f11",), "F11'e bas, çıkmak için yine F11. Pencereyi büyütmek için başlığına çift tıkla, yana sürüklersen ekranın yarısına oturur.", []),
@@ -649,7 +660,7 @@ K = (
     ("pdf", ("=pdf",), "PDF'ler çift tıklayınca açılır. Writer'da yazdığını PDF yapmak için Dosya > Dışa Aktar > PDF Olarak Dışa Aktar.", []),
     ("yedek", ("=yedek|yedekle|yedegi",), "Kişisel dosyalarını harici bir diske kopyala, en sağlamı bu. Timeshift sistemin yedeğini alır, belgelerinin değil.", [("Dosyalar", ["thunar"]), ("Timeshift", ["timeshift-launcher"])]),
     ("virus", ("virus|guvenli mi|antivirus|guvenlik duvar",), "Yalın'da güvenlik duvarı açık gelir ve güvenlik yamaları her gün kurulur. Çoğu kişiye antivirüs gerekmez. Yine de bilmediğin .exe ve .deb dosyalarını açma.", [("Güvenlik duvarı", ["gufw"])]),
-    ("kisayol", ("kisayol|=tuslar|=tuslari",), "Win: menü. Win+Y: Yalın AI. Win+I: Ayarlar. Win+L: kilitle. Win+K: kablosuz ekran. Print Screen: ekran görüntüsü. Alt+Tab: pencere değiştir.", [("Klavye ayarları", ["xfce4-keyboard-settings"])]),
+    ("kisayol", ("kisayol|=tuslar|=tuslari",), "Win: menü. Win+Y: Yalın AI. Win+I: Ayarlar. Win+L: kilitle. Win+K: kablosuz ekran. Print Screen: ekran görüntüsü. Alt+Tab: pencere değiştir.", [("Klavye ayarları", ["ayarlar", "klavye"])]),
     ("kaldir", ("kaldir|=sil", "uygulama|program"), "Yazılım Merkezi > Kurulu sekmesinde uygulamanın yanındaki Kaldır'a bas.", [("Yazılım Merkezi", ["yazilim-merkezi"])]),
     ("kur", ("uygulama|program|oyun", "=kur|kurulur|yukle|indir|=nasil"), "Yazılım Merkezi'ni aç, adını yaz, Kur'a bas. Yaklaşık 5.000 uygulama var.", [("Yazılım Merkezi", ["yazilim-merkezi"])]),
     ("panel", ("gorev cubug|=panel|=paneli|baslat menu|=menu|=menuyu",), "Menü stilini Görünüm > Menü'den değiştir. Panele sağ tıklayıp Panel Tercihleri'nden yerini ve boyunu ayarla.", [("Menü stilleri", ["gorunum", "--menu"])]),

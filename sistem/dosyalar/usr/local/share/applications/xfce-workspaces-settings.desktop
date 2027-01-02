@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=xfce-workspaces-settings
+Exec=ayarlar
+NoDisplay=true

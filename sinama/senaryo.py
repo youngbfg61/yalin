@@ -919,11 +919,12 @@ def masa(taban):
     time.sleep(6)
     kontrol("Win+I Ayarlar'ı açıyor", not m.calistir("xdotool search --onlyvisible --name ' - Ayarlar'", "genc")[0])
     m.resim("s3-ayarlar", True)
-    for s in ("gorunum", "ekran", "guc", "kart", "fare", "klavye", "dil", "guncelleme", "donanim", "erisim", "ses", "kullanici", "uygulama", "arac"):
-        m.calistir(f"ayarlar {s}; sleep 5", "genc")
+    for s in ("gorunum", "ekran", "guc", "kart", "fare", "klavye", "dil", "guncelleme", "donanim", "erisim", "pencere", "acilis", "tur", "ses", "kullanici", "uygulama", "arac"):
+        m.calistir(f"ayarlar {s}; sleep 4", "genc")
         m.resim(f"s4-{s}")
-    n = oku(m, "pgrep -u genc -f 'dagitim/gomulu|--socket-id=' | wc -l", "genc")
-    kontrol(f"Öbür ayarlar pencerenin içinde ({n})", n.isdigit() and int(n) >= 10)
+    n = oku(m, "pgrep -u genc -f '[d]agitim/gomulu' | wc -l", "genc")
+    kontrol(f"Öbür ayarlar pencerenin içinde ({n})", n.isdigit() and int(n) >= 4)
+    kontrol("Xfce ayar penceresi hiç açılmadı", m.calistir("pgrep -u genc -af 'xfce4-(display|mouse|keyboard|power-manager|accessibility|mime|session)-settings|xfwm4-.*settings|[-]-socket-id='", "genc")[0] != 0)
     kontrol("Ayarlar tek pencere", oku(m, "xdotool search --onlyvisible --name ' - Ayarlar' | wc -l", "genc") == "1")
     kontrol("Dışarıya pencere taşmadı", m.calistir("xdotool search --onlyvisible --name '^(Görünüm|Dil ve Saat|Güç ve Ekran Kartı|Klavye|Ekran)$'", "genc")[0] != 0)
     # Parola ve ad: pencerenin kullandığı sınıfla
@@ -932,8 +933,40 @@ def masa(taban):
     kontrol("Kullanıcı eklendi", "misafir1" in oku(m, "getent passwd misafir1; ls /home"))
     m.calistir("ayarlar kullanici; sleep 4", "genc")
     m.resim("s5-kullanici", True)
-    m.calistir("xdotool search --onlyvisible --name ' - Ayarlar' windowclose; sleep 3; pgrep -af 'gomulu|socket-id'", "genc")
-    kontrol("Ayarlar kapanınca içindekiler de kapandı", m.calistir("pgrep -f '[d]agitim/gomulu|[-]-socket-id='", "genc")[0] != 0)
+    m.calistir("xdotool search --onlyvisible --name ' - Ayarlar' windowclose; sleep 3; pgrep -af 'gomulu'", "genc")
+    kontrol("Ayarlar kapanınca içindekiler de kapandı", m.calistir("pgrep -f '[d]agitim/gomulu'", "genc")[0] != 0)
+
+    # --- Xfce'nin komutları da Ayarlar'a gidiyor, ekran ve yenileme hızı
+    m.calistir("xfce4-display-settings; sleep 4", "genc")
+    kontrol("Xfce ekran ayarı yerine bizimki açılıyor", not m.calistir("xdotool search --onlyvisible --name '^Ekran - Ayarlar'", "genc")[0])
+    m.calistir("xdotool search --onlyvisible --name ' - Ayarlar' windowclose; C=$(xrandr | awk '/ connected/{print $1; exit}'); xrandr --newmode 1024x768 78.80 1024 1040 1136 1312 768 769 772 800 +hsync +vsync; xrandr --addmode $C 1024x768; xrandr", "genc")
+    py = "python3 -c 'import sys; sys.path.insert(0,\"/usr/share/dagitim\"); import ekran, pil; "
+    ek = oku(m, py + "l=ekran.oku(); e=l[0]; print(e[\"ad\"], e[\"mod\"], e[\"modlar\"].get(\"1024x768\")); h=e[\"modlar\"][\"1024x768\"]; e[\"mod\"]=\"1024x768\"; print(len(h), *[(ekran.hz_sec(e[\"ad\"],x), ekran.oku()[0][\"hz\"]) for x in h] if ekran.uygula(l) else [\"olmadi\"])'; sleep 2; xrandr | grep '\\*'", "genc")
+    kontrol(f"Çözünürlük ve yenileme hızı değişiyor ({ek!r})", "1024x768" in ek.split("\n")[-1] and "True" in ek and "olmadi" not in ek)
+    m.calistir(py + "ekran.sakla(ekran.oku())'; xrandr -s 1280x800; " + py + "print(ekran.geri_yukle())'; sleep 1; xfconf-query -c displays -lv", "genc")
+    kontrol("Oturum açılınca seçilen ekran ayarı geri geliyor", "1024x768" in oku(m, "xrandr | grep '\\*'", "genc"))
+    m.calistir(py + "l=ekran.oku(); l[0].update(mod=\"1280x800\", hz=l[0][\"modlar\"][\"1280x800\"][0]); print(ekran.uygula(l)); ekran.sakla(ekran.oku())'; sleep 2", "genc")
+
+    # --- Pil: sahte donanımla (sanal makinede pil yok)
+    m.calistir("""S=/tmp/ps; B=$S/class/power_supply/BAT1; mkdir -p $B $S/class/power_supply/ADP1 $S/class/backlight/i $S/bus/pci/devices/0000:0{0:02,1:00}.0/power; cd $B
+echo Battery > type; echo Discharging > status; echo 64 > capacity; echo 34000000 > energy_now; echo 53000000 > energy_full; echo 54000000 > energy_full_design; echo 17000000 > power_now; echo 11900000 > voltage_now; echo 100 > charge_control_end_threshold
+cd ..; echo Mains > ADP1/type; echo 0 > ADP1/online; echo 1000 > ../backlight/i/max_brightness; echo 900 > ../backlight/i/brightness
+cd ../../bus/pci/devices; for k in 0000:00:02.0:0x8086:1 0000:01:00.0:0x10de:0; do y=${k%:*:*}; echo 0x030000 > $y/class; x=${k#$y:}; echo ${x%:*} > $y/vendor; echo ${x#*:} > $y/boot_vga; echo active > $y/power/runtime_status; echo on > $y/power/control; done; chown -R genc /tmp/ps""")
+    m.calistir("systemctl status yalin-guc --no-pager | head -5; DAGITIM_SYS=/tmp/ps sh /usr/lib/dagitim/guc-sistem; cat /etc/modprobe.d/yalin-nvidia.conf /usr/lib/modprobe.d/yalin-nvidia.conf 2>/dev/null; udevadm verify /usr/lib/udev/rules.d/61-yalin-guc.rules")
+    kontrol("Uyuyabilen ekran kartına izin veriliyor", oku(m, "cat /tmp/ps/bus/pci/devices/0000:01:00.0/power/control") == "auto")
+    m.calistir("pkill -u genc -f '[g]uc-ekran --izle'; powerprofilesctl set balanced; (DAGITIM_SYS=/tmp/ps guc-ekran --izle >/tmp/iz.log 2>&1 &); sleep 6; cat /tmp/iz.log", "genc")
+    kontrol("Pilde güç tasarrufuna geçiyor", oku(m, "powerprofilesctl get", "genc") == "power-saver")
+    oz = oku(m, "DAGITIM_SYS=/tmp/ps " + py + "import time; a=pil.Asistan(); time.sleep(2); a.olc(False); print(a.ozet())'", "genc")
+    kontrol(f"Asistan nereye gittiğini söylüyor ({oz})", "17.0 watt" in oz and "kazandırır" in oz)
+    m.calistir("(DAGITIM_SYS=/tmp/ps ayarlar guc >/tmp/ay.log 2>&1 &); sleep 12; cat /tmp/ay.log", "genc")
+    m.resim("s5b-pil", True)
+    m.calistir("xdotool search --onlyvisible --name ' - Ayarlar' windowclose", "genc")
+    kontrol("Şarj sınırı komutu yalnız geçerli sayı alıyor", oku(m, "pkexec /usr/lib/dagitim/guncelle-yardimci pil sinir '80;id' >/dev/null 2>&1; echo $?", "genc") != "0")
+    # Boşta kendi süreçlerimiz işlemciyi uyandırmasın: 20 saniyedeki uyanma sayısı
+    m.calistir("sleep 15", "genc")
+    uy = oku(m, "o() { for p in $(pgrep -u genc -f 'dagitim/|guc-ekran'); do echo $p $(cat /proc/$p/task/*/status 2>/dev/null | awk '/^voluntary/{t+=$2} END{print t+0}'); done | sort; }; o > /tmp/u1; sleep 20; o > /tmp/u2; join /tmp/u1 /tmp/u2 | while read p a b; do echo $((b-a)) $(tr '\\0' ' ' < /proc/$p/cmdline | cut -c1-60); done | sort -rn | tee /tmp/uy | awk '{t+=$1} END{print t}'", "genc")
+    m.calistir("cat /tmp/uy; free -m | head -2; top -b -n1 | head -14", "genc")
+    kontrol(f"Boşta 20 saniyede az uyanma ({uy})", uy.isdigit() and int(uy) < 200)
 
     # --- Çubukta önizleme ve yerleşim
     m.calistir("(thunar >/dev/null 2>&1 &); sleep 4; (mousepad >/dev/null 2>&1 &); sleep 4; xdotool mousemove 260 778; sleep 2", "genc")

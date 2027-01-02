@@ -138,7 +138,7 @@ def arayuz():
             k.pack_start(Gtk.Separator(margin_top=6), False, False, 0)
             self.yazi(k, _("Birden çok düzen ekleyebilirsin. Düzenler arasında geçiş için paneldeki dil göstergesine tıkla."))
             kl = Gtk.Button(label=_("Klavye ayarlarını aç"), halign=Gtk.Align.START)
-            kl.connect("clicked", lambda *a: subprocess.Popen(["xfce4-keyboard-settings"]))
+            kl.connect("clicked", lambda *a: subprocess.Popen(["ayarlar", "klavye"]))
             k.pack_start(kl, False, False, 0)
 
             def bitti(kod):

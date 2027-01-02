@@ -90,6 +90,17 @@ case "${1:-}" in
         # shellcheck disable=SC2086
         apt-get $A install "$MODUL" "$PAKET" nvidia-prime
         update-grub ;;
+    pil)
+        # pil uzun 0|1, pil sinir 50-100: pil tasarrufunun sistem ayarı
+        A=/etc/dagitim/pil.conf
+        case "${2:-}=${3:-}" in
+            uzun=[01]) K=UZUN ;;
+            sinir=[5-9][0-9]|sinir=100) K=SINIR ;;
+            *) exit 2 ;;
+        esac
+        mkdir -p /etc/dagitim; touch "$A"
+        { grep -v "^$K=" "$A"; echo "$K=$3"; } > "$A.yeni"; mv "$A.yeni" "$A"; chmod 644 "$A"
+        exec /usr/lib/dagitim/guc-sistem ;;
     wifi)
         # Wi-Fi kartı görünmüyorsa: önce kilidi aç, sonra karta göre sürücü. 5 = yapılacak bir şey kalmadı, 6 = Secure Boot açık
         rfkill unblock wifi 2>/dev/null || true

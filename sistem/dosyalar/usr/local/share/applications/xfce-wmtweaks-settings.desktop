@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=xfce-wmtweaks-settings
+Exec=ayarlar
+NoDisplay=true

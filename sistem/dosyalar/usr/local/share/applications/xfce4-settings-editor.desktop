@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=xfce4-settings-editor
+Exec=ayarlar
+NoDisplay=true

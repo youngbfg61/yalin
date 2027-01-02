@@ -117,6 +117,7 @@ VirtualBox'ta yeni makine: Ubuntu 64-bit, 4 GB RAM, 25 GB disk. Ayarlar > Sistem
 | Tema renkleri | `sistem/tema/renkler.py` |
 | Duvar kağıtları | `sistem/tema/duvar.py`, 3D göl manzarası `gorsel/duvar/gol.py` (Blender) |
 | Kurulum sihirbazı | `sistem/iso-dosyalari/etc/calamares/`, `sistem/iso-dosyalari/usr/lib/yalin-kurulum/` |
+| Pil tasarrufu ve asistan | `sistem/dosyalar/usr/share/dagitim/pil.py`, `sistem/dosyalar/usr/lib/dagitim/guc-sistem` |
 | Panel ve tema | `sistem/dosyalar/etc/skel/.config/` |
 | Güncelleme yöneticisi | `sistem/dosyalar/usr/bin/guncelleme-yoneticisi` |
 | ISO üretimi | `derle.sh`, `sistem/acilis-yap.sh` |

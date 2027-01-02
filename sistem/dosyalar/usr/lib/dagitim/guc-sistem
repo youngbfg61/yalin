@@ -1,0 +1,45 @@
+#!/bin/sh
+# Pil tasarrufunun sistem tarafı. Açılışta ve fiş takılıp çıkınca çalışır (yalin-guc.service, udev kuralı).
+# Ağ kartlarına ve USB aygıtlarına bilerek dokunmaz: uykuya alınan Wi-Fi kartı ya da fare sorun çıkarabilir.
+S=${DAGITIM_SYS:-/sys}; P=${DAGITIM_PROC:-/proc}; A=${DAGITIM_ETC:-/etc}/dagitim/pil.conf
+UZUN=0 SINIR=
+[ -r "$A" ] && while IFS='=' read -r k v; do
+    case "$k=$v" in UZUN=[01]) UZUN=$v ;; SINIR=[1-9][0-9]|SINIR=100) SINIR=$v ;; esac
+done < "$A"
+yaz() { [ -w "$2" ] && [ "$(cat "$2" 2>/dev/null)" != "$1" ] && echo "$1" > "$2" 2>/dev/null; return 0; }
+oku() { cat "$1" 2>/dev/null; }
+
+fis=0 pil=0
+for p in "$S"/class/power_supply/*; do
+    case "$(oku "$p/type")" in
+        Mains|USB) [ "$(oku "$p/online")" = 1 ] && fis=1 ;;
+        Battery) [ "$(oku "$p/scope")" = Device ] && continue; pil=1
+            [ -n "$SINIR" ] && { yaz "$SINIR" "$p/charge_control_end_threshold"; } ;;
+    esac
+done
+[ $pil = 1 ] || exit 0  # Masaüstü bilgisayar: yapacak iş yok
+
+# NVIDIA kartı kullanılmıyorken tamamen kapansın. Kartın ses, USB ve Type-C parçaları da uyumazsa kart kapanmaz
+for d in "$S"/bus/pci/devices/*; do
+    [ "$(oku "$d/vendor")" = 0x10de ] && yaz auto "$d/power/control"
+done
+# Disk ve denetleyicileri
+for d in "$S"/bus/pci/devices/*; do
+    case "$(oku "$d/class")" in 0x0106*|0x0108*|0x0c05*) yaz auto "$d/power/control" ;; esac
+done
+
+if [ $fis = 1 ]; then
+    yaz 500 "$P/sys/vm/dirty_writeback_centisecs"
+    turbo=0
+else
+    yaz 1500 "$P/sys/vm/dirty_writeback_centisecs"  # Disk daha seyrek uyansın
+    turbo=$UZUN
+fi
+yaz 0 "$P/sys/kernel/nmi_watchdog"
+yaz 1 "$S/module/snd_hda_intel/parameters/power_save"
+yaz Y "$S/module/snd_hda_intel/parameters/power_save_controller"
+for d in "$S"/class/scsi_host/host*/link_power_management_policy; do yaz med_power_with_dipm "$d"; done
+# En uzun pil modu: turbo kapalı
+if [ -e "$S/devices/system/cpu/intel_pstate/no_turbo" ]; then yaz $turbo "$S/devices/system/cpu/intel_pstate/no_turbo"
+else yaz $((1 - turbo)) "$S/devices/system/cpu/cpufreq/boost"; fi
+exit 0
