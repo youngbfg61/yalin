@@ -5,3 +5,4 @@ Tek Ayarlar: Wi-Fi, ekran, ses, görünüm, pil, fare, klavye, güncelleme ve ö
 Pencere yerleşimleri: pencereyi yukarı sürükle ya da Win+Z'ye bas, bölmeyi seç. Kalan bölme için öbür pencereleri önerir.
 Görev çubuğunda önizleme: düğmenin üstünde durunca pencerenin küçük resmi açılır, oradan geçebilir ya da kapatabilirsin.
 Yeni giriş ve kilit ekranı: saat, resmin ve klavye düzeni. Resmini Ayarlar > Kullanıcılar'dan seç.
+Dört yeni duvar kağıdı: dağ evi, koy, akçaağaç ve yıldızlı çöl. Ayarlar > Görünüm > Duvar kağıdı.

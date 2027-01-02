@@ -947,6 +947,12 @@ def masa(taban):
     kontrol("Oturum açılınca seçilen ekran ayarı geri geliyor", "1024x768" in oku(m, "xrandr | grep '\\*'", "genc"))
     m.calistir(py + "l=ekran.oku(); l[0].update(mod=\"1280x800\", hz=l[0][\"modlar\"][\"1280x800\"][0]); print(ekran.uygula(l)); ekran.sakla(ekran.oku())'; sleep 2", "genc")
 
+    kontrol("Yeni duvar kağıtları geldi", oku(m, "cd /usr/share/backgrounds/dagitim && ls dag-evi.jpg koy.jpg akcaagac.jpg col.jpg | wc -l") == "4")
+    m.calistir("(gorunum --duvar >/dev/null 2>&1 &); sleep 6", "genc")
+    m.resim("s5c-duvar", True)
+    m.calistir("python3 -c 'import sys; sys.yalin_cocuk=True; import runpy; sys.argv=[\"gorunum\"]; runpy.run_path(\"/usr/bin/gorunum\", run_name=\"sinama\")[\"duvar_uygula\"](\"/usr/share/backgrounds/dagitim/dag-evi.jpg\")'; pkill -f '[b]in/gorunum'; sleep 3", "genc")
+    m.resim("s5d-dag", True)
+
     # --- Pil: sahte donanımla (sanal makinede pil yok)
     m.calistir("""S=/tmp/ps; B=$S/class/power_supply/BAT1; mkdir -p $B $S/class/power_supply/ADP1 $S/class/backlight/i $S/bus/pci/devices/0000:0{0:02,1:00}.0/power; cd $B
 echo Battery > type; echo Discharging > status; echo 64 > capacity; echo 34000000 > energy_now; echo 53000000 > energy_full; echo 54000000 > energy_full_design; echo 17000000 > power_now; echo 11900000 > voltage_now; echo 100 > charge_control_end_threshold

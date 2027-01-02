@@ -14,7 +14,7 @@ ISO'yu [balenaEtcher](https://etcher.balena.io) ile USB belleğe yaz (içindekil
 
 ## İçindekiler
 
-- **Masaüstü:** Xfce üzerinde Windows tarzı alt çubuk ve kendi Başlat menüsü (istersen rıhtım ya da klasik menü), kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), Kapadokya dahil 22 özgün duvar kağıdı
+- **Masaüstü:** Xfce üzerinde Windows tarzı alt çubuk ve kendi Başlat menüsü (istersen rıhtım ya da klasik menü), kendi simge takımı, Yalın temaları (6 renk, açık ve koyu), Kapadokya dahil 26 duvar kağıdı
 - **Hızlı Ayarlar:** ağ, Bluetooth, ses, parlaklık, güç modu, koyu mod, gece ışığı, bildirimler ve takvim tek panelde (Win+A). Görünüm > İnce ayar'dan kapatılabilir, açılamazsa eski simgeler kendiliğinden döner
 - **Uygulamalar:** Yalın Tarayıcı (Firefox motoru, dikey sekmeler, kendi yeni sekme sayfası), LibreOffice (Writer, Calc, Impress), kendi Yazılım Merkezi (Ubuntu ve Flathub), uçbirim
 - **Windows uygulamaları:** `.exe` ve `.msi` dosyasına çift tıkla. Wine ilk seferde tek tıkla kurulur (yaklaşık 400 MB). Hepsi çalışmaz

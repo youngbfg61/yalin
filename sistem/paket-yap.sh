@@ -22,8 +22,8 @@ for f in "$T"/*.svg; do
     rsvg-convert -w 336 "$f" -o "$G/onizleme/$ad.png"
 done
 rm -rf "$T"
-# Kapadokya ve Göl: Blender ile modellenmiş 3D manzaralar (kaynakları gorsel/duvar/*.py), hazır resim olarak durur
-for ad in kapadokya kapadokya-koyu gol gol-koyu; do install -m644 "$K/gorsel/duvar/$ad.jpg" "$B/$ad.jpg"; install -m644 "$K/gorsel/duvar/kucuk-$ad.png" "$G/onizleme/$ad.png"; done
+# Kapadokya ve Göl: Blender ile modellenmiş 3D manzaralar (kaynakları gorsel/duvar/*.py), hazır resim olarak durur. Dağ evi, koy, akçaağaç ve çöl geliştiricinin verdiği resimlerdir, tek halleri var
+for ad in kapadokya kapadokya-koyu gol gol-koyu dag-evi koy akcaagac col; do install -m644 "$K/gorsel/duvar/$ad.jpg" "$B/$ad.jpg"; install -m644 "$K/gorsel/duvar/kucuk-$ad.png" "$G/onizleme/$ad.png"; done
 cp "$S/tema/renkler.py" "$G/"
 cp "$K/gorsel/logo.svg" "$G/"
 if [ -n "$DEPO_URL" ]; then
