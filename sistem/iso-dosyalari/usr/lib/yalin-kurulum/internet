@@ -1,0 +1,132 @@
+#!/usr/bin/python3
+"""Kurulumdan önce Wi-Fi'ye bağlanma penceresi. Zaten bağlıysa ya da Wi-Fi kartı yoksa hiç açılmaz."""
+import sys
+import threading
+
+sys.path.insert(0, "/usr/share/dagitim")
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk  # noqa: E402
+
+from ceviri import _  # noqa: E402
+from sistem import Sistem  # noqa: E402
+
+s = Sistem()
+ilk = s.ag()
+if ilk["kablo"] or ilk["ad"] and not ilk["baglaniyor"] or not ilk["var"] or ilk["kilit"]:
+    sys.exit()
+
+
+class Pencere(Gtk.Window):
+    def __init__(self):
+        super().__init__(title=_("İnternete bağlan"), window_position=Gtk.WindowPosition.CENTER, icon_name="network-wireless")
+        self.set_default_size(480, 520)
+        self.ugras, self.son = False, None
+        k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=20)
+        self.add(k)
+        k.add(Gtk.Label(label=_("Bağlanırsan kurulum sırasında son sürüm ve güvenlik güncellemeleri de yüklenir. Bağlanmadan da kurabilirsin."), wrap=True, xalign=0, max_width_chars=50))
+        self.l = Gtk.ListBox()
+        self.l.connect("row-selected", self.secildi)
+        self.l.connect("row-activated", lambda *_x: self.baglan())
+        kay = Gtk.ScrolledWindow(vexpand=True, shadow_type=Gtk.ShadowType.IN)
+        kay.add(self.l)
+        k.add(kay)
+        self.p = Gtk.Entry(visibility=False, placeholder_text=_("Wi-Fi parolası"), no_show_all=True)
+        self.p.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "view-reveal-symbolic")
+        self.p.connect("icon-press", lambda *_x: self.p.set_visibility(not self.p.get_visibility()))
+        self.p.connect("activate", lambda *_x: self.baglan())
+        self.p.connect("changed", lambda *_x: self.tazele())
+        k.add(self.p)
+        self.d = Gtk.Label(label=_("Ağlar aranıyor…"), xalign=0, wrap=True)
+        k.add(self.d)
+        a = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        gec = Gtk.Button(label=_("İnternetsiz devam et"))
+        gec.connect("clicked", lambda *_x: Gtk.main_quit())
+        self.b = Gtk.Button(label=_("Bağlan"), sensitive=False)
+        self.b.get_style_context().add_class("suggested-action")
+        self.b.connect("clicked", lambda *_x: self.baglan())
+        a.add(gec)
+        a.add(self.b)
+        k.add(a)
+        self.connect("destroy", lambda *_x: Gtk.main_quit())
+        self.bak()
+        GLib.timeout_add_seconds(5, self.bak)
+
+    def bak(self):
+        def oku():
+            try:
+                d = s.ag()
+                if not d["acik"]:
+                    s.wifi(True)
+                elif d["kart"]:
+                    s.tara(d["kart"])
+            except GLib.Error:
+                return
+            GLib.idle_add(self.ciz, d)
+        if not self.ugras:
+            threading.Thread(target=oku, daemon=True).start()
+        return True
+
+    def ciz(self, d):
+        if self.ugras:
+            return
+        if d["kablo"] or d["ad"] and not d["baglaniyor"]:
+            Gtk.main_quit()
+            return
+        self.kart = d["kart"]
+        im = [x["ad"] for x in d["aglar"]]
+        if sorted(im) == self.son:
+            return
+        self.son = sorted(im)
+        sec = self.l.get_selected_row()
+        sec = sec.ag["ad"] if sec else None
+        for r in self.l.get_children():
+            self.l.remove(r)
+        for x in d["aglar"]:
+            if x["kurum"]:
+                continue
+            r = Gtk.ListBoxRow()
+            r.ag = x
+            h = Gtk.Box(spacing=12, margin=10)
+            gec = "excellent" if x["guc"] > 75 else "good" if x["guc"] > 50 else "ok" if x["guc"] > 30 else "weak"
+            h.add(Gtk.Image.new_from_icon_name(f"network-wireless-signal-{gec}-symbolic", Gtk.IconSize.LARGE_TOOLBAR))
+            h.pack_start(Gtk.Label(label=x["ad"], xalign=0), True, True, 0)
+            if x["parolali"]:
+                h.add(Gtk.Image.new_from_icon_name("channel-secure-symbolic", Gtk.IconSize.MENU))
+            r.add(h)
+            self.l.add(r)
+            if x["ad"] == sec:
+                self.l.select_row(r)
+        self.l.show_all()
+        self.d.set_text("" if im else _("Ağlar aranıyor…"))
+
+    def secildi(self, _l, r):
+        self.p.set_visible(bool(r and r.ag["parolali"]))
+        if r and r.ag["parolali"]:
+            self.p.grab_focus()
+        self.tazele()
+
+    def tazele(self):
+        r = self.l.get_selected_row()
+        self.b.set_sensitive(bool(r and not self.ugras and (not r.ag["parolali"] or len(self.p.get_text()) >= 8)))
+
+    def baglan(self):
+        self.tazele()
+        if not self.b.get_sensitive():
+            return
+        x, parola = self.l.get_selected_row().ag, self.p.get_text()
+        self.ugras = True
+        self.tazele()
+        self.d.set_text(_("Bağlanıyor…"))
+
+        def bitti(hata):
+            self.ugras = False
+            self.d.set_text(hata)
+            self.tazele()
+            if not hata:
+                Gtk.main_quit()
+        threading.Thread(target=lambda: GLib.idle_add(bitti, s.baglan(self.kart, x, parola if x["parolali"] else None)), daemon=True).start()
+
+
+Pencere().show_all()
+Gtk.main()

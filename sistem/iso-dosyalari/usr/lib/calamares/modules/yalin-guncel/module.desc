@@ -1,0 +1,6 @@
+---
+type: "job"
+name: "yalin-guncel"
+interface: "python"
+script: "main.py"
+weight: 20

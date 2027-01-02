@@ -1,5 +1,6 @@
 #!/bin/sh
 # USB oturumunda kurulum sihirbazını açar
+/usr/lib/yalin-kurulum/internet  # Wi-Fi varsa ve bağlı değilse sorar
 # Casper'ın yazdığı fstab, sihirbazın disk listesini şaşırtır
 sudo mv /etc/fstab /etc/fstab.canli 2>/dev/null
 xhost +si:localuser:root >/dev/null

@@ -1017,6 +1017,20 @@ def main():
         f.write(f"{os.getpid()}\n")
     p = Hizli()
     GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, p.degis)
+    # Güncelleme bitince "Güncelleme yüklendi" bildirimi: apt günlüğü değişince uyanır, boşta iş yapmaz
+    izle = Gio.File.new_for_path("/var/log/apt/history.log").monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+    bekle = [0]
+
+    def sor():
+        bekle[0] = 0
+        subprocess.Popen(["/usr/bin/guncelleme-yoneticisi", "--yuklendi"], start_new_session=True)
+        return False
+
+    def degisti(*_x):
+        if bekle[0]:
+            GLib.source_remove(bekle[0])
+        bekle[0] = GLib.timeout_add_seconds(5, sor)
+    izle.connect("changed", degisti)
     if "--ac" in sys.argv or len(basildi) % 2:
         p.goster_panel()
     Gtk.main()

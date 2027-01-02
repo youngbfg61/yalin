@@ -1141,5 +1141,13 @@
  "Hangi uygulamayla açılacağını değiştir": "Change which application opens it",
  "önerilen": "recommended",
  "yaklaşık {0} kaldı": "about {0} left",
- "Düz metin": "Plain text"
+ "Düz metin": "Plain text",
+ "Güncelleme yüklendi": "Update installed",
+ "{0} {1} kuruldu.": "{0} {1} is installed.",
+ "Kurulum sırasında {0} paket yenilendi.": "{0} packages were updated during installation.",
+ "{0} paket yenilendi.": "{0} packages were updated.",
+ "Tamamı için bilgisayarı yeniden başlat.": "Restart the computer to finish.",
+ "İnternete bağlan": "Connect to the internet",
+ "Bağlanırsan kurulum sırasında son sürüm ve güvenlik güncellemeleri de yüklenir. Bağlanmadan da kurabilirsin.": "If you connect, the latest version and security updates are installed too. You can also install without a connection.",
+ "İnternetsiz devam et": "Continue offline"
 }

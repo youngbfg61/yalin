@@ -3,7 +3,7 @@ set -e
 K=/usr/share/dagitim/calamares
 B=/etc/calamares/branding/dagitim
 mkdir -p "$B"
-cp "$K/branding.desc" "$K/show.qml" "$K/logo.png" "$B/"
+cp "$K/branding.desc" "$K/show.qml" "$K/stylesheet.qss" "$K/logo.png" "$B/"
 # Kurulum bitince USB oturumunun araçları ve sihirbazın kendisi kaldırılsın.
 # Sadece gerçekten kurulu olanlar yazılır: apt bilmediği tek bir adda bile durur, kurulum başarısız olur
 {

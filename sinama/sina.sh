@@ -3,9 +3,10 @@
 # Ekran görüntülerini günlüğe base64 olarak yazar. Kullanım: sudo sinama/sina.sh DOSYA.iso [bos|cift]
 #   bos : boş diske kurar, sonra uygulamaları, geri dönüş noktasını ve Windows desteğini dener
 #   bios: UEFI olmadan (eski BIOS), boş diske kurar
+#   ag  : internetli kurulum: son güncellemeler kurulurken yükleniyor mu, ilk açılışta bildirim geliyor mu
 #   cift: Windows'a benzeyen bir diskin yanına kurar, eski dosyalar bozulmamış mı bakar
 set -u
-ISO=$1; TUR=${2:-bos}; D=$(mktemp -d); C=${CIKTI:-goruntu}; mkdir -p "$C"
+ISO=$1; TUR=${2:-bos}; D=$(mktemp -d); mkdir -p /tmp/h; C=${CIKTI:-goruntu}; mkdir -p "$C"
 S=$(dirname "$(readlink -f "$0")")
 KOD=/usr/share/OVMF/OVMF_CODE_4M.ms.fd; DEG=/usr/share/OVMF/OVMF_VARS_4M.ms.fd
 HATA=0
@@ -13,7 +14,7 @@ kontrol() { if eval "$2"; then echo "@@GECTI $1"; else echo "@@KALDI $1"; HATA=1
 ac() { # ac usb|disk
     cp "$DEG" "$D/vars"
     U=(); [ "$1" = usb ] && U=(-drive "if=none,id=u,format=raw,readonly=on,file=$ISO" -device "usb-storage,drive=u,bootindex=1")
-    AG=(-nic user); [ "$1" = usb ] && AG=(-nic none)  # kurulum internetsiz de bitmeli
+    AG=(-nic user); [ "$1" = usb ] && [ "$TUR" != ag ] && AG=(-nic none)  # kurulum internetsiz de bitmeli
     F=(-global driver=cfi.pflash01,property=secure,value=on -drive "if=pflash,format=raw,unit=0,readonly=on,file=$KOD" -drive "if=pflash,format=raw,unit=1,file=$D/vars")
     [ "$TUR" != bios ] || F=()
     qemu-system-x86_64 -machine q35,smm=on -accel kvm -cpu host -smp 4 -m 6000 \
@@ -89,6 +90,19 @@ fi
 truncate -s 30G "$D/disk"
 echo "== USB'den aç"
 ac usb; sleep 12; g 01-menu; t ret; sleep 75; g 02-canli
+if [ "$TUR" = ag ]; then
+    # Güncel ISO'da yenilenecek paket olmayabilir: kurulan sistemde iki paketi Ubuntu'nun ilk sürümüne indir, adım onları geri yükseltsin
+    cat > /tmp/h/h <<'H'
+cat > /usr/lib/yalin-kurulum/guncel-once <<'I'
+#!/bin/sh
+chroot "$1" apt-get -o APT::Sandbox::User=root update >/dev/null 2>&1
+for p in tzdata curl libcurl4t64 distro-info-data; do v=$(chroot "$1" apt-cache madison $p | awk -F'|' '{print $2}' | tail -1 | tr -d ' '); [ -z "$v" ] || echo $p=$v; done | xargs chroot "$1" apt-get -y --allow-downgrades install
+I
+chmod 755 /usr/lib/yalin-kurulum/guncel-once
+H
+    (cd /tmp/h && exec python3 -m http.server 8000 >/dev/null 2>&1) &
+    t ctrl-alt-t; sleep 4; y "wget 10.0.2.2:8000/h"; t ret; sleep 3; y "sudo sh h"; t ret; sleep 2; g 02b-hazirlik; y exit; t ret; sleep 1
+fi
 echo "== Kur"
 sihirbaz; t tab tab tab; sleep 1; t up spc; sleep 4; g 07-disk; kur_bitir; kapat 1
 echo "== Kurulan diski denetle"
@@ -100,10 +114,18 @@ if [ -n "$K" ]; then
     kontrol "İnternetsiz kuruldu, önyükleyici: $P" 'ku $P && [ -s "$M/boot/grub/grub.cfg" ]'
     kontrol "Kurulum artıkları temizlendi" '! ku calamares && ! ku casper && [ ! -e "$M/usr/lib/yalin-kurulum" ] && [ ! -e "$M/etc/polkit-1/rules.d/99-yalin-canli.rules" ]'
     kontrol "Ubuntu depoları yazıldı" 'grep -q "Suites: resolute-security" "$M/etc/apt/sources.list.d/ubuntu.sources" && ! grep -rqi "debian.org" "$M/etc/apt"'
+    if [ "$TUR" = ag ]; then
+        grep -A3 "^Start-Date" "$M/var/log/apt/history.log" | tail -30 | cut -c1-500; ls -l "$M/var/lib/dagitim"; cat "$M/var/lib/dagitim/kurulumda-guncellendi"
+        cut -c1-220 "$M/var/log/yalin-kurulum.log" | tail -90
+        kontrol "Kurulurken güncellendi" '[ "$(cat "$M/var/lib/dagitim/kurulumda-guncellendi")" -ge 1 ]'
+        kontrol "Kurulum izi kalmadı" '[ ! -e "$M/usr/sbin/policy-rc.d" ] && ! grep -A3 "^Package: grub-common$" "$M/var/lib/dpkg/status" | grep -q "^Status: hold"'
+    fi
+    kontrol "Giriş ekranı bizimki" '! grep -q "^greeter-session *= *lightdm-" "$M/etc/lightdm/lightdm.conf" 2>/dev/null'
     kontrol "Kullanıcı açıldı" '[ -d "$M/home/genc" ]'
     umount "$M"
 fi
 losetup -d "$L"; [ -n "$K" ] || exit 1
+if [ "$TUR" = ag ]; then ac disk; sleep 60; g 12-giris; giris; for i in 1 2 3 4 5 6; do sleep 14; g "14-bildirim$i"; done; kapat 15; exit $HATA; fi
 if [ "$TUR" = bios ]; then ac disk; sleep 60; g 12-giris; giris; kapat 15; exit $HATA; fi
 echo "== Diskten aç"
 (cd "$(dirname "$ISO")" && exec python3 -m http.server 8000 >/dev/null 2>&1) & SUNUCU=$!

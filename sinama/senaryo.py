@@ -953,12 +953,25 @@ def masa(taban):
     m.calistir("python3 -c 'import sys; sys.yalin_cocuk=True; import runpy; sys.argv=[\"gorunum\"]; runpy.run_path(\"/usr/bin/gorunum\", run_name=\"sinama\")[\"duvar_uygula\"](\"/usr/share/backgrounds/dagitim/dag-evi.jpg\")'; pkill -f '[b]in/gorunum'; sleep 3", "genc")
     m.resim("s5d-dag", True)
 
+    # --- "Güncelleme yüklendi" bildirimi: oturum açılınca ve oturum sürerken
+    son = lambda: oku(m, "cat ~/.cache/dagitim/bildirimler.json; echo; cat ~/.config/dagitim-guncelleme-son", "genc")  # noqa: E731
+    for _i in range(12):
+        if "Güncelleme yüklendi" in son():
+            break
+        time.sleep(10)
+    print(son(), flush=True)
+    kontrol("Güncellemeden sonra 'Güncelleme yüklendi' bildirimi geldi", "Güncelleme yüklendi" in son())
+    m.calistir("t=$(date '+%Y-%m-%d  %H:%M:%S'); printf '\\nStart-Date: %s\\nCommandline: /usr/bin/unattended-upgrade\\nUpgrade: tzdata:amd64 (1, 2), curl:amd64 (3, 4)\\nEnd-Date: %s\\n' \"$t\" \"$t\" >> /var/log/apt/history.log")
+    time.sleep(14)
+    m.resim("s5e-yuklendi", True)
+    kontrol("Oturum açıkken yapılan güncelleme de haber veriliyor", "2 paket yenilendi" in son())
+
     # --- Tarayıcının yeni yüzü: eski profilin üstüne de düzgün gelsin
     m.calistir("mkdir -p ~/.local/share/yalin-tarayici; echo 'user_pref(\"browser.startup.homepage\", \"file:///usr/share/yalin-tarayici/yeni.html\");' > ~/.local/share/yalin-tarayici/prefs.js; (yalin-tarayici --sorma >/tmp/yt.log 2>&1 &); sleep 30; xdotool search --onlyvisible --class yalin-tarayici getwindowname %@", "genc", 60)
-    m.resim("s5e-tarayici", True)
+    m.resim("s5f-tarayici", True)
     kontrol("Pencerede Yalın Tarayıcı yazıyor", "Yeni sekme — Yalın Tarayıcı" in oku(m, "xdotool getactivewindow getwindowname", "genc"))
     m.calistir("yalin-tarayici https://tr.wikipedia.org/; sleep 12; xdotool key super+Left; sleep 3", "genc", 60)
-    m.resim("s5f-vikipedi", True)
+    m.resim("s5g-vikipedi", True)
     m.calistir("pkill -f '[f]irefox-esr'; sleep 4", "genc")
 
     # --- Pil: sahte donanımla (sanal makinede pil yok)

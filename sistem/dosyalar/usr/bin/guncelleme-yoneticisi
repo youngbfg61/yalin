@@ -11,7 +11,7 @@ import time
 sys.path.insert(0, "/usr/share/dagitim")
 sys.dont_write_bytecode = True
 import hizli  # noqa: E402
-if not {"--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
+if not {"--yuklendi", "--oturum", "--arka-plan", "--izle", "--metin", "--mod"} & set(sys.argv):
     hizli.dene()
 from ceviri import _  # noqa: E402
 
@@ -55,9 +55,94 @@ def bildir(baslik, metin, dugme):
     return s.stdout.strip() == "ac"
 
 
-def yenilik_bildir():
-    """Yeni sürüme geçildiyse bir kez haber verir."""
-    b = surum()
+def apt_mesgul():
+    """Kurulum sürüyor mu? (unattended-upgrade-shutdown hep açıktır, sayılmaz)"""
+    for p in os.listdir("/proc"):
+        if p.isdigit():
+            try:
+                with open(f"/proc/{p}/cmdline", "rb") as f:
+                    a = [os.path.basename(x) for x in f.read().split(b"\0")[:2]]
+            except OSError:
+                continue
+            if a and (a[0] in (b"dpkg", b"apt-get", b"apt") or b"unattended-upgrade" in a):
+                return True
+    return False
+
+
+def yuklenenler(son):
+    """apt günlüğünde verilen andan sonra bitmiş, hatasız güncellemeler: (son bitiş, yenilenen paketler)."""
+    try:
+        with open("/var/log/apt/history.log", encoding="utf-8", errors="replace") as f:
+            bloklar = f.read().split("\n\n")
+    except OSError:
+        return son, set()
+    bitis, paket = son, set()
+    for b in bloklar:
+        d = dict(re.findall(r"^([\w-]+): (.*)$", b, re.M))
+        an = d.get("End-Date", "")
+        if an > son:
+            bitis = max(bitis, an)
+            if "Error" not in d:
+                paket |= set(re.findall(r"(?:^|, )([^\s:,]+):\w+ \(", d.get("Upgrade", "")))
+    return bitis, paket
+
+
+def yuklendi():
+    """Kurulumda, elle ya da kendiliğinden yapılan güncelleme bitince bir kez "Güncelleme yüklendi" der."""
+    import fcntl
+    ayar = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    os.makedirs(ayar, exist_ok=True)
+    with open(os.path.join(ayar, "dagitim-guncelleme-son"), "a+", encoding="utf-8") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return  # Öbürü zaten bekliyor
+        for _i in range(600):
+            if not apt_mesgul():
+                break
+            time.sleep(3)
+        time.sleep(1)
+        f.seek(0)
+        son = f.read().strip()
+        ilk = not son
+        bitis, paket = yuklenenler(son)
+        n = len(paket)
+        if ilk:  # İlk oturum: eski günlük değil, yalnız kurulumda yapılan güncelleme anlatılır
+            paket = set()
+            try:
+                with open("/var/lib/dagitim/kurulumda-guncellendi", encoding="utf-8") as k:
+                    n = int(k.read())
+            except (OSError, ValueError):
+                n = 0
+        f.seek(0)
+        f.truncate()
+        f.write(bitis or "0")
+        f.flush()
+        b = surum()
+        yeni = surum_degisti(b)
+        if not n and not yeni:
+            return
+        satir = []
+        if yeni or ilk:
+            satir.append(_("{0} {1} kuruldu.").format(b["AD"], tam_surum(b)))
+        if n:
+            satir.append((_("Kurulum sırasında {0} paket yenilendi.") if ilk else _("{0} paket yenilendi.")).format(n))
+        yeniden = any(p.startswith(("linux-image", "nvidia-")) or p in ("systemd", "libc6", "dbus") for p in paket)
+        if yeniden:
+            satir.append(_("Tamamı için bilgisayarı yeniden başlat."))
+        fcntl.flock(f, fcntl.LOCK_UN)  # Bildirim ekranda dururken yenisi gelebilsin
+    if yeni:
+        if bildir(_("Güncelleme yüklendi"), " ".join(satir), _("Yenilikler")):
+            subprocess.Popen([sys.executable, os.path.abspath(__file__), "--yenilikler"])
+    elif yeniden:
+        if bildir(_("Güncelleme yüklendi"), " ".join(satir), _("Yeniden başlat")):
+            subprocess.Popen(["xfce4-session-logout", "--reboot"])
+    elif bildir(_("Güncelleme yüklendi"), " ".join(satir), _("Göster")):
+        os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
+
+
+def surum_degisti(b):
+    """Kullanıcının son gördüğü Yalın sürümü değişti mi? İlk oturumda hayır."""
     ayar = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
     isaret = os.path.join(ayar, "dagitim-surum")
     try:
@@ -66,12 +151,11 @@ def yenilik_bildir():
     except OSError:
         onceki = None
     if onceki == b["SURUM"]:
-        return
+        return False
     os.makedirs(ayar, exist_ok=True)
     with open(isaret, "w", encoding="utf-8") as f:
         f.write(b["SURUM"])
-    if onceki and bildir(_("{0} {1} kuruldu").format(b['AD'], tam_surum(b)), _("Yeni sürümde neler değişti?"), _("Yenilikler")):
-        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--yenilikler"])
+    return bool(onceki)
 
 
 def yenilikler():
@@ -90,7 +174,7 @@ def yenilikler():
 def arka_plan():
     """Oturum açılınca sessizce bakar, güncelleme varsa bildirim gösterir."""
     time.sleep(int(os.environ.get("BEKLE", "90")))
-    yenilik_bildir()
+    yuklendi()
     try:
         liste = bekleyenler()
     except (RuntimeError, OSError):
@@ -343,6 +427,8 @@ def arayuz():
 if __name__ == "__main__":
     if "--arka-plan" in sys.argv[1:]:
         arka_plan()
+    elif "--yuklendi" in sys.argv[1:]:
+        yuklendi()
     elif "--yenilikler" in sys.argv[1:]:
         yenilikler()
     else:

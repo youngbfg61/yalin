@@ -1,3 +1,2 @@
-Yalın Tarayıcı'nın yeni yüzü: pencere düğmeleri adres çubuğunun yanında, renkler seçtiğin temaya uyar, gizli pencere mor olur.
-Yeni sekme sayfası: masaüstündeki resmi kullanır, sık girdiğin siteleri simgeleriyle dizer. Düzenle'ye basıp kısayol ekle ya da sil, arama motorunu kutunun solundan seç.
-Sık girdiğin siteler yalnız bu bilgisayarda durur, internete gönderilmez. İstemezsen Düzenle'den gizle.
+Güncelleme bitince "Güncelleme yüklendi" bildirimi gelir: neyin yenilendiğini ve yeniden başlatmak gerekip gerekmediğini söyler.
+Kurulum internete bağlıysa son sürümü ve güvenlik güncellemelerini kendisi yükler. Wi-Fi'ye bağlı değilsen kurmadan önce sorar, internetsiz de kurulur. (Yeni ISO ile)

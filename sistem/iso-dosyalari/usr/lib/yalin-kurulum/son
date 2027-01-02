@@ -6,6 +6,8 @@ install -m 644 /usr/share/dagitim/ubuntu.sources "$CHROOT/etc/apt/sources.list.d
 rm -f "$CHROOT/etc/apt/sources.list"
 
 rm -rf "$CHROOT/usr/lib/yalin-kurulum" "$CHROOT/usr/lib/calamares" "$CHROOT/etc/calamares" "$CHROOT/usr/bin/yalin-kur" "$CHROOT/usr/share/applications/yalin-kur.desktop" "$CHROOT/etc/casper.conf" "$CHROOT/etc/polkit-1/rules.d/99-yalin-canli.rules"
+# Sihirbazın lightdm.conf'a yazdığı Ubuntu giriş ekranı bizimkini gölgelemesin
+if [ -e "$CHROOT/etc/lightdm/lightdm.conf" ]; then sed -i 's/^greeter-session *= *lightdm-\(gtk-\)\{0,1\}greeter *$/greeter-session=yalin-giris/' "$CHROOT/etc/lightdm/lightdm.conf"; fi
 # Windows donanım saatini yerel saat sayar. Aynı bilgisayarda iki sistemin saati birbirini bozmasın
 if grep -qi windows "$CHROOT/boot/grub/grub.cfg" 2>/dev/null; then
     if [ -s "$CHROOT/etc/adjtime" ]; then sed -i 's/^UTC$/LOCAL/' "$CHROOT/etc/adjtime"; else printf '0.0 0 0.0\n0\nLOCAL\n' > "$CHROOT/etc/adjtime"; fi

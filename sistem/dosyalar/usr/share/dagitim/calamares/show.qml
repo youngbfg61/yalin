@@ -13,7 +13,7 @@ Presentation {
         property string resim
         property string baslik
         property string metin
-        Image { anchors.fill: parent; source: "file:///usr/share/backgrounds/dagitim/" + resim + ".png"; fillMode: Image.PreserveAspectCrop }
+        Image { anchors.fill: parent; source: "file:///usr/share/backgrounds/dagitim/" + resim; fillMode: Image.PreserveAspectCrop }
         Rectangle {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 104; color: "#e60d2420"
@@ -22,8 +22,8 @@ Presentation {
         }
     }
 
-    Sayfa { resim: "orman"; baslik: sunum.tr ? "__AD__ kuruluyor" : "Installing __AD__"; metin: sunum.tr ? "Birkaç dakika sürebilir. Bu sırada kısaca tanışalım." : "This can take a few minutes. Meanwhile, a quick tour." }
-    Sayfa { resim: "kiremit"; baslik: sunum.tr ? "Kendine benzet" : "Make it yours"; metin: sunum.tr ? "Görünüm uygulamasında beş renk, koyu mod, menü stilleri ve ince ayarlar var." : "The Appearance app has five colours, dark mode, menu styles and fine-tuning." }
-    Sayfa { resim: "deniz"; baslik: sunum.tr ? "İhtiyacın olan burada" : "What you need is here"; metin: sunum.tr ? "Firefox ve LibreOffice kurulu gelir. Gerisi için yazılım merkezine bak." : "Firefox and LibreOffice come installed. Find the rest in the software centre." }
-    Sayfa { resim: "erik-koyu"; baslik: sunum.tr ? "Güvenlik kendiliğinden" : "Security takes care of itself"; metin: sunum.tr ? "Güvenlik güncellemeleri her gün kurulur. Yeni sürümleri Güncelleme Yöneticisi haber verir." : "Security updates install daily. Update Manager tells you about new versions." }
+    Sayfa { resim: "dag-evi.jpg"; baslik: sunum.tr ? "__AD__ kuruluyor" : "Installing __AD__"; metin: sunum.tr ? "İnternete bağlıysan son güncellemeler de yükleniyor. Bu sırada kısaca tanışalım." : "If you are online, the latest updates are installed too. Meanwhile, a quick tour." }
+    Sayfa { resim: "koy.jpg"; baslik: sunum.tr ? "Kendine benzet" : "Make it yours"; metin: sunum.tr ? "Görünüm uygulamasında altı renk, koyu mod ve 26 duvar kağıdı var." : "The Appearance app has six colours, dark mode and 26 wallpapers." }
+    Sayfa { resim: "akcaagac.jpg"; baslik: sunum.tr ? "İhtiyacın olan burada" : "What you need is here"; metin: sunum.tr ? "Yalın Tarayıcı ve LibreOffice kurulu gelir. Gerisi için Yazılım Merkezi'ne bak." : "Yalın Browser and LibreOffice come installed. Find the rest in the Software Centre." }
+    Sayfa { resim: "col.jpg"; baslik: sunum.tr ? "Güvenlik kendiliğinden" : "Security takes care of itself"; metin: sunum.tr ? "Güvenlik güncellemeleri her gün kurulur. Yeni sürümleri Güncelleme Yöneticisi haber verir." : "Security updates install daily. Update Manager tells you about new versions." }
 }

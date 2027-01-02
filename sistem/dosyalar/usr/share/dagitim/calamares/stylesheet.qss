@@ -1,0 +1,2 @@
+QProgressBar { border: none; border-radius: 6px; background: #d5e0dd; min-height: 20px; text-align: center; color: #12312c; }
+QProgressBar::chunk { border-radius: 6px; background: #63b3a4; }
