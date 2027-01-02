@@ -553,7 +553,9 @@ def guncelle(taban):
     nokta = oku(m, "ls /timeshift/snapshots 2>/dev/null | tail -1")
     if kontrol("Geri dönüş noktası var", nokta.startswith("20")):
         m.calistir(f"systemd-run --unit=geri timeshift --restore --scripted --yes --snapshot '{nokta}' --target-device /dev/vda2 --grub-device /dev/vda")
-        time.sleep(200)
+        for i in range(10):
+            time.sleep(20)
+            m.resim(f"r0-{i}")
         m.resim("r1-donuyor")
         for i in range(12):  # Bitince kendi yeniden başlatır, giriş ekranı gelir
             time.sleep(30)
@@ -569,6 +571,7 @@ def guncelle(taban):
         m = Makine(taban, 2048)
         giris(m, 60)
         m.resim("r2-dondu")
+        m.calistir("journalctl --list-boots --no-pager | tail -4; journalctl -b -1 --no-pager -n 90 | cut -c1-190; tail -25 $(ls -t /var/log/timeshift/* | head -1)")
         kontrol("Önceki sürüme dönüldü", oku(m, ". /usr/share/dagitim/surum; echo $SURUM") == onceki and oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == onceki)
         kontrol("Geri dönüşte kişisel dosya duruyor", oku(m, "cat /home/genc/dosyam.txt") == "benim")
         kontrol("Geri dönüşten sonra hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
