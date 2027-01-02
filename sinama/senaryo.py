@@ -999,8 +999,8 @@ def masa(taban):
 echo Battery > type; echo Discharging > status; echo 64 > capacity; echo 34000000 > energy_now; echo 53000000 > energy_full; echo 54000000 > energy_full_design; echo 17000000 > power_now; echo 11900000 > voltage_now; echo 100 > charge_control_end_threshold
 cd ..; echo Mains > ADP1/type; echo 0 > ADP1/online; echo 1000 > ../backlight/i/max_brightness; echo 900 > ../backlight/i/brightness
 cd ../../bus/pci/devices; for k in 0000:00:02.0:0x8086:1 0000:01:00.0:0x10de:0; do y=${k%:*:*}; echo 0x030000 > $y/class; x=${k#$y:}; echo ${x%:*} > $y/vendor; echo ${x#*:} > $y/boot_vga; echo active > $y/power/runtime_status; echo on > $y/power/control; done; chown -R genc /tmp/ps""")
-    m.calistir("systemctl status yalin-guc --no-pager | head -5; DAGITIM_SYS=/tmp/ps sh /usr/lib/dagitim/guc-sistem; cat /etc/modprobe.d/yalin-nvidia.conf /usr/lib/modprobe.d/yalin-nvidia.conf 2>/dev/null; udevadm verify /usr/lib/udev/rules.d/61-yalin-guc.rules")
-    kontrol("Uyuyabilen ekran kartına izin veriliyor", oku(m, "cat /tmp/ps/bus/pci/devices/0000:01:00.0/power/control") == "auto")
+    m.calistir("systemctl status yalin-guc --no-pager | head -5; DAGITIM_SYS=/tmp/ps sh /usr/lib/dagitim/guc-sistem; udevadm verify /usr/lib/udev/rules.d/61-yalin-guc.rules")
+    kontrol("NVIDIA kartının gücüne dokunulmuyor", oku(m, "cat /tmp/ps/bus/pci/devices/0000:01:00.0/power/control") == "on")
     m.calistir("pkill -u genc -f '[g]uc-ekran --izle'")
     m.calistir("powerprofilesctl set balanced; (DAGITIM_SYS=/tmp/ps guc-ekran --izle >/tmp/iz.log 2>&1 &); sleep 8; cat /tmp/iz.log; cat $XDG_RUNTIME_DIR/yalin-pil-onceki.json; powerprofilesctl", "genc")
     kontrol("Pilde güç tasarrufuna geçiyor", oku(m, "powerprofilesctl get", "genc") == "power-saver")
@@ -1242,6 +1242,52 @@ def onarim(taban):
     kontrol("Kendini onardı", oku(m, "ls /etc/onarim-deneme /usr/bin/Xorg.yok 2>/dev/null") == "" and oku(m, "test -x /usr/bin/Xorg && echo var") == "var")
     kontrol("Onarımda kişisel dosya duruyor", oku(m, "cat /home/genc/yeni.txt") == "benim")
     m.calistir("ls -la /timeshift /run/yalin-onarildi /var/lib/dagitim-onarim; journalctl -b -u dagitim-onarim --no-pager | tail; tail -5 /var/log/timeshift/*restore* | tail -30")
+    m.kapat()
+
+
+def kurtar(taban):
+    """Açılmayan sistemi kurulum USB'sinden tek komutla onar (site/onar)."""
+    m = Makine(taban, 3072)
+    giris(m, 60)
+    m.calistir("sed -i 's#^URIs:.*#URIs: http://10.0.2.2:8000/#' /etc/apt/sources.list.d/dagitim.sources; "
+               "python3 -c \"import urllib.request as u;open('/usr/share/keyrings/dagitim.gpg','wb').write(u.urlopen('http://10.0.2.2:8000/anahtar.gpg').read())\"")
+    m.calistir("echo benim > /home/genc/dosyam.txt; mkdir -p /var/lib/dagitim-onarim /var/lib/lightdm/.cache/yalin; echo 2099 > /var/lib/dagitim-onarim/bekliyor; "
+               "echo takildi > /var/lib/lightdm/.cache/yalin/giris-basladi; chown -R lightdm: /var/lib/lightdm/.cache; "
+               "rm -f /boot/initrd.img-*; echo > /boot/grub/grub.cfg; sync; ls /boot")
+    m.kes()
+    m = Makine(taban, 3072)
+    time.sleep(60)
+    m.resim("u0-acilmiyor", True)
+    m.kes()
+    m = Makine(taban, 4096, os.environ["ISO"])
+    time.sleep(14)
+    m.bas("ret")
+    time.sleep(100)
+    m.bas("ctrl+alt+t")
+    time.sleep(8)
+    for c in "curl -L 10.0.2.2:8000/onar | sudo sh":  # Kullanıcının yazacağı gibi, TR Q klavyeyle
+        m.bas({"L": "shift+l", ":": "shift+slash", "/": "shift+7", "|": "alt_r+equal"}.get(c) or {" ": "spc", "-": "equal", ".": "slash"}.get(c, c))
+    m.resim("u1-komut", True)
+    m.bas("ret")
+    for i in range(16):
+        time.sleep(30)
+        if i % 3 == 1:
+            m.resim(f"u2-onariyor{i:02}", True)
+    m.resim("u3-bitti", True)
+    m.kes()
+    m = Makine(taban, 3072)
+    giris(m, 60)
+    m.resim("u4-acildi", True)
+    m.calistir("cat /proc/cmdline; cat /var/log/yalin-onarim.txt | cut -c1-180 | head -120")
+    kontrol("Yeniden açılıyor, masaüstü geldi", not m.calistir("pgrep xfce4-panel", "genc")[0])
+    kontrol("Yeni sürüm kuruldu", oku(m, "dpkg-query -W -f '${Version}' yalin-temel") == os.environ["SURUM"])
+    kontrol("NVIDIA sürücüleri yüklenmeyecek", "module_blacklist=nouveau,nvidia," in oku(m, "cat /proc/cmdline"))
+    kontrol("Yedek giriş ekranı seçildi", "yalin-giris" not in oku(m, "ls /var/lib/lightdm/.cache/yalin/giris-son 2>/dev/null") and "SURUM" in oku(m, "cat /var/lib/lightdm/.cache/yalin/giris-basladi"))
+    kontrol("Kendiliğinden geri dönüş kapalı", oku(m, "ls /var/lib/dagitim-onarim") == "")
+    kontrol("Kişisel dosya duruyor", oku(m, "cat /home/genc/dosyam.txt") == "benim")
+    kontrol("Artık kalmadı", oku(m, "ls /usr/sbin/policy-rc.d 2>/dev/null") == "" and oku(m, "dpkg --audit") == "")
+    kontrol("Hatalı servis yok", oku(m, "systemctl --failed --no-legend --plain") == "")
+    kontrol("Secure Boot açık", "enabled" in oku(m, "mokutil --sb-state"))
     m.kapat()
 
 

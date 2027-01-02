@@ -1,0 +1,131 @@
+#!/bin/sh
+# Yalın kurtarma: açılmayan Yalın'ı kurulum USB'sinden onarır. Kişisel dosyalara dokunmaz, disk biçimlendirmez.
+# Kullanım: curl -L youngbfg61.github.io/yalin/onar | sudo sh
+# Kurulu sistemin kendi uçbiriminde de çalışır.
+export LC_ALL=C.UTF-8 PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+yaz() { printf '\n\033[1m%s\033[0m\n' "$1"; }
+dur() { printf '\n\033[1;31m%s\033[0m\nBu ekranın fotoğrafını gönder.\n' "$1"; exit 1; }
+
+bagla() {  # Yalın kurulu diski bulur, K klasörüne bağlar
+    K=/mnt/yalin; mkdir -p $K
+    lsblk -rpno NAME,FSTYPE | awk '$2 == "crypto_LUKS" {print $1}' | while read -r d; do
+        [ -e /dev/mapper/yalin-disk ] || cryptsetup open "$d" yalin-disk < /dev/tty
+    done
+    for d in $(lsblk -rpno NAME,FSTYPE | awk '$2 ~ /^(ext4|btrfs|xfs)$/ {print $1}' | sort -u); do
+        # USB'nin kendi kalıcı bölümü değil, kurulu sistem olsun
+        for s in defaults subvol=@; do
+            mount -o "$s" "$d" $K 2>/dev/null || continue
+            if [ -s $K/usr/share/dagitim/surum ] && [ -s $K/etc/fstab ] && [ -d $K/var/lib/dpkg ]; then DISK=$d; return 0; fi
+            umount $K
+        done
+    done
+    return 1
+}
+
+ic() { if [ -n "$K" ]; then chroot "$K" env DEBIAN_FRONTEND=noninteractive "$@" < /dev/null; else env DEBIAN_FRONTEND=noninteractive "$@" < /dev/null; fi; }
+
+topla() {  # Neden açılmadı: kayıtlardan
+    J="journalctl --no-pager -q"; [ -z "$K" ] || J="$J -D $K/var/log/journal"
+    echo "== $(date '+%F %T')  sürüm: $(cat "$K/usr/share/dagitim/surum")  disk: ${DISK:-bu sistem}"
+    echo "== Açılışlar"; $J --list-boots | tail -6
+    echo "== Çekirdekler"; ls "$K"/boot/vmlinuz-* "$K"/boot/initrd.img-* 2>&1
+    echo "== NVIDIA paketleri"; ic dpkg-query -W -f '${db:Status-Abbrev} ${Package} ${Version}\n' '*nvidia*' 2>/dev/null | grep ^i
+    echo "== Yarım kalan paketler"; ic dpkg --audit
+    echo "== Ekran kartları"; for c in /sys/class/drm/card*-*; do [ -e "$c/status" ] && echo "$(basename "$c") $(cat "$c/status") $(basename "$(readlink -f "$c/device/device/driver")")"; done
+    echo "== Giriş ekranı izi"; cat "$K/var/lib/lightdm/.cache/yalin/giris-basladi" 2>&1
+    for b in -2 -1 0; do
+        [ -z "$K" ] && [ $b = 0 ] && continue
+        echo "== Açılış $b hataları"; $J -b $b -p 3 | cut -c1-200 | tail -40
+        echo "== Açılış $b ekran kartı"; $J -b $b -k | grep -iE 'nouveau|nvidia|NVRM|i915|hung|blocked for|BUG|Oops' | cut -c1-200 | tail -40
+        echo "== Açılış $b son satırlar"; $J -b $b | cut -c1-200 | tail -25
+    done
+    echo "== LightDM"; tail -n 40 "$K/var/log/lightdm/lightdm.log" 2>/dev/null
+    echo "== Giriş ekranı çıktısı"; tail -n 20 "$K/var/log/lightdm/seat0-greeter.log" 2>/dev/null
+    echo "== Xorg"; grep -E '\(EE\)|NVIDIA|modeset|nouveau' "$K/var/log/Xorg.0.log" 2>/dev/null | tail -30
+}
+
+# Dahili ekranı hangi sürücü çalıştırıyor? Intel ya da AMD ise NVIDIA'sız da görüntü gelir
+dahili() {
+    for c in /sys/class/drm/card*-eDP-* /sys/class/drm/card*-LVDS-*; do
+        [ "$(cat "$c/status" 2>/dev/null)" = connected ] && basename "$(readlink -f "$c/device/device/driver")"
+    done
+}
+
+main() {
+    [ "$(id -u)" = 0 ] || dur "Komutu sudo ile çalıştır."
+    K="" DISK=""
+    if [ -d /cdrom/casper ] || [ -n "${YALIN_USB:-}" ]; then
+        yaz "1/5 Yalın'ın kurulu olduğu disk aranıyor…"
+        bagla || dur "Kurulu Yalın bulunamadı."
+        echo "Bulundu: $DISK"
+        for d in dev proc sys; do mount --rbind /$d $K/$d; mount --make-rslave $K/$d; done
+        mount -t tmpfs tmpfs $K/run
+        # Adres çözücü: kurulu sistem dosyayı /run içinde arar
+        H=$(readlink -m "$K/$(readlink "$K/etc/resolv.conf" | sed 's#^\.\./#/#')"); case "$H" in $K/run/*) ;; *) H=$K/run/systemd/resolve/stub-resolv.conf ;; esac
+        mkdir -p "$(dirname "$H")"; cat /run/systemd/resolve/resolv.conf > "$H" 2>/dev/null || cat /etc/resolv.conf > "$H"
+        E=$(awk '$2 == "/boot/efi" && $1 !~ /^#/ {print $1}' $K/etc/fstab)
+        [ -z "$E" ] || mount "$(findfs "$E" 2>/dev/null || echo "$E")" $K/boot/efi || echo "Açılış bölümü bağlanamadı"
+        # Kurulum sırasında USB oturumunun servisleri başlamasın
+        printf '#!/bin/sh\nexit 101\n' > $K/usr/sbin/policy-rc.d; chmod 755 $K/usr/sbin/policy-rc.d
+    else
+        yaz "1/5 Bu sistem onarılacak"
+        [ -s /usr/share/dagitim/surum ] || dur "Bu sistem Yalın değil."
+    fi
+
+    yaz "2/5 Kayıtlar okunuyor…"
+    R=$K/var/log/yalin-onarim.txt
+    topla > "$R" 2>&1
+    GIRIS=; [ ! -s "$K/var/lib/lightdm/.cache/yalin/giris-basladi" ] || GIRIS=1
+
+    yaz "3/5 Yalın güncelleniyor (internet gerekir)…"
+    curl -sfI --max-time 20 https://youngbfg61.github.io/yalin/ >/dev/null || [ -n "${YALIN_USB:-}" ] || dur "İnternet yok. Önce sağ alttan Wi-Fi'ye bağlan, sonra komutu yeniden çalıştır."
+    AP="-o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+    ic dpkg --configure -a --force-confdef --force-confold >> "$R" 2>&1
+    ic apt-get update >> "$R" 2>&1
+    # shellcheck disable=SC2086
+    ic apt-get $AP -y -f install >> "$R" 2>&1
+    # shellcheck disable=SC2086
+    ic apt-get $AP -y install yalin-temel >> "$R" 2>&1 || { tail -5 "$R"; dur "Güncelleme kurulamadı."; }
+    YENI=$(ic dpkg-query -W -f '${Version}' yalin-temel); echo "Yalın $YENI"
+
+    yaz "4/5 Ekran kartı ve açılış onarılıyor…"
+    D=${YALIN_DAHILI:-$(dahili | head -1)}
+    C=$K/etc/default/grub.d/zz-yalin-ekran.cfg
+    case "$D" in
+        i915|xe|amdgpu)
+            # Dahili ekran Intel/AMD'de: NVIDIA sürücüleri hiç yüklenmesin. "NVIDIA sürücüsünü kur" düğmesi bunu kaldırır
+            printf '# Yalın kurtarma: NVIDIA kartı kapalı. Ayarlar > Güç ve ekran kartı > NVIDIA sürücüsünü kur, bu dosyayı siler\nGRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT module_blacklist=nouveau,nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm"\n' > "$C"
+            echo "Ekran $D ile çalışacak, NVIDIA kartı şimdilik kapalı" ;;
+        *) echo "Dahili ekranın kartı: ${D:-bilinmiyor}. NVIDIA'ya dokunulmadı" ;;
+    esac
+    # Yeni giriş ekranı açılışını bitirememişse Ubuntu'nunki kullanılsın
+    if [ -n "$GIRIS" ]; then
+        echo "Giriş ekranı takılmış, yedeği kullanılacak"
+        cp "$K/usr/share/dagitim/surum" "$K/var/lib/lightdm/.cache/yalin/giris-basladi"
+    fi
+    # Bu onarımdan sonraki ilk açılışlarda eski noktaya dönülmesin
+    rm -f "$K/var/lib/dagitim-onarim/bekliyor" "$K/var/lib/dagitim-onarim/sayac"
+    for c in "$K"/boot/vmlinuz-*; do
+        c=${c##*/vmlinuz-}; n=-u; [ -s "$K/boot/initrd.img-$c" ] || n=-c
+        ic update-initramfs $n -k "$c" >> "$R" 2>&1 || echo "Açılış dosyası yenilenemedi: $c"
+    done
+    if [ -d /sys/firmware/efi ] && [ -d "$K/boot/efi/EFI" ]; then
+        ic grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot --force-extra-removable >> "$R" 2>&1 || echo "Açılış programı yenilenemedi"
+    fi
+    ic update-grub >> "$R" 2>&1 || echo "Açılış menüsü yenilenemedi"
+    grep -q "vmlinuz" "$K/boot/grub/grub.cfg" || dur "Açılış menüsü boş kaldı."
+
+    yaz "5/5 Bitti"
+    echo "---- kayıttan özet (fotoğrafını çek) ----"
+    awk '/^== /{b=$0} /^== (Açılışlar|Yarım|Giriş ekranı izi|NVIDIA)/{print; next} b ~ /^== (Açılışlar|Yarım|Giriş ekranı izi|NVIDIA)/' "$R" | cut -c1-110 | head -22
+    grep -iE 'nouveau.*(fail|error|timeout)|NVRM|Xid|hung|blocked for|\(EE\)|Traceback|Failed to start' "$R" | sed -E 's/^.* (kernel|systemd)(\[[0-9]+\])?: //' | sort | uniq -c | sort -rn | cut -c1-110 | head -12
+    echo "-----------------------------------------"
+    if [ -n "$K" ]; then
+        rm -f $K/usr/sbin/policy-rc.d; sync
+        umount $K/boot/efi 2>/dev/null; umount $K/run; for d in sys proc dev; do umount -R -l $K/$d; done; umount $K || umount -l $K
+        sync
+    fi
+    yaz "Fotoğrafı çektiysen bilgisayarı yeniden başlat ve USB'yi çıkar."
+}
+main

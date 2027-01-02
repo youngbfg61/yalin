@@ -1,4 +1,2 @@
-Başlat menüsünün stilleri çalışıyor: Ayarlar > Görünüm > Menü'den Izgara, Klasik, Geniş ya da Sade seç. Boyutu, simgeleri ve saydamlığı da oradan ayarla.
-Simgeler ve klasörler temayla birlikte renk değiştirir. Eskisi gibi rengârenk kalsın istersen Görünüm > Tema'dan "Simgeler tema renginde"yi kapat.
-Ayarlar'da tekerlek ve dokunmatik yüzeyle kaydırma düzeldi, koyu temada seçili düğmelerin yazısı okunuyor, ikinci Wi-Fi simgesi kalktı.
-Güncelleme bitince "Güncelleme yüklendi" bildirimi gelir.
+Pil tasarrufu artık NVIDIA kartını uyumaya zorlamıyor. Bu ayar, iki ekran kartlı bazı dizüstülerde yeniden başlatırken takılmaya yol açabiliyordu.
+Yalın açılmazsa kurulum USB'siyle onarılabilir: USB'den aç, internete bağlan, uçbirime curl -L youngbfg61.github.io/yalin/onar | sudo sh yaz. Dosyaların yerinde kalır.

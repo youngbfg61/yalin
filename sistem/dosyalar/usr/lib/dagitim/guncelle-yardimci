@@ -89,6 +89,7 @@ case "${1:-}" in
         fi
         # shellcheck disable=SC2086
         apt-get $A install "$MODUL" "$PAKET" nvidia-prime
+        rm -f /etc/default/grub.d/zz-yalin-ekran.cfg  # Kurtarma kartı kapattıysa yeniden aç
         update-grub ;;
     pil)
         # pil uzun 0|1, pil sinir 50-100: pil tasarrufunun sistem ayarı

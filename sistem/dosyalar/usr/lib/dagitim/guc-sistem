@@ -19,10 +19,7 @@ for p in "$S"/class/power_supply/*; do
 done
 [ $pil = 1 ] || exit 0  # Masaüstü bilgisayar: yapacak iş yok
 
-# NVIDIA kartı kullanılmıyorken tamamen kapansın. Kartın ses, USB ve Type-C parçaları da uyumazsa kart kapanmaz
-for d in "$S"/bus/pci/devices/*; do
-    [ "$(oku "$d/vendor")" = 0x10de ] && yaz auto "$d/power/control"
-done
+# NVIDIA kartına dokunma: uykusunu kendi sürücüsü yönetir. Buradan zorlamak bazı dizüstülerde açılış ve kapanışı kilitleyebilir (3.4.2)
 # Disk ve denetleyicileri
 for d in "$S"/bus/pci/devices/*; do
     case "$(oku "$d/class")" in 0x0106*|0x0108*|0x0c05*) yaz auto "$d/power/control" ;; esac
