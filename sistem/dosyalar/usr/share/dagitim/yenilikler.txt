@@ -1,8 +1,3 @@
-Pil: fişi çekince sistem kendiliğinden tasarrufa geçer, boştaki parçaları uyutur, NVIDIA kartın uyumasına izin verir. Ayarlar > Pil ve uyku'da kaç watt harcadığını ve neye gittiğini gör.
-Pil asistanı: kullanımını bu bilgisayarda öğrenir, kaç dakika kazandıracağını söyleyerek öneri verir. İnternete bir şey göndermez.
-Yenileme hızı: Ayarlar > Ekran'dan Hz seç. Pildeyken 60 Hz'e inmesini de oradan açıp kapatırsın.
-Tek Ayarlar: Wi-Fi, ekran, ses, görünüm, pil, fare, klavye, güncelleme ve ötekiler tek pencerede, hepsi Yalın'ın kendi sayfaları. Üstteki kutuya ne aradığını yaz. Kısayolu Win+I.
-Pencere yerleşimleri: pencereyi yukarı sürükle ya da Win+Z'ye bas, bölmeyi seç. Kalan bölme için öbür pencereleri önerir.
-Görev çubuğunda önizleme: düğmenin üstünde durunca pencerenin küçük resmi açılır, oradan geçebilir ya da kapatabilirsin.
-Yeni giriş ve kilit ekranı: saat, resmin ve klavye düzeni. Resmini Ayarlar > Kullanıcılar'dan seç.
-Dört yeni duvar kağıdı: dağ evi, koy, akçaağaç ve yıldızlı çöl. Ayarlar > Görünüm > Duvar kağıdı.
+Yalın Tarayıcı'nın yeni yüzü: pencere düğmeleri adres çubuğunun yanında, renkler seçtiğin temaya uyar, gizli pencere mor olur.
+Yeni sekme sayfası: masaüstündeki resmi kullanır, sık girdiğin siteleri simgeleriyle dizer. Düzenle'ye basıp kısayol ekle ya da sil, arama motorunu kutunun solundan seç.
+Sık girdiğin siteler yalnız bu bilgisayarda durur, internete gönderilmez. İstemezsen Düzenle'den gizle.
