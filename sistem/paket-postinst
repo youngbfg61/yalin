@@ -49,7 +49,7 @@ if [ -z "${2:-}" ] || dpkg --compare-versions "$2" lt 2.0; then systemctl enable
 if command -v systemctl >/dev/null; then systemctl --global enable yalin-sohbet.socket >/dev/null 2>&1 || true; fi
 # Uygulama menüsü ve dosya türleri
 if command -v update-desktop-database >/dev/null; then update-desktop-database -q || true; fi
-if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -q -f /usr/share/icons/hicolor || true; for t in Yalin Yalin-koyu; do gtk-update-icon-cache -q -f /usr/share/icons/$t || true; done; fi
+if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -q -f /usr/share/icons/hicolor || true; for t in /usr/share/icons/Yalin*; do gtk-update-icon-cache -q -f "$t" || true; done; fi
 # Ortak modüller derlenmiş dursun: uygulamalar daha çabuk açılır
 python3 -m compileall -q /usr/share/dagitim >/dev/null 2>&1 || true
 # Yükleme ekranı: ilk kurulumda seç, sonra kullanıcının tercihine dokunma

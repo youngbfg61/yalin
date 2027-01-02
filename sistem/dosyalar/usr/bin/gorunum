@@ -21,9 +21,10 @@ from ceviri import _  # noqa: E402
 AYAR = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 KISISEL = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "backgrounds")
 SECILI_DUVAR = os.path.join(AYAR, "dagitim-duvar")
+RENKLI = os.path.join(AYAR, "dagitim-simge-renkli")  # Varsa simgeler temayla değişmez
 YAZI = "Inter 10"
 ILK_DUVAR = "kapadokya"  # Kullanıcı seçene kadar gelen duvar kağıdı
-GORUNUM_SURUMU = "3.3"
+GORUNUM_SURUMU = "3.4.1"
 TARIH = "\u2002%d.%m.%Y\u2002"  # Boşluklar saati panelin kenarından ayırır
 UCBIRIM = (("color-background", "string", "#182225"), ("color-foreground", "string", "#e4eae8"), ("color-cursor", "string", "#7bd0ca"),
            ("color-palette", "string", "#263238;#e0665b;#5fb58a;#d9b25f;#5b9bd1;#b382c9;#4fb3ad;#d5dcda;#54666d;#f08a80;#82d1a9;#efcf85;#86bbe8;#cfa3e0;#7bd0ca;#ffffff"))
@@ -92,10 +93,21 @@ def simdiki_tema():
     return (m[1], bool(m[2])) if m and m[1] in AILELER else (None, False)
 
 
+def simge_uygula(kod, koyu):
+    """Uygulama ve klasör simgeleri temanın renginde. Kullanıcı başka bir simge teması kurduysa dokunulmaz."""
+    simdi = kanal_oku("xsettings").get("/Net/IconThemeName", "Yalin")
+    if not simdi.startswith(("Yalin", "elementary-xfce", "Adwaita")):
+        return
+    ad = ("Yalin" if os.path.exists(RENKLI) else f"Yalin-{kod}") + ("-koyu" if koyu else "")
+    if os.path.isdir(f"/usr/share/icons/{ad}"):
+        yaz("xsettings", "/Net/IconThemeName", "string", ad)  # GNOME ayarına xfsettingsd kendisi aktarır, ikisini birden yazmak birbirini bozar
+
+
 def tema_uygula(kod, koyu):
     ad = f"Yalin-{kod}" + ("-koyu" if koyu else "")
     yaz("xsettings", "/Net/ThemeName", "string", ad)
     yaz("xfwm4", "/general/theme", "string", ad)
+    simge_uygula(kod, koyu)
     ui = "org.gnome.desktop.interface"
     komut("gsettings", "set", ui, "gtk-theme", ad)
     komut("gsettings", "set", ui, "color-scheme", "prefer-dark" if koyu else "default")
@@ -209,6 +221,12 @@ def yeni_gorunum():
     for t, v in kanal_oku("xfce4-panel").items():  # Önizlemenin üstüne yazı balonu binmesin
         if v == "tasklist" and t.count("/") == 2:
             yaz("xfce4-panel", f"{t}/show-tooltips", "bool", False)
+    # 3.4.1: simgeler temanın renginde, ağ simgesi tek
+    kod, koyu = simdiki_tema()
+    if kod:
+        simge_uygula(kod, koyu)
+    if os.path.exists(HIZLI):
+        komut("gsettings", "set", "org.gnome.nm-applet", "show-applet", "false")
     os.makedirs(AYAR, exist_ok=True)
     with open(isaret, "w", encoding="utf-8") as f:
         f.write(GORUNUM_SURUMU)
@@ -294,6 +312,7 @@ def hizli_sec(acik, yenile=True):
             komut("xfconf-query", "-c", "xfce4-panel", "-p", f"/plugins/plugin-7/{oz}", "-r")
     for a in ("connected", "disconnected"):  # Bağlantı durumu panelde yazıyor, her seferinde bildirim birikmesin
         komut("gsettings", "set", "org.gnome.nm-applet", f"disable-{a}-notifications", "true" if acik else "false")
+    komut("gsettings", "set", "org.gnome.nm-applet", "show-applet", "false" if acik else "true")  # Wi-Fi simgesi iki tane durmasın
     if not acik:
         tuslari_sec(False)
     yaz("xfce4-notifyd", "/notification-log", "bool", acik)
@@ -358,23 +377,31 @@ def duzen_uygula(ad):
     subprocess.Popen(["xfce4-panel", "-r"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def menu_yolu():
-    s = komut("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins", "-l", "-v").stdout
-    m = re.search(r"^(/plugins/plugin-\d+)\s+whiskermenu$", s, re.M)
-    return m[1] if m else None
-
-
-# view-mode: 0 simgeler, 1 liste. Boyut: 0 en küçük, 6 en büyük
+# Başlat menüsünün ayarları (dagitim/baslat okur). Stil seçmek bunların hepsini birden değiştirir
+MENU = os.path.join(AYAR, "dagitim-menu.json")
 MENU_STILLERI = (
-    ("klasik", _("Klasik"), {"view-mode": 1, "menu-width": 460, "menu-height": 520, "launcher-icon-size": 2, "category-icon-size": 1,
-                             "category-show-name": True, "launcher-show-description": True, "position-categories-alternate": False, "position-search-alternate": False}),
-    ("izgara", _("Izgara"), {"view-mode": 0, "menu-width": 640, "menu-height": 560, "launcher-icon-size": 4, "category-icon-size": 2,
-                             "category-show-name": False, "launcher-show-description": False, "position-categories-alternate": False, "position-search-alternate": True}),
-    ("genis", _("Geniş"), {"view-mode": 1, "menu-width": 720, "menu-height": 640, "launcher-icon-size": 3, "category-icon-size": 2,
-                           "category-show-name": True, "launcher-show-description": True, "position-categories-alternate": True, "position-search-alternate": True}),
-    ("sade", _("Sade"), {"view-mode": 1, "menu-width": 330, "menu-height": 440, "launcher-icon-size": 1, "category-icon-size": 1,
-                         "category-show-name": False, "launcher-show-description": False, "position-categories-alternate": False, "position-search-alternate": False}),
+    ("izgara", _("Izgara"), {"ilk": "sabit", "genislik": 740, "yukseklik": 620, "simge": 46, "yan": True, "aciklama": False, "saydamlik": 100}),
+    ("klasik", _("Klasik"), {"ilk": "hepsi", "genislik": 600, "yukseklik": 640, "simge": 36, "yan": True, "aciklama": True, "saydamlik": 100}),
+    ("genis", _("Geniş"), {"ilk": "sabit", "genislik": 1000, "yukseklik": 740, "simge": 60, "yan": True, "aciklama": True, "saydamlik": 96}),
+    ("sade", _("Sade"), {"ilk": "sabit", "genislik": 420, "yukseklik": 520, "simge": 40, "yan": False, "aciklama": False, "saydamlik": 100}),
 )
+
+
+def menu_oku():
+    v = dict(MENU_STILLERI[0][2])
+    try:
+        with open(MENU, encoding="utf-8") as f:
+            v.update({a: x for a, x in json.load(f).items() if a in v})
+    except (OSError, ValueError, AttributeError):
+        pass
+    return v
+
+
+def menu_yaz(**d):
+    os.makedirs(AYAR, exist_ok=True)
+    with open(MENU + ".yeni", "w", encoding="utf-8") as f:
+        json.dump({**menu_oku(), **d}, f)
+    os.replace(MENU + ".yeni", MENU)
 
 
 def arayuz():
@@ -472,6 +499,18 @@ def arayuz():
             satir.pack_start(self.koyu, False, False, 0)
             self.birlikte = Gtk.CheckButton(label=_("Duvar kağıdı da temayla değişsin"), active=True)
             satir.pack_end(self.birlikte, False, False, 0)
+            r = Gtk.CheckButton(label=_("Simgeler tema renginde"), active=not os.path.exists(RENKLI))
+
+            def simge_sec(*_x):
+                if r.get_active():
+                    if os.path.exists(RENKLI):
+                        os.unlink(RENKLI)
+                else:
+                    os.makedirs(AYAR, exist_ok=True)
+                    open(RENKLI, "w", encoding="ascii").close()
+                simge_uygula(self.kod, self.koyu.get_active())
+            r.connect("toggled", simge_sec)
+            satir.pack_end(r, False, False, 0)
             kutu.pack_start(satir, False, False, 0)
             self.kartlar = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=3,
                                        min_children_per_line=2, homogeneous=True, column_spacing=10, row_spacing=10,
@@ -604,18 +643,9 @@ def arayuz():
             return self.menu
 
         def menu_doldur(self):
-            K, yol = self.menu, menu_yolu()
+            K, simdi = self.menu, menu_oku()
             for c in K.get_children():
                 c.destroy()
-            if not yol:
-                K.pack_start(Gtk.Label(label=_("Menü eklentisi panelde bulunamadı."), xalign=0), False, False, 0)
-                K.show_all()
-                return
-            simdi = dict(re.findall(rf"^{yol}/([\w-]+)\s+(.*)$", komut("xfconf-query", "-c", "xfce4-panel", "-p", yol, "-l", "-v").stdout, re.M))
-
-            def ayar(ad, deger):
-                tur = "bool" if isinstance(deger, bool) else "string" if isinstance(deger, str) else "int"
-                yaz("xfce4-panel", f"{yol}/{ad}", tur, deger)
 
             def baslik(yazi):
                 e = Gtk.Label(xalign=0, margin_top=10)
@@ -629,16 +659,24 @@ def arayuz():
                 s.pack_end(w, False, False, 0)
                 K.pack_start(s, False, False, 0)
 
-            def anahtar(yazi, ad, ilk):
-                w = Gtk.Switch(active=simdi.get(ad, str(ilk).lower()) == "true")
-                w.connect("notify::active", lambda *a: ayar(ad, w.get_active()))
+            def anahtar(yazi, ad):
+                w = Gtk.Switch(active=simdi[ad])
+                w.connect("notify::active", lambda *a: menu_yaz(**{ad: w.get_active()}))
                 satir(yazi, w)
 
-            def surgu(yazi, ad, ilk, az, cok, adim):
+            def surgu(yazi, ad, az, cok, adim):
                 w = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, az, cok, adim)
-                w.set_size_request(220, -1)
-                w.set_value(int(simdi.get(ad, ilk)))
-                w.connect("value-changed", lambda *a: ayar(ad, int(w.get_value())))
+                w.set_size_request(240, -1)
+                w.set_value(simdi[ad])
+                w.connect("value-changed", lambda *a: menu_yaz(**{ad: int(w.get_value())}))
+                satir(yazi, w)
+
+            def secim(yazi, ad, secenekler):
+                w = Gtk.ComboBoxText()
+                for kod, x in secenekler:
+                    w.append(str(kod), x)
+                w.set_active_id(str(simdi[ad]))
+                w.connect("changed", lambda c: menu_yaz(**{ad: type(simdi[ad])(c.get_active_id())}))
                 satir(yazi, w)
 
             baslik(_("Hazır stiller"))
@@ -647,35 +685,26 @@ def arayuz():
                 b = Gtk.Button(label=ad)
 
                 def sec(_b, v=degerler):
-                    for a, x in v.items():
-                        ayar(a, x)
-                    self.menu_doldur()
+                    menu_yaz(**v)
+                    GLib.idle_add(lambda: self.menu_doldur() and False)
                 b.connect("clicked", sec)
-                if all(simdi.get(a) == str(x).lower() for a, x in degerler.items()):
+                if simdi == degerler:
                     b.get_style_context().add_class("suggested-action")
                 d.add(b)
             K.pack_start(d, False, False, 0)
+            g = Gtk.Button(label=_("Menüyü aç ve gör"), halign=Gtk.Align.START, margin_start=8, margin_top=4)
+            g.connect("clicked", lambda *a: GLib.timeout_add(150, lambda: subprocess.Popen(["baslat"]) and False))
+            K.pack_start(g, False, False, 0)
 
             baslik(_("Uygulamalar"))
-            w = Gtk.ComboBoxText()
-            for kod, ad in ((1, _("Küçük")), (2, _("Orta")), (3, _("Büyük")), (4, _("Çok büyük"))):
-                w.append(str(kod), ad)
-            w.set_active_id(simdi.get("launcher-icon-size", "2"))
-            w.connect("changed", lambda c: ayar("launcher-icon-size", int(c.get_active_id())))
-            satir(_("Simge boyutu"), w)
-            anahtar(_("Uygulama açıklamaları"), "launcher-show-description", True)
-            anahtar(_("Fareyle üstüne gelince kategori değişsin"), "hover-switch-category", False)
-            baslik(_("Pencereler"))
-            surgu(_("Genişlik"), "menu-width", 460, 300, 1000, 10)
-            surgu(_("Yükseklik"), "menu-height", 520, 300, 900, 10)
-            surgu(_("Saydamlık"), "menu-opacity", 100, 40, 100, 5)
-            anahtar(_("Kategoriler sağda"), "position-categories-alternate", False)
-            anahtar(_("Arama kutusu üstte"), "position-search-alternate", False)
-            baslik(_("Düğmede yazı"))
-            anahtar(_("Göster"), "show-button-title", False)
-            g = Gtk.Entry(text=simdi.get("button-title", _("Menü")), max_length=24)
-            g.connect("changed", lambda *a: ayar("button-title", g.get_text()))
-            satir(_("Düğme yazısı"), g)
+            secim(_("Açılınca göster"), "ilk", (("sabit", _("Sabitlenenler")), ("hepsi", _("Tüm uygulamalar"))))
+            secim(_("Simge boyutu"), "simge", sorted({(36, _("Küçük")), (46, _("Orta")), (60, _("Büyük")), (76, _("Çok büyük"))} | ({(simdi["simge"], str(simdi["simge"]))} if simdi["simge"] not in (36, 46, 60, 76) else set())))
+            anahtar(_("Uygulama açıklamaları"), "aciklama")
+            anahtar(_("Klasörler ve son dosyalar"), "yan")
+            baslik(_("Pencere"))
+            surgu(_("Genişlik"), "genislik", 400, 1200, 20)
+            surgu(_("Yükseklik"), "yukseklik", 420, 1000, 20)
+            surgu(_("Saydamlık"), "saydamlik", 60, 100, 2)
             m = Gtk.Button(label=_("Menüdeki uygulamaları düzenle…"), halign=Gtk.Align.START, margin_top=14, margin_start=8)
             m.connect("clicked", lambda *a: subprocess.Popen(["menulibre"]))
             K.pack_start(m, False, False, 0)
@@ -850,11 +879,8 @@ def arayuz():
             saat = saat_yolu()
             if saat:
                 yaz("xfce4-panel", f"{saat}/digital-layout", "uint", 1)
-            m = menu_yolu()
-            if m:
-                for a, x in MENU_STILLERI[0][2].items():
-                    yaz("xfce4-panel", f"{m}/{a}", "bool" if isinstance(x, bool) else "int", x)
-                self.menu_doldur()
+            menu_yaz(**MENU_STILLERI[0][2])
+            self.menu_doldur()
             self.kod = "orman"
             tema_uygula("orman", False)
             duvar_uygula(duvar_yolu(ILK_DUVAR))

@@ -1149,5 +1149,11 @@
  "Tamamı için bilgisayarı yeniden başlat.": "Restart the computer to finish.",
  "İnternete bağlan": "Connect to the internet",
  "Bağlanırsan kurulum sırasında son sürüm ve güvenlik güncellemeleri de yüklenir. Bağlanmadan da kurabilirsin.": "If you connect, the latest version and security updates are installed too. You can also install without a connection.",
- "İnternetsiz devam et": "Continue offline"
+ "İnternetsiz devam et": "Continue offline",
+ "Menüyü aç ve gör": "Open the menu",
+ "Açılınca göster": "Show on open",
+ "Klasörler ve son dosyalar": "Folders and recent files",
+ "Pencere": "Window",
+ "Simgeler tema renginde": "Icons in theme color",
+ "Bu sayfa açılamadı.": "This page could not be opened."
 }

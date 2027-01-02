@@ -35,15 +35,28 @@ KISA = {"thunar": _("Dosyalar"), "firefox-esr": "Firefox", "libreoffice-writer":
         "org.xfce.parole": _("Video Oynatıcı"), "atril": _("Belge Görüntüleyici"), "engrampa": _("Arşivleyici"), "galculator": _("Hesap Makinesi"), "org.xfce.catfish": _("Dosya Ara"), "timeshift-gtk": _("Geri Yükleme"), "simple-scan": _("Tarayıcı"),
         "guc-ekran": _("Güç"), "gufw": _("Güvenlik Duvarı"), "org.gnome.diskutility": _("Diskler"), "org.gnome.baobab": _("Disk Kullanımı")}
 OLC = os.environ.get("BASLAT_OLC")
-GOLGE, SUTUN = 26, 5
+GOLGE = 26
+MENU = os.path.join(AYAR, "dagitim-menu.json")  # Ayarlar > Görünüm > Menü yazar
+MENU_ILK = {"ilk": "sabit", "genislik": 740, "yukseklik": 620, "simge": 46, "yan": True, "aciklama": False, "saydamlik": 100}
 KLASOR = ((None, "ev", _("Ana klasör")), (GLib.UserDirectory.DIRECTORY_DOCUMENTS, "belge", _("Belgeler")), (GLib.UserDirectory.DIRECTORY_DOWNLOAD, "indir", _("İndirilenler")), (GLib.UserDirectory.DIRECTORY_PICTURES, "resim", _("Resimler")))
 
 
-def css(p, saydam):
+def menu_oku():
+    v = dict(MENU_ILK)
+    try:
+        with open(MENU, encoding="utf-8") as f:
+            v.update({a: x for a, x in json.load(f).items() if type(x) is type(v.get(a))})
+    except (OSError, ValueError, AttributeError):
+        pass
+    return v
+
+
+def css(p, saydam, opak=100):
+    yuzey = f"alpha({p['yuzey']}, {max(.5, min(1, opak / 100)):.2f})" if saydam and opak < 100 else p["yuzey"]
     yan = karistir(p["yuzey"], p["metin"], .035)
     return f"""
 window.baslat, window.baslat:backdrop {{ background-color: transparent; }}
-.baslat .govde {{ background-color: {p['yuzey']}; color: {p['metin']}; border: 1px solid {p['cizgi']}; border-radius: {20 if saydam else 0}px;
+.baslat .govde {{ background-color: {yuzey}; color: {p['metin']}; border: 1px solid {p['cizgi']}; border-radius: {20 if saydam else 0}px;
   {"box-shadow: 0 8px 22px rgba(0,0,0,.34);" if saydam else ""} }}
 .baslat label {{ color: inherit; }}
 .baslat .soluk {{ color: {p['soluk']}; }}
@@ -143,6 +156,7 @@ class Baslat(Gtk.Window):
         self.acik, self.kapandi, self.menude, self.konum, self.olcu = False, 0.0, False, None, None
         self.ogeler, self.hedef, self.sec, self.sekme, self.sutun = [], [], -1, "sabit", 1
         self.bas_t, self.eski_sayfa, self.sayac_yeni = 0, False, False
+        self.m, self.m_an, self.sutun_s = menu_oku(), self.menu_ani(), 5
         self.kur()
         self.sabit = self.oku()
         self.topla()
@@ -223,6 +237,13 @@ class Baslat(Gtk.Window):
             alt.pack_end(dugme(Ikon(ikon, 20), "yuvar", lambda is_=is_: self.calistir(is_), ad), False, False, 0)
         self.dis.show_all()
 
+    @staticmethod
+    def menu_ani():
+        try:
+            return os.stat(MENU).st_mtime_ns
+        except OSError:
+            return 0
+
     # --- Veri
     def oku(self):
         try:
@@ -275,7 +296,7 @@ class Baslat(Gtk.Window):
     # --- Sayfalar. Sabitlenenler ve bütün uygulamalar bir kez kurulur, açılış bu yüzden hızlıdır
     def karo(self, o):
         k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
-        k.add(o.simge(46, self.get_scale_factor()))
+        k.add(o.simge(self.m["simge"], self.get_scale_factor()))
         k.add(yazi(o.ad, 9.4, 500, xalign=.5, max_width_chars=12, width_chars=11, justify=Gtk.Justification.CENTER, wrap=True, lines=2, yalign=0))
         return self.uyg_dugme(k, "karo", o)
 
@@ -303,8 +324,8 @@ class Baslat(Gtk.Window):
     def izgara(self, k, l):
         g = Gtk.Grid(column_homogeneous=True, row_spacing=4, column_spacing=4)
         for i, o in enumerate(l):
-            g.attach(self.karo(o), i % SUTUN, i // SUTUN, 1, 1)
-        for i in range(len(l), SUTUN):  # Az uygulama varsa karolar genişlemesin
+            g.attach(self.karo(o), i % self.sutun_s, i // self.sutun_s, 1, 1)
+        for i in range(len(l), self.sutun_s):  # Az uygulama varsa karolar genişlemesin
             g.attach(Gtk.Box(), i, 0, 1, 1)
         k.add(g)
 
@@ -317,7 +338,7 @@ class Baslat(Gtk.Window):
             self.izgara(k, sabit)
         else:
             k.add(yazi(_("Burası boş. Bir uygulamaya sağ tıklayıp sabitleyebilirsin."), 10, soluk=True, margin_start=10, margin_top=10, wrap=True))
-        sik = sorted((o for o in self.ogeler if self.sayac.get(o.kimlik, 0) > 2 and o not in sabit), key=lambda o: -self.sayac[o.kimlik])[:SUTUN]
+        sik = sorted((o for o in self.ogeler if self.sayac.get(o.kimlik, 0) > 2 and o not in sabit), key=lambda o: -self.sayac[o.kimlik])[:self.sutun_s]
         if sik:
             self.baslikla(k, _("Sık açtıkların"), 14)
             self.izgara(k, sik)
@@ -335,7 +356,7 @@ class Baslat(Gtk.Window):
             if h != son:
                 self.baslikla(k, h, 10 if son else 0)
                 son = h
-            k.add(self.satir(o))
+            k.add(self.satir(o, max(24, min(48, round(self.m["simge"] * .65))), alt=(o.bilgi.get_description() or "") if self.m["aciklama"] else ""))
         k.show_all()
 
     def yan_kur(self):
@@ -397,7 +418,7 @@ class Baslat(Gtk.Window):
         self.hedef, self.sutun = [], 1
         for c in self.sayfa[kod].get_children():
             if isinstance(c, Gtk.Grid):
-                self.sutun = SUTUN
+                self.sutun = self.sutun_s
                 self.hedef += sorted((x for x in c.get_children() if isinstance(x, Gtk.Button)), key=lambda x: (c.child_get_property(x, "top-attach"), c.child_get_property(x, "left-attach")))
             elif isinstance(c, Gtk.Button):
                 self.hedef.append(c)
@@ -461,7 +482,7 @@ class Baslat(Gtk.Window):
 
     # --- Pencere
     def boya(self):
-        self.stil.load_from_data(css(palet(), self.saydam))
+        self.stil.load_from_data(css(palet(), self.saydam, self.m["saydamlik"]))
         b = GOLGE if self.saydam else 0
         for y in ("start", "end", "top", "bottom"):
             self.dis.set_property(f"margin-{y}", b)
@@ -487,9 +508,16 @@ class Baslat(Gtk.Window):
         except OSError:
             self.rihtim = False
         genis = self.a.width >= 1000
-        self.yan.set_visible(genis)
-        boy = min(620, int(self.a.height * .80) if self.a.height > 620 else self.a.height - 24) - (60 if self.rihtim else 0)
-        self.dis.set_size_request(min(740 if genis else 520, self.a.width - 24), boy)
+        yan = genis and self.m["yan"]
+        self.yan.set_visible(yan)
+        pay = 2 * GOLGE if self.saydam else 0
+        boy = min(self.m["yukseklik"], (int(self.a.height * .92) if self.a.height > 620 else self.a.height - 24) - pay) - (60 if self.rihtim else 0)
+        en = min(self.m["genislik"] if genis else min(520, self.m["genislik"]), self.a.width - 24)
+        self.dis.set_size_request(en, boy)
+        # Kaç karo yan yana sığar? Yazı en az 84 piksel ister
+        s = max(3, (en - (218 if yan else 0) - 44) // max(88, self.m["simge"] + 44))
+        if s != self.sutun_s:
+            self.sutun_s, self.eski_sayfa = s, True
 
     def yerlestir(self):
         """Solda, çubuğun hemen üstünde (çubuk üstteyse altında). Rıhtım düzeninde onun üstünde, ortada."""
@@ -519,13 +547,17 @@ class Baslat(Gtk.Window):
 
     def ac(self):
         self.bas_t = GLib.get_monotonic_time()
-        self.acik, self.konum, self.sekme = True, None, "sabit"
+        if self.menu_ani() != self.m_an:  # Ayarlar'dan değişmiş
+            self.m, self.m_an, self.eski_sayfa = menu_oku(), self.menu_ani(), True
+            self.boya()
+        self.acik, self.konum, self.sekme = True, None, self.m["ilk"] if self.m["ilk"] in self.sekme_d else "sabit"
+        self.olcule()
         self.eski_sayfa = self.eski_sayfa or self.sayac_yeni
         self.sayac_yeni = False
         self.girdi.set_text("")
         self.doldur()
         self.yan_kur()
-        self.olcule()
+        self.yan.set_visible(self.a.width >= 1000 and self.m["yan"])
         self.resize(1, 1)
         self.show()
         self.yerlestir()
@@ -648,7 +680,7 @@ def tarayici_simgesi():
 
     def acildi(_e, p):
         if (p.get_class_group_name() or "").lower() == "yalin-tarayici":
-            Gio.Subprocess.new(["/usr/lib/dagitim/pencere-simgesi", str(p.get_xid()), "/usr/share/icons/Yalin/apps/scalable/yalin-tarayici.svg"], Gio.SubprocessFlags.STDERR_SILENCE)
+            Gio.Subprocess.new(["/usr/lib/dagitim/pencere-simgesi", str(p.get_xid()), s.get_filename() if (s := Gtk.IconTheme.get_default().lookup_icon("yalin-tarayici", 64, 0)) else "/usr/share/icons/Yalin/apps/scalable/yalin-tarayici.svg"], Gio.SubprocessFlags.STDERR_SILENCE)
     ekran = Wnck.Screen.get_default()
     ekran.connect("window-opened", acildi)
     return False

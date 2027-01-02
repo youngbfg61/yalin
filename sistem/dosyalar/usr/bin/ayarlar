@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Ayarlar: bütün ayarlar tek pencerede, aranabilir. ayarlar [SAYFA] doğrudan o sayfayı açar.
 Ağ, Bluetooth, ses, bildirim, kilit ekranı ve kullanıcılar burada, donanım sayfaları ayar_sayfa.py'de yazılı. Görünüm, dil ve
-güncelleme gibi ayrı uygulamalarımız (dagitim/gomulu) aynı pencerenin içine takılır."""
+güncelleme gibi ayrı uygulamalarımız da aynı pencerenin içinde açılır (gom.py)."""
 import sys
 
 sys.path.insert(0, "/usr/share/dagitim")
@@ -15,6 +15,7 @@ import platform  # noqa: E402
 import re  # noqa: E402
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
+import traceback  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 
 import ai  # noqa: E402
@@ -23,6 +24,7 @@ from bildirim import AYAR as BIL_AYAR  # noqa: E402
 from ceviri import _  # noqa: E402
 from panel import Ikon, palet, sinif, yazi  # noqa: E402
 from sistem import Sistem, komut  # noqa: E402
+import gom  # noqa: E402
 
 import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
@@ -194,7 +196,6 @@ class Pencere(Sayfalar, Gtk.ApplicationWindow):
         sag.pack_start(self.yigin, True, True, 0)
         govde.pack_start(sag, True, True, 0)
         self.connect("key-press-event", self.tus)
-        self.connect("destroy", lambda *_x: [p.terminate() for p in self.surec.values() if p.poll() is None])
         self.show_all()
         self.liste.grab_focus()
 
@@ -265,46 +266,39 @@ class Pencere(Sayfalar, Gtk.ApplicationWindow):
             self.yigin.add_named(k, kod)
             k.show()
         if s[4]:
-            p = self.surec.get(kod)
-            if p is None or p.poll() is not None:
-                self.tak(kod, *s[4])
+            if kod not in self.surec:
+                self.surec[kod] = None
+                self.tak(kod, s[4][1])
         else:
             getattr(self, "sayfa_" + kod)()
         self.yigin.set_visible_child_name(kod)
         self.set_title(f"{s[1]} - {_('Ayarlar')}")
 
-    # --- Başka uygulamayı içeri takmak
-    def tak(self, kod, tur, uyg):
+    # --- Kendi uygulamamızı içeri almak
+    def tak(self, kod, uyg):
         k = self.acik[kod]
         self.bosalt(k)
-        yuva = Gtk.Socket()
-        d = Gtk.Box(margin_start=8, margin_end=8)
-        d.pack_start(yuva, True, True, 0)
-        bekle = Gtk.Spinner(active=True, width_request=28, height_request=28, margin=40)
-        k.pack_start(bekle, False, False, 0)
-        k.pack_start(d, True, True, 0)
+        k.pack_start(Gtk.Spinner(active=True, width_request=28, height_request=28, margin=40), False, False, 0)
         k.show_all()
-        yuva.connect("plug-added", lambda *_x: bekle.destroy())
-        yuva.connect("plug-removed", lambda *_x: True)
-        if not yuva.get_realized():
-            yuva.realize()
-        no = str(yuva.get_id())
-        try:
-            p = self.surec[kod] = subprocess.Popen(["/usr/lib/dagitim/gomulu", no, uyg], stdin=subprocess.DEVNULL)
-        except OSError:
-            p = None
 
-        def kapandi(*_x):  # İçerideki uygulama kapandıysa yeniden açma düğmesi
-            if self.acik.get(kod) is not k or self.surec.get(kod) is not p:
-                return
+        def al():
+            try:
+                ic, pencere = gom.al(uyg)
+            except Exception as h:  # Bir sayfanın hatası bütün Ayarlar'ı kapatmasın
+                traceback.print_exc()
+                self.bosalt(k)
+                self.satir(self.kart(k), _("Bu sayfa açılamadı."), str(h)[:160], self.dugme(_("Yeniden dene"), lambda: self.tak(kod, uyg)))
+                k.show_all()
+                return False
+            self.surec[kod] = pencere
             self.bosalt(k)
-            b = self.kart(k)
-            self.satir(b, _("Bu sayfa kapandı."), "", self.dugme(_("Yeniden aç"), lambda: self.tak(kod, tur, uyg)))
-            k.show_all()
-        if p:
-            GLib.child_watch_add(GLib.PRIORITY_DEFAULT, p.pid, lambda _p, d: (setattr(p, "returncode", d), kapandi()))
-        else:
-            kapandi()
+            ic.set_margin_start(8)
+            ic.set_margin_end(8)
+            k.pack_start(ic, True, True, 0)
+            gom.tekerlek(ic)
+            k.show()
+            return False
+        GLib.timeout_add(30, al)
 
     # --- Parçalar
     def bosalt(self, k):
@@ -319,7 +313,7 @@ class Pencere(Sayfalar, Gtk.ApplicationWindow):
         g = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=28, margin_end=28, margin_bottom=28)
         kay.add(g)
         k.pack_start(kay, True, True, 0)
-        GLib.idle_add(k.show_all)
+        GLib.idle_add(lambda: (k.show_all(), gom.tekerlek(kay)) and False)
         return g
 
     def kart(self, g, baslik=""):

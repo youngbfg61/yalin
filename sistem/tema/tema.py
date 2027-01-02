@@ -32,7 +32,18 @@ def zemin_rengi(koyu, v, panel):
     return karistir("#23272a", panel, .35) if koyu else karistir("#f4f4f2", v, .035)
 
 
+def okunur(v, en_az=4.5):
+    """Üstüne beyaz yazı gelecek vurgu rengi: karşıtlık yetene kadar koyulaştır."""
+    def isik(c):
+        x = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        return sum(k * (y / 12.92 if y <= .03928 else ((y + .055) / 1.055) ** 2.4) for k, y in zip((.2126, .7152, .0722), x))
+    while 1.05 / (isik(v) + .05) < en_az:
+        v = karistir(v, "#000000", .04)
+    return v
+
+
 def gtk(koyu, v, panel):
+    v = okunur(v)
     taban = "gtk-contained-dark.css" if koyu else "gtk-contained.css"
     zemin = zemin_rengi(koyu, v, panel)
     kutu = karistir("#1b1e20", panel, .3) if koyu else "#ffffff"

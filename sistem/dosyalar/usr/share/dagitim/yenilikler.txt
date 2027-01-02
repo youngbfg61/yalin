@@ -1,2 +1,4 @@
-Güncelleme bitince "Güncelleme yüklendi" bildirimi gelir: neyin yenilendiğini ve yeniden başlatmak gerekip gerekmediğini söyler.
-Kurulum internete bağlıysa son sürümü ve güvenlik güncellemelerini kendisi yükler. Wi-Fi'ye bağlı değilsen kurmadan önce sorar, internetsiz de kurulur. (Yeni ISO ile)
+Başlat menüsünün stilleri çalışıyor: Ayarlar > Görünüm > Menü'den Izgara, Klasik, Geniş ya da Sade seç. Boyutu, simgeleri ve saydamlığı da oradan ayarla.
+Simgeler ve klasörler temayla birlikte renk değiştirir. Eskisi gibi rengârenk kalsın istersen Görünüm > Tema'dan "Simgeler tema renginde"yi kapat.
+Ayarlar'da tekerlek ve dokunmatik yüzeyle kaydırma düzeldi, koyu temada seçili düğmelerin yazısı okunuyor, ikinci Wi-Fi simgesi kalktı.
+Güncelleme bitince "Güncelleme yüklendi" bildirimi gelir.

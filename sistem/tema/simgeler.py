@@ -1,8 +1,12 @@
 #!/usr/bin/python3
 """Yalın simge takımı: canlı renkli, yuvarlak köşeli karolar. Kullanım: simgeler.py PAKET_KÖKÜ LOGO.svg
 Sadece sistemin kendi uygulamaları çizilir. Firefox gibi uygulamalar kendi logosunu, klasörler elementary-xfce'yi kullanır."""
+import colorsys
 import os
+import re
 import sys
+
+from renkler import AILELER
 
 B = "#ffffff"
 
@@ -113,20 +117,82 @@ ADLAR = {
 }
 
 
+# Klasörler: gövdesi tema renginde, üstünde ne olduğunu anlatan işaret. Ad → işaret (beyaz çizgi, 64x64)
+KLASOR = {
+    "folder gtk-directory inode-directory folder-open folder-drag-accept folder-recent folder-visiting folder-saved-search folder-templates folder-publicshare folder-remote": "",
+    "folder-documents folder-documents-open": "M25 32h14M25 38h14M25 44h9",
+    "folder-download folder-downloads folder-download-open": "M32 29v15m-6-6l6 6 6-6",
+    "folder-pictures folder-pictures-open": "M22 46l8-9 5 5 4-4 5 8zM38 32h.01",
+    "folder-music folder-music-open library-music": "M28 45V32l11-2v12M28 45a2.500 2.500 0 1 1-2.500-2.500M39 42a2.500 2.500 0 1 1-2.500-2.500",
+    "folder-videos folder-videos-open": "M28 31l10 7-10 7z",
+    "user-home user-home-open": "M23 39l9-8 9 8M26 38v8h12v-8",
+    "user-desktop": "M24 31h16v10H24zM29 46h6",
+}
+
+
+def hls(c):
+    return colorsys.rgb_to_hls(*(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+
+
+def boya(h, l, d):
+    return "#" + "".join(f"{round(x * 255):02x}" for x in colorsys.hls_to_rgb(h, max(0, min(1, l)), max(0, min(1, d))))
+
+
+def aile_rengi(c, v):
+    """Rengin koyuluğunu korur, tonunu ailenin vurgu renginden alır."""
+    if len(c) == 4:
+        c = "#" + "".join(x * 2 for x in c[1:])
+    h, _l, d = hls(v)
+    return boya(h, hls(c)[1], min(1, d * (1.15 if d > .2 else 1)))
+
+
+def aile_simgesi(a, b, ic, v):
+    h, l, d = hls(v)
+    _h, la, _d = hls(a)
+    # Simgeler birbirinden az da olsa ayrılsın: açık uç asıl simgenin açıklığından pay alır
+    ust, alt = boya(h, min(.66, l + .17 + (la - .6) * .22), d * .92), boya(h, max(.17, l - .09), d)
+    return karo(ust, alt, re.sub(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b", lambda m: m[0] if m[0].lower() in ("#fff", "#ffffff") else aile_rengi(m[0], v), ic))
+
+
+def klasor(isaret, v):
+    h, l, d = hls(v)
+    arka, on1, on2 = boya(h, l - .05, d), boya(h, min(.72, l + .24), d * .9), boya(h, min(.58, l + .08), d * .95)
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{on1}"/><stop offset="1" stop-color="{on2}"/></linearGradient></defs>
+<path d="M6 16a5 5 0 0 1 5-5h12a5 5 0 0 1 3.600 1.500L30 16h23a5 5 0 0 1 5 5v8H6z" fill="{arka}"/><path d="M6 27a5 5 0 0 1 5-5h42a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z" fill="url(#g)"/>
+<path d="M7 27.500a4.500 4.500 0 0 1 4.500-4.500h41a4.500 4.500 0 0 1 4.500 4.500" fill="none" stroke="#fff" stroke-opacity=".4"/>{cz(isaret, 3.2, B, ' opacity=".92"') if isaret else ""}</svg>'''
+
+
+def tema(kok, ad, ata, simgeler, v=None):
+    k = f"{kok}/usr/share/icons/{ad}"
+    os.makedirs(k + "/apps/scalable", exist_ok=True)
+    yer = ("\n[places/scalable]\nSize=64\nMinSize=16\nMaxSize=512\nType=Scalable\nContext=Places\n", ",places/scalable") if v else ("", "")
+    with open(k + "/index.theme", "w", encoding="utf-8") as f:
+        f.write(f"[Icon Theme]\nName={ad.replace('-', ' ')}\nComment=Yalın\nInherits={ata},Adwaita,hicolor\nDirectories=apps/scalable{yer[1]}\n\n[apps/scalable]\nSize=64\nMinSize=22\nMaxSize=512\nType=Scalable\nContext=Applications\n{yer[0]}")
+    for s, ic in simgeler.items():
+        y = f"{k}/apps/scalable/{s}.svg"
+        if ic is None:
+            os.symlink(f"../../../Yalin/apps/scalable/{s}.svg", y)
+        else:
+            with open(y, "w", encoding="utf-8") as f:
+                f.write(ic)
+        for d in ADLAR.get(s, "").split():
+            os.symlink(f"{s}.svg", f"{k}/apps/scalable/{d}.svg")
+    if v:
+        os.makedirs(k + "/places/scalable", exist_ok=True)
+        for adlar, isaret in KLASOR.items():
+            ilk, *es = adlar.split()
+            with open(f"{k}/places/scalable/{ilk}.svg", "w", encoding="utf-8") as f:
+                f.write(klasor(isaret, v))
+            for d in es:
+                os.symlink(f"{ilk}.svg", f"{k}/places/scalable/{d}.svg")
+
+
 def main(kok, logo):
-    for tema, ata in (("Yalin", "elementary-xfce"), ("Yalin-koyu", "elementary-xfce-dark")):
-        k = f"{kok}/usr/share/icons/{tema}"
-        os.makedirs(k + "/apps/scalable", exist_ok=True)
-        with open(k + "/index.theme", "w", encoding="utf-8") as f:
-            f.write(f"[Icon Theme]\nName={tema.replace('-', ' ')}\nComment=Yalın\nInherits={ata},Adwaita,hicolor\nDirectories=apps/scalable\n\n[apps/scalable]\nSize=64\nMinSize=22\nMaxSize=512\nType=Scalable\nContext=Applications\n")
-        for ad, (a, b, ic) in SIMGE.items():
-            if tema == "Yalin":
-                with open(f"{k}/apps/scalable/{ad}.svg", "w", encoding="utf-8") as f:
-                    f.write(karo(a, b, ic))
-            else:
-                os.symlink(f"../../../Yalin/apps/scalable/{ad}.svg", f"{k}/apps/scalable/{ad}.svg")
-            for d in ADLAR.get(ad, "").split():
-                os.symlink(f"{ad}.svg", f"{k}/apps/scalable/{d}.svg")
+    tema(kok, "Yalin", "elementary-xfce", {ad: karo(*x) for ad, x in SIMGE.items()})
+    tema(kok, "Yalin-koyu", "elementary-xfce-dark", dict.fromkeys(SIMGE))
+    for kod, (_ad, acik, koyu, _panel, _g) in AILELER.items():  # Simgeler de temayla değişsin
+        tema(kok, f"Yalin-{kod}", "elementary-xfce", {ad: aile_simgesi(*x, acik) for ad, x in SIMGE.items()}, acik)
+        tema(kok, f"Yalin-{kod}-koyu", "elementary-xfce-dark", {ad: aile_simgesi(*x, koyu) for ad, x in SIMGE.items()}, koyu)
 
 
 if __name__ == "__main__":

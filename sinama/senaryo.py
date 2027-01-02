@@ -922,8 +922,6 @@ def masa(taban):
     for s in ("gorunum", "ekran", "guc", "kart", "fare", "klavye", "dil", "guncelleme", "donanim", "erisim", "pencere", "acilis", "tur", "ses", "kullanici", "uygulama", "arac"):
         m.calistir(f"ayarlar {s}; sleep 4", "genc")
         m.resim(f"s4-{s}")
-    n = oku(m, "pgrep -u genc -f '[d]agitim/gomulu' | wc -l", "genc")
-    kontrol(f"Öbür ayarlar pencerenin içinde ({n})", n.isdigit() and int(n) >= 4)
     kontrol("Xfce ayar penceresi hiç açılmadı", m.calistir("pgrep -u genc -af 'xfce4-(display|mouse|keyboard|power-manager|accessibility|mime|session)-settings|xfwm4-.*settings|[-]-socket-id='", "genc")[0] != 0)
     kontrol("Ayarlar tek pencere", oku(m, "xdotool search --onlyvisible --name ' - Ayarlar' | wc -l", "genc") == "1")
     kontrol("Dışarıya pencere taşmadı", m.calistir("xdotool search --onlyvisible --name '^(Görünüm|Dil ve Saat|Güç ve Ekran Kartı|Klavye|Ekran)$'", "genc")[0] != 0)
@@ -933,8 +931,29 @@ def masa(taban):
     kontrol("Kullanıcı eklendi", "misafir1" in oku(m, "getent passwd misafir1; ls /home"))
     m.calistir("ayarlar kullanici; sleep 4", "genc")
     m.resim("s5-kullanici", True)
-    m.calistir("xdotool search --onlyvisible --name ' - Ayarlar' windowclose; sleep 3; pgrep -af 'gomulu'", "genc")
-    kontrol("Ayarlar kapanınca içindekiler de kapandı", m.calistir("pgrep -f '[d]agitim/gomulu'", "genc")[0] != 0)
+    m.calistir("xdotool search --onlyvisible --name ' - Ayarlar' windowclose; sleep 2", "genc")
+    # Görünüm sayfası: tekerlek kaydırıyor, menü stili ve simge rengi gerçekten değişiyor
+    m.calistir("(ayarlar gorunum >/tmp/ay.log 2>&1 &); sleep 8; cat /tmp/ay.log", "genc")
+    m.resim("s4b-gorunum", True)
+    py3 = "python3 -c \"import gi; gi.require_version('Gdk','3.0'); from gi.repository import Gdk; import sys; r=Gdk.get_default_root_window(); open(sys.argv[1],'wb').write(Gdk.pixbuf_get_from_window(r,0,0,r.get_width(),r.get_height()-60).get_pixels())\" "
+    m.calistir("eval $(xdotool search --onlyvisible --name ' - Ayarlar' getwindowgeometry --shell); xdotool mousemove $((X+600)) $((Y+450)); sleep 1; " + py3 + "/tmp/k1; for i in 1 2 3 4; do xdotool click 5; sleep .3; done; sleep 1; " + py3 + "/tmp/k2; ls -l /tmp/k1 /tmp/k2", "genc")
+    kontrol("Görünüm sayfası tekerlekle kayıyor", m.calistir("test -s /tmp/k2 && ! cmp -s /tmp/k1 /tmp/k2", "genc")[0] == 0)
+    m.calistir("xdotool search --onlyvisible --name ' - Ayarlar' windowclose", "genc")
+    g = "python3 -c 'import sys, runpy; sys.yalin_cocuk=True; sys.argv=[\"gorunum\"]; g=runpy.run_path(\"/usr/bin/gorunum\", run_name=\"x\"); "
+    eni = []
+    for i, st in enumerate(("izgara", "klasik", "genis", "sade")):
+        m.calistir(g + f"g[\"menu_yaz\"](**g[\"MENU_STILLERI\"][{i}][2])'; sleep 1; baslat; sleep 3", "genc")
+        eni.append(oku(m, "xdotool search --onlyvisible --class yalin-baslat getwindowgeometry --shell %@ | grep WIDTH", "genc"))
+        m.resim(f"s4c-menu-{st}", True)
+        m.bas("esc")
+        time.sleep(1)
+    kontrol(f"Menü stilleri değişiyor ({eni})", len(set(eni)) == 4)
+    m.calistir(g + "g[\"menu_yaz\"](**g[\"MENU_STILLERI\"][0][2]); g[\"tema_uygula\"](\"kiremit\", True)'; sleep 4", "genc")
+    m.resim("s4d-kiremit", True)
+    kontrol("Simgeler temayla değişiyor", oku(m, "xfconf-query -c xsettings -p /Net/IconThemeName", "genc") == "Yalin-kiremit-koyu")
+    m.calistir(g + "g[\"tema_uygula\"](\"orman\", False)'; sleep 2", "genc")
+    kontrol("Açık temaya dönünce simgeler de dönüyor", oku(m, "xfconf-query -c xsettings -p /Net/IconThemeName", "genc") == "Yalin-orman")
+    kontrol("Tek Wi-Fi simgesi", oku(m, "gsettings get org.gnome.nm-applet show-applet", "genc") == "false")
 
     # --- Xfce'nin komutları da Ayarlar'a gidiyor, ekran ve yenileme hızı
     m.calistir("xfce4-display-settings; sleep 4", "genc")
