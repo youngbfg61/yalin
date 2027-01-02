@@ -64,7 +64,7 @@ if [ "$TUR" = cift ]; then
     head -c 9000000 /dev/urandom > "$M/Windows/System32/ntoskrnl.exe"; cp "$M/Windows/System32/ntoskrnl.exe" "$M/Windows/System32/winload.efi"
     for i in $(seq 40); do head -c 20000000 /dev/urandom > "$M/Users/ayse/Documents/foto$i.jpg"; done
     ozet "$M" > "$D/ntfs.once"; umount "$M"; losetup -d "$L"
-    ac usb; sleep 12; t ret; sleep 75; sihirbaz; g 07-disk
+    ac usb; sleep 18; t ret; sleep 80; sihirbaz; g 07-disk
     # "Yanına kur" ilk seçenek, sonra çubuktan Windows bölümü seçilir
     t tab tab tab; sleep 1; t spc; sleep 4; g 07b-yanina
     tik "${TIKX:-760}" "${TIKY:-574}"; sleep 5; g 07c-bolum
@@ -89,7 +89,7 @@ fi
 
 truncate -s 30G "$D/disk"
 echo "== USB'den aç"
-ac usb; sleep 12; g 01-menu; t ret; sleep 75; g 02-canli
+ac usb; sleep 10; g 01-menu; sleep 8; t ret; sleep 80; g 02-canli
 if [ "$TUR" = ag ]; then
     # Güncel ISO'da yenilenecek paket olmayabilir: kurulan sistemde iki paketi Ubuntu'nun ilk sürümüne indir, adım onları geri yükseltsin
     cat > /tmp/h/h <<'H'

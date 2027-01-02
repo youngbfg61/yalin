@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Yayınlanabilir en yeni ISO'nun çalıştırma numarasını yazar.
-Derleme ve kurulum testleri geçmiş olmalı. Takılan kurulu sistem senaryosu varsa, sonradan yalnız test dosyaları
+Derleme ve kurulum testleri geçmiş olmalı. Takılan kurulum ya da kurulu sistem testi varsa, sonradan yalnız test dosyaları
 değişerek yeniden koşturulup geçmiş olmalı: yoksa o ISO seçilmez."""
 import json
 import os
@@ -31,10 +31,10 @@ for k in kosular("iso.yml"):
         continue
     d = isler(k["id"])
     eksik = {a for a, s in d.items() if s != "success"}
-    if d.get("iso") != "success" or not any(a.startswith("senaryo") for a in d) or any(not a.startswith("senaryo") for a in eksik):
+    if d.get("iso") != "success" or not any(a.startswith("senaryo") for a in d) or any(not a.startswith(("senaryo", "sina (")) for a in eksik):
         continue
-    for t in kosular("guncelleme.yml") if eksik else ():
-        if t["created_at"] > k["created_at"] and t["conclusion"] == "success" and yalniz_test(k["head_sha"], t["head_sha"]):
+    for t in kosular("guncelleme.yml") + kosular("sina.yml") if eksik else ():
+        if t["created_at"] > k["created_at"] and t["status"] == "completed" and yalniz_test(k["head_sha"], t["head_sha"]):
             eksik -= {a for a, s in isler(t["id"]).items() if s == "success"}
     if not eksik:
         print(k["id"])

@@ -25,12 +25,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Üretimin içinden çağrıldıysa ISO aynı çalışmanın dosyasıdır
+          # Üretimin içinden çağrıldıysa ISO aynı çalışmanın dosyasıdır, yoksa bu dalda ISO'su olan son çalışma.
+          # Olayın adına bakma: üretim elle başlatıldığı için içeriden çağrılınca da workflow_dispatch görünür
           id=$GITHUB_RUN_ID
-          [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || id=$(gh run list -w iso.yml -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId -q '.[0].databaseId')
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" -q '.artifacts[].name' | grep -qx iso; then
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=iso&per_page=50" -q "[.artifacts[] | select(.workflow_run.head_branch==\"$GITHUB_REF_NAME\" and .expired==false)][0].workflow_run.id")
+          fi
           sudo mkdir -p /mnt/iso; sudo chown "$USER" /mnt/iso
           gh run download "$id" -n iso -D /mnt/iso
           cd /mnt/iso && sha256sum -c ./*.sha256
+          . "$GITHUB_WORKSPACE/ayarlar.conf"; [ -e "$KOD-$SURUM-amd64.iso" ] || { echo "::error::Bu ISO $SURUM değil: $(ls ./*.iso)"; exit 1; }
       - name: Sına
         run: |
           x86_64-w64-mingw32-gcc -mwindows sinama/deneme.c -o /mnt/iso/deneme64.exe
